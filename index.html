@@ -365,6 +365,29 @@
   body.playbillmode #marquee{display:none !important}
   #playbillPlayCard{display:none}
   body.playbillmode #playbillPlayCard{display:block}
+  /* ---------- mentor links (F4) ----------
+     A third sharing tier: /mentor/<token> serves this page in
+     mentor mode. The mentor watches read-only (the watch page's
+     dress) and leaves text notes for the whole cast — notes are
+     shared with everyone in the production, never a private
+     channel, and there are no replies. Only the mentor header
+     and the notes panel stay visible. */
+  body.mentormode #production .card:not(#mentorCard):not(#mentorFeedbackCard){display:none !important}
+  body.mentormode #stageMapPanel, body.mentormode #btnEntrance, body.mentormode #btnStageMap,
+  body.mentormode #btnFullscreen, body.mentormode .watchhide{display:none !important}
+  body.mentormode #marquee{display:none !important}
+  #mentorCard{display:none}
+  body.mentormode #mentorCard{display:block}
+  #mentorFeedbackCard{display:none}
+  body.mentormode #mentorFeedbackCard{display:block}
+  .fbnote{border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:#241636; margin:8px 0; text-align:left}
+  .fbnote .fbauthor{font-weight:800; font-size:14px}
+  .fbnote .fbmeta{font-size:12px; color:var(--muted); margin:2px 0 4px}
+  .fbnote .fbbody{font-size:14.5px; overflow-wrap:anywhere; white-space:pre-wrap}
+  textarea.fbinput{font:inherit; width:100%; padding:9px 11px; border-radius:9px; font-size:14.5px;
+    border:1px solid var(--line); background:#1d1229; color:var(--ink); min-height:74px; resize:vertical}
+  select.fbinput{font:inherit; width:100%; padding:9px 11px; border-radius:9px; font-size:14.5px;
+    border:1px solid var(--line); background:#1d1229; color:var(--ink)}
   /* Title fields are ordinary text — not the code field's
      uppercase, letter-spaced styling. */
   input[type=text].titleinput{text-transform:none; letter-spacing:0}
@@ -653,6 +676,14 @@
       <div class="row"><button class="small" id="btnBackToShelf" type="button">← Back to the playbill</button></div>
     </div>
 
+    <div class="card" id="mentorCard">
+      <h2 id="mentorTitle">🎓 A Ghost Light performance — for its mentor</h2>
+      <p id="mentorFlavor"></p>
+      <p class="small" id="mentorMeta"></p>
+      <p class="small">You're watching as this production's mentor — pull up a seat. This page is
+      read-only: nothing here can record or join. Below the stage you can leave notes for the cast.</p>
+    </div>
+
     <div class="marquee hidden" id="marquee" aria-live="off">
       <div class="mq-title" id="marqueeTitle"></div>
       <div class="mq-starring" id="marqueeStarring"></div>
@@ -702,6 +733,26 @@
       <div class="stagegrid" id="stageGrid"></div>
     </div>
     <p class="small" id="playMsg" style="margin-top:8px"></p>
+
+    <div class="card" id="mentorFeedbackCard">
+      <h2>📝 Notes for the cast</h2>
+      <p class="small">Leave a note below and the whole cast can read it inside their
+      production. <strong>Notes are shared with the cast</strong> — every note here is visible to
+      everyone in the production. There are no private messages and no replies in
+      Ghost Light: a note is a kind word left on the call board, for the whole company.</p>
+      <div class="row">
+        <div class="grow"><input type="text" class="titleinput" id="mentorAuthor" placeholder="Your name (e.g. Ms. Alvarez)" maxlength="60" autocomplete="off"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div class="grow"><select class="fbinput" id="mentorLinePin" aria-label="Pin this note to a line"></select></div>
+      </div>
+      <div style="margin-top:8px"><textarea class="fbinput" id="mentorNoteBody" placeholder="Your note for the cast — kind, specific, and about the work." maxlength="600"></textarea></div>
+      <div class="row" style="margin-top:8px">
+        <button class="gold" id="btnMentorNote" type="button">Leave the note for the cast</button>
+      </div>
+      <p class="small" id="mentorNoteMsg"></p>
+      <div id="mentorFeedbackList"></div>
+    </div>
 
     <div class="card">
       <h2>The cast</h2>
@@ -791,6 +842,30 @@
       production code itself (that code is also the key that lets people join and record).
       Anyone opening the link sees the performance read-only: no recording, no joining,
       and the production code never appears. Switching this off revokes the link at once.</p>
+      <hr style="border:0; border-top:1px solid var(--line); margin:16px 0">
+      <h2>🎓 Invite a mentor</h2>
+      <p class="small">A teacher, coach, or trusted grown-up can watch this production
+      read-only and leave notes for the cast — with their own separate mentor link,
+      independent of public sharing (a show can have a mentor without being public
+      at all). <strong>Notes are shared with the cast:</strong> every note the mentor leaves
+      is visible to everyone in the production. There is no private channel to any
+      cast member, and no replies — notes are kind words on the call board.</p>
+      <label class="switch"><input type="checkbox" id="mentorToggle"> Invite a mentor</label>
+      <p class="small" id="mentorStatus"></p>
+      <div class="sharelink hidden" id="mentorLink"></div>
+      <div class="row hidden" id="mentorLinkRow"><button class="small gold" id="btnCopyMentor" type="button">Copy the mentor link</button></div>
+      <p class="small">The mentor link carries its own unguessable token — never the
+      production code. Switching this off clears the token and ends the link at once;
+      notes already left stay with the production for the cast to read.</p>
+    </div>
+
+    <div class="card" id="mentorNotesCard">
+      <h2>📝 Notes from your mentor</h2>
+      <p class="small">Notes your mentor leaves from their mentor link land here, for
+      the whole cast to read. There are no private messages — every note is shared
+      with everyone in the production.</p>
+      <div id="mentorNotesList"></div>
+      <p class="small" id="mentorNotesEmpty">No mentor notes yet. When your mentor leaves one, it will be waiting here.</p>
     </div>
 
     <div class="card" id="playbillCard">
@@ -1048,6 +1123,9 @@ const state = {
   publicToken: null,        // F2: the watch link's own token while sharing is on (never the code)
   watchMode: false,         // F2: this page load is a read-only /watch/<token> visit
   watchToken: null,
+  mentorToken: null,        // F4: this production's mentor link token while a mentor is invited (never the code)
+  mentorMode: false,        // F4: this page load is a read-only /mentor/<token> visit
+  mentorVisitToken: null,   // F4: the mentor token on a mentor-page visit
   playbillMode: false,      // F3: this page load is a read-only /playbill/<token> visit
   playbillToken: null,
   playbillTitle: "",        // F3: the shelf's title, on a public playbill visit
@@ -1304,6 +1382,46 @@ const Cloud = {
     const rows = await this.rpc("gl_get_playbill_takes", { p_token: token, p_code: code });
     return this._downloadTakes(rows);
   },
+  /* F4: mentor links. The mentor token is its own credential on
+     the production row (mentor_token), independent of public
+     sharing. Reads/writes go through the SECURITY DEFINER
+     functions Genie added and REST-verified Dec 12, 2026:
+     gl_set_mentor sets/clears the token, gl_get_mentor +
+     gl_get_mentor_takes resolve a token to a scene + its takes
+     (only scene_id / part / line_index / storage_path — never a
+     production code), and the gl_feedback functions carry the
+     notes: gl_add_feedback is keyed by the mentor token,
+     gl_get_feedback_mentor reads notes mentor-side, gl_get_feedback
+     reads them production-side, and gl_delete_feedback lets the
+     production's owner remove one. gl_feedback has NO anon table
+     policies — a direct table read returns []. */
+  async getMentor(code) {
+    const row = await this._productionRow(code);
+    return row ? (row.mentor_token || null) : null;
+  },
+  async setMentor(code, token) {
+    await this.rpc("gl_set_mentor", { p_code: code, p_token: token || null });
+  },
+  async loadMentor(token) {
+    const rows = await this.rpc("gl_get_mentor", { p_token: token });
+    return rows.length ? rows[0] : null;
+  },
+  async loadMentorTakes(token) {
+    const rows = await this.rpc("gl_get_mentor_takes", { p_token: token });
+    return this._downloadTakes(rows);
+  },
+  async getFeedbackMentor(token) {
+    return this.rpc("gl_get_feedback_mentor", { p_token: token });
+  },
+  async addFeedback(token, author, body, line) {
+    await this.rpc("gl_add_feedback", { p_token: token, p_author: author, p_body: body, p_line: (line == null ? null : line) });
+  },
+  async getFeedback(code) {
+    return this.rpc("gl_get_feedback", { p_code: code });
+  },
+  async deleteFeedback(code, id) {
+    await this.rpc("gl_delete_feedback", { p_code: code, p_id: id });
+  },
   async deleteTake(code, part, idx, path) {
     // F2b: a table DELETE silently no-ops without row visibility.
     // gl_delete_take removes the row as its owner and returns the
@@ -1428,6 +1546,61 @@ const Local = {
     if (!doc || doc.token !== token) return {};
     if (!Array.isArray(doc.codes) || doc.codes.indexOf(code) < 0) return {};
     return this.loadTakes(code);
+  },
+  /* F4: rehearsal-mode mentor links mirror the cloud shape in
+     this device's own documents: mentor_token on the production
+     doc, and its feedback notes in the same doc's feedback list.
+     A mentor page in rehearsal mode can only resolve productions
+     on this device — exactly like rehearsal-mode watch links. */
+  _docByMentorToken(token) {
+    if (!token) return null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(this.PREFIX) !== 0 || k.indexOf("ghostlight:cues:") === 0) continue;
+      const doc = this._read(k.slice(this.PREFIX.length));
+      if (doc && doc.code && doc.mentor_token === token) return doc;
+    }
+    return null;
+  },
+  async getMentor(code) {
+    const doc = this._read(code);
+    return doc ? (doc.mentor_token || null) : null;
+  },
+  async setMentor(code, token) {
+    const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
+    doc.mentor_token = token || null;
+    this._write(code, doc);
+  },
+  async loadMentor(token) {
+    const doc = this._docByMentorToken(token);
+    return doc ? { scene_id: doc.scene_id || "oz-scarecrow" } : null;
+  },
+  async loadMentorTakes(token) {
+    const doc = this._docByMentorToken(token);
+    return doc ? this.loadTakes(doc.code) : {};
+  },
+  async getFeedbackMentor(token) {
+    const doc = this._docByMentorToken(token);
+    return doc && Array.isArray(doc.feedback) ? doc.feedback.slice() : [];
+  },
+  async addFeedback(token, author, body, line) {
+    const doc = this._docByMentorToken(token);
+    if (!doc) throw new Error("This mentor link is off.");
+    if (!Array.isArray(doc.feedback)) doc.feedback = [];
+    const nextId = doc.feedback.reduce(function (m, n) { return Math.max(m, Number(n.id) || 0); }, 0) + 1;
+    doc.feedback.push({ id: nextId, author: String(author || "").slice(0, 60), body: String(body || "").slice(0, 600), line_index: (line == null ? null : line), created_at: new Date().toISOString() });
+    this._write(doc.code, doc);
+  },
+  async getFeedback(code) {
+    const doc = this._read(code);
+    return doc && Array.isArray(doc.feedback) ? doc.feedback.slice() : [];
+  },
+  async deleteFeedback(code, id) {
+    const doc = this._read(code);
+    if (doc && Array.isArray(doc.feedback)) {
+      doc.feedback = doc.feedback.filter(function (n) { return String(n.id) !== String(id); });
+      this._write(code, doc);
+    }
   },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
@@ -2350,6 +2523,116 @@ async function setShare(val) {
 }
 
 /* ================================================================
+   Mentor links (F4) — the production side.
+   A mentor is a third sharing tier, independent of public
+   sharing: the Share card's "Invite a mentor" switch mints the
+   mentor link's own token (gl_set_mentor) and shows
+   /mentor/<token>; switching it off clears the token and ends
+   the link (notes already left stay with the production).
+   Feedback is cast-shared by design: the mentor page says so,
+   the notes card inside the production says so, and there is
+   no private channel and no reply path anywhere. Notes are
+   text only — author capped at 60 chars, body at 600, matching
+   the caps the SQL functions enforce — and every note renders
+   through textContent, never markup. The production code a
+   feedback row carries server-side is never displayed here.
+   ================================================================ */
+function mentorLink() {
+  return state.mentorToken ? location.origin + "/mentor/" + state.mentorToken : "";
+}
+function renderMentorShare() {
+  const t = $("mentorToggle"), s = $("mentorStatus");
+  if (!t || !s) return;
+  t.checked = !!state.mentorToken;
+  const linkBox = $("mentorLink"), linkRow = $("mentorLinkRow");
+  if (state.mentorToken) {
+    s.textContent = "A mentor is invited. Anyone with this mentor link can watch the performance read-only and leave notes for the whole cast — and switching this off ends the link at once.";
+    if (linkBox) { linkBox.textContent = mentorLink(); linkBox.classList.remove("hidden"); }
+    if (linkRow) linkRow.classList.remove("hidden");
+  } else {
+    s.textContent = "No mentor is invited. This production has no mentor link right now.";
+    if (linkBox) { linkBox.textContent = ""; linkBox.classList.add("hidden"); }
+    if (linkRow) linkRow.classList.add("hidden");
+  }
+}
+async function setMentorInvite(val) {
+  if (!state.production) return;
+  const code = state.production.code;
+  try {
+    const token = val ? (state.mentorToken || makePublicToken()) : null;
+    await Store().setMentor(code, token);
+    state.mentorToken = token;
+    toast(val ? "Mentor invited. Your mentor link is in the Share card below."
+              : "Mentor link switched off. The link no longer works — notes already left stay with the cast.");
+  } catch (e) {
+    toast("Couldn't save the mentor choice. " + e.message, true);
+  }
+  renderMentorShare();
+}
+function feedbackLineLabel(lineIndex) {
+  if (lineIndex == null || isNaN(Number(lineIndex))) return "For the whole show";
+  const i = Number(lineIndex);
+  const line = SCENE.lines[i];
+  if (!line) return "Line " + (i + 1);
+  return "Line " + (i + 1) + " — " + (PARTS[line.part] ? PARTS[line.part].name : line.part) + ": “" + line.text + "”";
+}
+function renderFeedbackInto(box, notes, deletable) {
+  if (!box) return;
+  box.innerHTML = "";
+  (notes || []).forEach(function (n) {
+    const div = document.createElement("div");
+    div.className = "fbnote";
+    const head = document.createElement("div");
+    head.className = "fbauthor";
+    head.textContent = String(n.author || "A mentor").slice(0, 60) || "A mentor";
+    const meta = document.createElement("div");
+    meta.className = "fbmeta";
+    let when = "";
+    try {
+      const d = new Date(n.created_at);
+      if (!isNaN(d)) when = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    } catch (e) {}
+    meta.textContent = feedbackLineLabel(n.line_index) + (when ? " · " + when : "");
+    const body = document.createElement("div");
+    body.className = "fbbody";
+    body.textContent = String(n.body || "").slice(0, 600);
+    div.appendChild(head); div.appendChild(meta); div.appendChild(body);
+    if (deletable && n.id != null) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.style.marginTop = "8px";
+      const btn = document.createElement("button");
+      btn.className = "small ghost";
+      btn.type = "button";
+      btn.textContent = "Delete this note";
+      btn.setAttribute("data-fb-del", String(n.id));
+      btn.addEventListener("click", function () { deleteMentorNote(n.id); });
+      row.appendChild(btn);
+      div.appendChild(row);
+    }
+    box.appendChild(div);
+  });
+}
+async function renderMentorNotes() {
+  const box = $("mentorNotesList"), empty = $("mentorNotesEmpty");
+  if (!box || !state.production) return;
+  let notes = [];
+  try { notes = await Store().getFeedback(state.production.code); }
+  catch (e) { notes = []; }
+  renderFeedbackInto(box, notes, true);
+  if (empty) empty.textContent = notes && notes.length
+    ? ""
+    : "No mentor notes yet. When your mentor leaves one, it will be waiting here.";
+}
+async function deleteMentorNote(id) {
+  if (!state.production) return;
+  try { await Store().deleteFeedback(state.production.code, id); }
+  catch (e) { toast("Couldn't delete that note. " + e.message, true); return; }
+  renderMentorNotes();
+  toast("Note deleted.");
+}
+
+/* ================================================================
    Public playbills (F3) — the device side.
    A playbill is one person's public shelf: a title, one link
    (/playbill/<token>), and the productions shelved on it, in the
@@ -2516,8 +2799,12 @@ async function openProduction(code, preselectPart) {
     const sh = Store().getShare ? await Store().getShare(code) : { isPublic: !!(await Store().getPublic(code)), publicToken: null };
     state.isPublic = !!sh.isPublic; state.publicToken = sh.publicToken || null;
   } catch (e) { state.isPublic = false; state.publicToken = null; }
+  try { state.mentorToken = Store().getMentor ? await Store().getMentor(code) : null; }
+  catch (e) { state.mentorToken = null; }
   renderAll();
   renderShare();
+  renderMentorShare();
+  renderMentorNotes();
   libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
   window.scrollTo(0, 0);
 }
@@ -3591,6 +3878,9 @@ $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
 $("shareToggle").addEventListener("change", function () { setShare(this.checked); });
 $("btnCopyShare").addEventListener("click", function () { if (watchLink()) copyText(watchLink(), "Watch link copied — anyone with it can watch, read-only."); });
+$("mentorToggle").addEventListener("change", function () { setMentorInvite(this.checked); });
+$("btnCopyMentor").addEventListener("click", function () { if (mentorLink()) copyText(mentorLink(), "Mentor link copied — your mentor can watch read-only and leave notes for the cast."); });
+$("btnMentorNote").addEventListener("click", submitMentorNote);
 $("btnCreatePlaybill").addEventListener("click", createMyPlaybill);
 $("btnRenamePlaybill").addEventListener("click", renameMyPlaybill);
 $("btnDeletePlaybill").addEventListener("click", deleteMyPlaybill);
@@ -3712,6 +4002,93 @@ async function initWatch(token) {
   const n = Object.keys(takes).length;
   $("watchMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
   renderStage();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- The mentor page (F4) ----------------
+   /mentor/<token> is rewritten to this page by Netlify (see
+   _redirects). The token is the ONLY credential here: the
+   gl_get_mentor RPCs resolve it to a scene + its takes, and the
+   production code is never requested, shown, or stored (the
+   feedback rows the mentor reads carry a production_code field
+   server-side — the client never renders or uses it). The
+   performance plays read-only on the Flat stage with house
+   blocking, like the watch page, and below the stage the
+   mentor leaves text notes for the whole cast. */
+function mentorTokenFromPath() {
+  const m = location.pathname.match(/^\/mentor\/([A-Za-z0-9_-]{8,80})\/?$/);
+  return m ? m[1] : null;
+}
+async function renderMentorFeedbackList() {
+  let notes = [];
+  try { notes = await Store().getFeedbackMentor(state.mentorVisitToken); }
+  catch (e) { notes = []; }
+  renderFeedbackInto($("mentorFeedbackList"), notes, false);
+}
+async function submitMentorNote() {
+  if (!state.mentorMode || !state.mentorVisitToken) return;
+  const author = String($("mentorAuthor").value || "").replace(/\s+/g, " ").trim().slice(0, 60);
+  const body = String($("mentorNoteBody").value || "").trim().slice(0, 600);
+  const pinRaw = $("mentorLinePin").value;
+  const line = pinRaw === "" || pinRaw == null ? null : parseInt(pinRaw, 10);
+  if (!author) { $("mentorNoteMsg").textContent = "Add your name first, so the cast knows whose kind words these are."; return; }
+  if (!body) { $("mentorNoteMsg").textContent = "Write the note first — even one line helps a cast."; return; }
+  try {
+    await Store().addFeedback(state.mentorVisitToken, author, body, isNaN(line) ? null : line);
+  } catch (e) {
+    $("mentorNoteMsg").textContent = "Couldn't leave that note. " + e.message;
+    return;
+  }
+  $("mentorNoteBody").value = "";
+  $("mentorNoteMsg").textContent = "Note left — the whole cast can read it inside their production. Thank you for mentoring this show.";
+  renderMentorFeedbackList();
+}
+async function initMentor(token) {
+  state.mentorMode = true;
+  state.mentorVisitToken = token;
+  document.body.classList.add("mentormode");
+  document.title = "Ghost Light — a mentor's seat";
+  $("landing").classList.add("hidden");
+  const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());
+  state.mode = cloud ? "cloud" : "local";
+  const badge = $("modeBadge");
+  badge.textContent = cloud ? "☁ mentor's seat" : "mentor's seat";
+  badge.className = "modebadge cloud";
+  let info = null, takes = {};
+  try {
+    info = await Store().loadMentor(token);
+    if (info) takes = await Store().loadMentorTakes(token);
+  } catch (e) { info = null; }
+  if (!info) {
+    $("production").classList.add("hidden");
+    $("watchOff").classList.remove("hidden");
+    return;
+  }
+  setScene(info.scene_id || "oz-scarecrow");
+  state.takes = takes;
+  state.cues = emptyCueDoc();
+  state.stage = "grand";
+  state.stageView = "2d";
+  renderViewSeg();
+  $("production").classList.remove("hidden");
+  $("mentorTitle").textContent = "🎓 “" + SCENE.title + "” — for its mentor";
+  $("mentorFlavor").textContent = sceneFlavor(SCENE);
+  const n = Object.keys(takes).length;
+  $("mentorMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
+  // The line-pin choices, built as text: the whole show, or one line.
+  const pin = $("mentorLinePin");
+  pin.innerHTML = "";
+  const optAll = document.createElement("option");
+  optAll.value = ""; optAll.textContent = "Pin to: the whole show";
+  pin.appendChild(optAll);
+  SCENE.lines.forEach(function (line, i) {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = "Pin to line " + (i + 1) + " — " + (PARTS[line.part] ? PARTS[line.part].name : line.part) + ": “" + line.text + "”";
+    pin.appendChild(o);
+  });
+  renderStage();
+  renderMentorFeedbackList();
   window.scrollTo(0, 0);
 }
 
@@ -3871,6 +4248,8 @@ function backToPlaybillShelf() {
   }
   const wtoken = watchTokenFromPath();
   if (wtoken) { await initWatch(wtoken); return; }
+  const mtoken = mentorTokenFromPath();
+  if (mtoken) { await initMentor(mtoken); return; }
   const pbtoken = playbillTokenFromPath();
   if (pbtoken) { await initPlaybill(pbtoken); return; }
   await refreshMyPlaybill();

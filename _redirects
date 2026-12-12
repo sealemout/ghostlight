@@ -8,3 +8,9 @@
 # the token is resolved by the gl_get_playbill RPCs and shelf
 # membership is the authorization for playback.
 /playbill/*  /index.html  200
+# Mentor links (F4)
+# /mentor/<token> serves the studio page in read-only mentor mode;
+# the token is resolved by the gl_get_mentor RPCs, the page never
+# sees a production code, and the mentor leaves cast-shared notes
+# through gl_add_feedback.
+/mentor/*  /index.html  200

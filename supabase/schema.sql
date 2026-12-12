@@ -46,6 +46,12 @@ alter table public.gl_productions
   add column if not exists is_public boolean not null default false;
 alter table public.gl_productions
   add column if not exists public_token text;
+-- mentor_token (added Dec 12, 2026, F4): the mentor link's own
+-- credential, independent of public sharing — generated
+-- client-side when a mentor is invited and cleared (link ended)
+-- when the invitation is switched off.
+alter table public.gl_productions
+  add column if not exists mentor_token text;
 
 -- Takes: one row per recorded line. Re-recording a line upserts.
 create table if not exists public.gl_takes (
@@ -325,6 +331,97 @@ grant execute on function public.gl_create_playbill(text, text)          to anon
 grant execute on function public.gl_set_playbill_title(text, text)       to anon;
 grant execute on function public.gl_set_playbill_items(text, text[])     to anon;
 grant execute on function public.gl_delete_playbill(text)                to anon;
+
+-- ================================================================
+-- Mentor links + feedback (F4, live Dec 12, 2026).
+-- A third sharing tier for a teacher / coach / mentor, keyed by
+-- gl_productions.mentor_token — independent of public sharing.
+-- Genie added the column, the gl_feedback table, and the five
+-- feedback functions Dec 12, 2026, and REST-verified them end to
+-- end on a throwaway production (set token, add a line-pinned
+-- note, read it both ways, delete it, clear the token). The
+-- mentor WATCH read path — gl_get_mentor + gl_get_mentor_takes,
+-- modeled on gl_get_public / gl_get_public_takes — was added and
+-- REST-verified later the same morning (set token -> both
+-- resolve; bogus token -> []; token cleared -> both []), after
+-- the first F4 pass correctly refused to ship a mentor page
+-- with no read path. gl_feedback has NO anon table policies at
+-- all (a direct table read returns []), so notes can neither be
+-- enumerated nor reached except through these functions.
+-- Feedback is cast-shared by design: every note is visible to
+-- the whole cast/owner, there is no private channel and no
+-- reply path. Author is capped at 60 chars and body at 600 in
+-- the SQL function as well as in the client. As deployed,
+-- gl_get_mentor returns only (scene_id) and
+-- gl_get_mentor_takes only (part, line_index, storage_path) —
+-- never a production code. The feedback read functions return
+-- full gl_feedback rows (id, production_code, author, body,
+-- line_index, created_at); the client never displays the
+-- production code from them.
+-- ================================================================
+create table if not exists public.gl_feedback (
+  id              bigint generated always as identity primary key,
+  production_code text not null references public.gl_productions(code) on delete cascade,
+  author          text not null default '',
+  body            text not null default '',
+  line_index      int,
+  created_at      timestamptz not null default now()
+);
+alter table public.gl_feedback enable row level security;
+-- No anon policies on gl_feedback, on purpose: functions only.
+
+create or replace function public.gl_set_mentor(p_code text, p_token text)
+  returns void
+  language sql security definer set search_path = public as $$
+  update public.gl_productions set mentor_token = p_token where code = p_code;
+$$;
+create or replace function public.gl_get_mentor(p_token text)
+  returns table(scene_id text)
+  language sql security definer set search_path = public stable as $$
+  select p.scene_id from public.gl_productions p
+   where p.mentor_token is not null and p.mentor_token = p_token;
+$$;
+create or replace function public.gl_get_mentor_takes(p_token text)
+  returns table(part text, line_index int, storage_path text)
+  language sql security definer set search_path = public stable as $$
+  select t.part, t.line_index, t.storage_path from public.gl_takes t
+  join public.gl_productions p on p.code = t.production_code
+   where p.mentor_token is not null and p.mentor_token = p_token
+   order by t.line_index asc;
+$$;
+create or replace function public.gl_add_feedback(p_token text, p_author text, p_body text, p_line int)
+  returns void
+  language sql security definer set search_path = public as $$
+  insert into public.gl_feedback (production_code, author, body, line_index)
+  select p.code, left(p_author, 60), left(p_body, 600), p_line
+    from public.gl_productions p
+   where p.mentor_token is not null and p.mentor_token = p_token;
+$$;
+create or replace function public.gl_get_feedback_mentor(p_token text)
+  returns setof public.gl_feedback
+  language sql security definer set search_path = public stable as $$
+  select f.* from public.gl_feedback f
+  join public.gl_productions p on p.code = f.production_code
+   where p.mentor_token is not null and p.mentor_token = p_token
+   order by f.created_at asc;
+$$;
+create or replace function public.gl_get_feedback(p_code text)
+  returns setof public.gl_feedback
+  language sql security definer set search_path = public stable as $$
+  select * from public.gl_feedback where production_code = p_code order by created_at asc;
+$$;
+create or replace function public.gl_delete_feedback(p_code text, p_id bigint)
+  returns void
+  language sql security definer set search_path = public as $$
+  delete from public.gl_feedback where production_code = p_code and id = p_id;
+$$;
+grant execute on function public.gl_set_mentor(text, text)                 to anon;
+grant execute on function public.gl_get_mentor(text)                       to anon;
+grant execute on function public.gl_get_mentor_takes(text)                 to anon;
+grant execute on function public.gl_add_feedback(text, text, text, int)    to anon;
+grant execute on function public.gl_get_feedback_mentor(text)              to anon;
+grant execute on function public.gl_get_feedback(text)                     to anon;
+grant execute on function public.gl_delete_feedback(text, bigint)          to anon;
 
 -- ================================================================
 -- POLICY DROPS — APPLIED by Genie Dec 12, 2026, after the F2

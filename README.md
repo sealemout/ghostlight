@@ -106,6 +106,25 @@ off entirely: the tables cannot be enumerated into other people's
 productions. New recordings are filed under random-uuid folders,
 so a bucket listing can't either. See `supabase/schema.sql`.
 
+**Mentor links** — a third sharing tier, for a teacher, coach, or
+trusted grown-up. The Share card's **Invite a mentor** switch mints
+the mentor link's own unguessable token (never the production
+code), independent of public sharing — a show can have a mentor
+without being public at all. At `/mentor/<token>` the mentor
+watches the performance read-only and leaves text notes for the
+cast, optionally pinned to a line (author and note are capped, and
+the caps are enforced in the database functions too). Inside the
+production, a **Notes from your mentor** card lists the notes for
+the whole cast, and the production's owner can delete a note.
+The safety shape is exact and stated on both pages: every note is
+visible to the whole cast — there is **no private channel** to any
+cast member, and no replies or DMs. Switching the invitation off
+clears the token and ends the link at once; notes already left
+stay with the production. All mentor reads, the token write, and
+the feedback functions are SECURITY DEFINER rpc functions (see
+`supabase/schema.sql`); the feedback table has no direct anonymous
+access at all, and the mentor page never sees a production code.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, and Seaside Boardwalk. The scenery

@@ -527,6 +527,23 @@
     100%{transform:translateY(0) rotate(0deg); opacity:1}}
   .libcard .libapplause{font-size:12.5px; color:var(--gold); margin:2px 0 3px; overflow-wrap:anywhere}
   .audline{font-size:15px; margin:4px 0}
+  /* ---------- the applause-o-meter (A2) ----------
+     A theater applause meter under the stage: tap or hold the
+     clap and the needle climbs; let go and it settles back down
+     gently. It is applause, never a grade — no scores, no
+     stars-out-of-five, just how loud the room got, in friendly
+     words: Polite / Warm / Loud / Roaring / Deafening. */
+  .meterbar{
+    display:flex; gap:16px; flex-wrap:wrap; align-items:center;
+    background:#1d1229; border-top:1px solid var(--line); padding:10px 14px 12px;
+  }
+  .meterbar .meter-title{font-weight:800; font-size:15px}
+  .meterbar .meter-label{font-size:16px; font-weight:700; color:var(--gold); margin-top:2px}
+  .meterbar .meter-peak{font-size:13px; color:var(--muted); margin-top:2px}
+  .meterbar .meter-note{font-size:12.5px; color:var(--muted); margin-top:3px; max-width:340px}
+  .meter-gauge{flex:0 0 auto}
+  .meter-needle{transition:transform .25s ease-out; transform-origin:80px 80px}
+  .meter-clapbtn{font-size:16px; padding:10px 16px; border-radius:999px; touch-action:none; user-select:none; -webkit-user-select:none}
   .mappanel{
     border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0;
     background:
@@ -564,6 +581,7 @@
     .titlecard{transition:none !important}
     .rxburst{display:none !important}
     .bouquet.arc{animation:none !important}
+    .meter-needle{transition:none !important}
   }
 </style>
 </head>
@@ -762,6 +780,27 @@
     <div class="reactionbar hidden" id="reactionBar">
       <span class="rx-label">Applaud the cast:</span>
     </div>
+    <div class="meterbar hidden" id="applauseMeter">
+      <svg class="meter-gauge" width="150" height="86" viewBox="0 0 160 92" aria-hidden="true">
+        <path d="M20 80 A60 60 0 0 1 31.4 44.7" fill="none" stroke="#8fb8dd" stroke-width="13"/>
+        <path d="M31.4 44.7 A60 60 0 0 1 61.5 22.9" fill="none" stroke="#ffd166" stroke-width="13"/>
+        <path d="M61.5 22.9 A60 60 0 0 1 98.5 22.9" fill="none" stroke="#ffb347" stroke-width="13"/>
+        <path d="M98.5 22.9 A60 60 0 0 1 128.5 44.7" fill="none" stroke="#ff7b54" stroke-width="13"/>
+        <path d="M128.5 44.7 A60 60 0 0 1 140 80" fill="none" stroke="#ff4d5e" stroke-width="13"/>
+        <line class="meter-needle" id="meterNeedle" x1="80" y1="80" x2="80" y2="34" stroke="#fff3d6" stroke-width="3.5" stroke-linecap="round" transform="rotate(-90 80 80)"/>
+        <circle cx="80" cy="80" r="6" fill="#fff3d6"/>
+        <text x="14" y="91" font-size="8.5" fill="#b9a8d9">POLITE</text>
+        <text x="112" y="91" font-size="8.5" fill="#ff8f98">DEAFENING</text>
+      </svg>
+      <div class="grow">
+        <div class="meter-title">🎉 The applause-o-meter</div>
+        <div class="meter-label" id="meterLabel">The room is: Polite</div>
+        <div class="meter-peak" id="meterPeak"></div>
+        <p class="meter-note">Tap or hold the clap and the needle climbs — let go and the
+        room settles back down. No scores here, just how loud the love got.</p>
+      </div>
+      <button class="gold meter-clapbtn" id="btnMeterClap" type="button">👏 Tap or hold to clap</button>
+    </div>
     <div class="mappanel hidden" id="stageMapPanel">
       <h2>🗺 The Theater Map</h2>
       <p class="small">Five theaters, one traveling company. Pick the stage this
@@ -910,6 +949,7 @@
       public watch page and your public playbill shelf, added up. Bouquets land at the
       cast's feet at the bows — watch for the pile in your next performance.</p>
       <div id="audienceTotals"></div>
+      <p class="audline" id="audiencePeak"></p>
       <p class="small" id="audienceEmpty">No audience love yet. When someone watches a shared
       performance and applauds, it will be waiting here.</p>
     </div>
@@ -1180,6 +1220,9 @@ const state = {
   reactionContext: null,    // F5: { type: "watch" } | { type: "playbill", code } | { type: "cast", code }
   playbillPlaying: false,   // F5/F3: a playbill performance is on stage right now
   bouquetShown: 0,          // F5: bouquets currently lying at the cast's feet
+  meterLevel: 0,            // A2: the applause-o-meter's needle, 0..100
+  meterPeak: 0,             // A2: the loudest this room has gotten tonight, 0..100
+  meterPeakBows: false,     // A2: the peak landed during the bows (finale)
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
@@ -2824,6 +2867,11 @@ async function loadReactions() {
     else if (c.type === "cast") rows = await Store().getReactions(c.code);
     state.reactions = reactionsFromRows(rows);
   } catch (e) { state.reactions = {}; }
+  // A2: a room that already has love in it starts a little warm,
+  // and this device's remembered peak for the production loads.
+  meterSyncPeakFromStore();
+  const seed = Math.min(50, meterLevelFromTotals(state.reactions) / 2);
+  if (seed > state.meterLevel) state.meterLevel = seed;
   renderReactionBar();
   renderAudience();
   if (c.type === "cast") syncLibraryReactions(c.code);
@@ -2834,6 +2882,7 @@ function reactionBarVisible() {
 function renderReactionBar() {
   const bar = $("reactionBar");
   if (!bar) return;
+  renderMeter();
   if (!reactionBarVisible()) { bar.classList.add("hidden"); return; }
   bar.classList.remove("hidden");
   bar.innerHTML = "";
@@ -2875,6 +2924,21 @@ function renderAudience() {
   });
   if (empty) empty.textContent = any ? "" :
     "No audience love yet. When someone watches a shared performance and applauds, it will be waiting here.";
+  // A2: the night's peak reading — the loudest the meter got.
+  const peakEl = $("audiencePeak");
+  if (peakEl) {
+    meterSyncPeakFromStore();
+    const p = Math.max(state.meterPeak, meterLevelFromTotals(state.reactions));
+    if (p > 0) {
+      peakEl.textContent = "🎉 The meter hit “" + meterLabelFor(p) + "”" +
+        (state.meterPeakBows && p <= state.meterPeak ? " at the bows" : " tonight") +
+        " — that's how loud the room got.";
+      peakEl.setAttribute("data-meter-peak", meterLabelFor(p));
+    } else {
+      peakEl.textContent = "";
+      peakEl.removeAttribute("data-meter-peak");
+    }
+  }
 }
 function burstEmoji(btn, emoji) {
   if (!btn || prefersReducedMotion()) return;
@@ -2900,6 +2964,7 @@ async function sendReaction(kind, btn) {
   if (typeof n !== "number") { toast("That one didn't reach the stage — the link may be off.", true); return; }
   bumpReactionUsed(kind);
   state.reactions[kind] = n;
+  meterBoostFor(kind);
   renderReactionBar();
   burstEmoji(document.querySelector('[data-react="' + kind + '"]'), reactionDef(kind).emoji);
   if (kind === "bouquet" && state.playing && state.playPhase === "finale") renderBouquetPile(n, true);
@@ -2986,6 +3051,185 @@ function fillApplauseLine(el, reactions) {
   return true;
 }
 window.__glReactions = function () { return Object.assign({}, state.reactions); };
+
+/* ================================================================
+   The applause-o-meter (A2)
+   Rides the F5 reaction plumbing: on watch pages and playbill
+   playback the audience taps — or holds — the clap and the
+   needle climbs; it decays gently when they stop, and at the
+   Bravo finale the bouquets can peg it into the red. It is
+   applause, never a grade: no numbers that could sting, only
+   friendly words — Polite / Warm / Loud / Roaring / Deafening.
+   The meter itself is this room, right now (a local needle);
+   the aggregate counts behind it are the same anonymous F5
+   reactions with the same soft per-device caps. The night's
+   peak is remembered per production on this device, and the
+   cast's Audience card also derives a peak from the aggregate
+   totals, so any device can read how loud the night got. In
+   local rehearsals the cast's own claps move the needle too,
+   so they can play with it before anyone is watching.
+   ================================================================ */
+const METER_LABELS = [
+  { min: 82, label: "Deafening" },
+  { min: 60, label: "Roaring" },
+  { min: 35, label: "Loud" },
+  { min: 15, label: "Warm" },
+  { min: 0,  label: "Polite" }
+];
+function meterLabelFor(level) {
+  const v = Math.max(0, Math.min(100, Number(level) || 0));
+  for (const m of METER_LABELS) if (v >= m.min) return m.label;
+  return "Polite";
+}
+/* The aggregate love a production has received, as a meter
+   reading — the cross-device truth for "how loud did it get",
+   since the needle itself lives on the watcher's device. */
+function meterLevelFromTotals(reactions) {
+  const r = reactions || {};
+  const v = (Number(r.clap) || 0) * 5 + (Number(r.bouquet) || 0) * 9 +
+    (Number(r.heart) || 0) * 2 + (Number(r.star) || 0) * 2 + (Number(r.laugh) || 0) * 2;
+  return Math.max(0, Math.min(100, v));
+}
+function meterScopeKey() {
+  const c = state.reactionContext;
+  if (c) {
+    if (c.type === "watch") return "watch:" + state.watchToken;
+    if (c.type === "playbill") return "playbill:" + state.playbillToken + ":" + c.code;
+    if (c.type === "cast") return "cast:" + c.code;
+  }
+  if (state.production) return "cast:" + state.production.code;
+  return "";
+}
+function meterPeakRead() {
+  try {
+    const raw = localStorage.getItem("ghostlight:meterpeak:" + meterScopeKey());
+    if (!raw) return { level: 0, bows: false };
+    const o = JSON.parse(raw) || {};
+    return { level: Math.max(0, Math.min(100, Number(o.level) || 0)), bows: !!o.bows };
+  } catch (e) { return { level: 0, bows: false }; }
+}
+function meterPeakStore() {
+  const key = meterScopeKey();
+  if (!key) return;
+  try {
+    localStorage.setItem("ghostlight:meterpeak:" + key,
+      JSON.stringify({ level: Math.round(state.meterPeak), bows: !!state.meterPeakBows }));
+  } catch (e) {}
+}
+function meterSyncPeakFromStore() {
+  const p = meterPeakRead();
+  if (p.level > state.meterPeak) { state.meterPeak = p.level; state.meterPeakBows = p.bows; }
+}
+function meterVisible() {
+  if (state.watchMode) return true;
+  if (state.playbillMode) return !!state.playbillPlaying;
+  if (state.mentorMode) return false;
+  return !!state.production;
+}
+function renderMeter() {
+  const bar = $("applauseMeter");
+  if (!bar) return;
+  if (!meterVisible()) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  const level = Math.max(0, Math.min(100, state.meterLevel));
+  const needle = $("meterNeedle");
+  if (needle) needle.setAttribute("transform", "rotate(" + (-90 + level * 1.8).toFixed(1) + " 80 80)");
+  const label = $("meterLabel");
+  if (label) label.textContent = "The room is: " + meterLabelFor(level);
+  const peak = $("meterPeak");
+  if (peak) {
+    const p = Math.max(state.meterPeak, meterLevelFromTotals(state.reactions));
+    peak.textContent = p > 0
+      ? "Loudest tonight: " + meterLabelFor(p) + (state.meterPeakBows && p <= state.meterPeak ? " — at the bows!" : "")
+      : "";
+  }
+}
+function meterAdd(n, opts) {
+  state.meterLevel = Math.max(0, Math.min(100, state.meterLevel + (Number(n) || 0)));
+  if (state.meterLevel > state.meterPeak) {
+    state.meterPeak = state.meterLevel;
+    if (state.playing && state.playPhase === "finale") state.meterPeakBows = true;
+    meterPeakStore();
+  }
+  renderMeter();
+  if (opts && opts.renderAudience) renderAudience();
+}
+function meterBoostFor(kind) {
+  if (kind === "clap") meterAdd(16);
+  else if (kind === "bouquet") meterAdd(12);
+  else meterAdd(4);
+}
+/* At the bows, the accumulated bouquets throw the needle
+   toward the red — the room showing off for the cast. */
+function meterFinalePeg() {
+  const bq = reactionCount("bouquet");
+  const target = bq > 0 ? Math.min(100, 62 + bq * 8) : Math.min(80, state.meterLevel + 20);
+  if (target > state.meterLevel) meterAdd(target - state.meterLevel);
+  renderMeter();
+}
+/* The cast's own clap (local rehearsals + the production
+   view): moves this device's needle, remembers the peak for
+   this production, and — at the bows — swells the applause,
+   same as a watch-page clap does. No server reaction: the
+   cast is not its own audience in the counts. */
+let lastCastSwell = 0;
+function meterLocalClap() {
+  meterAdd(16, { renderAudience: true });
+  const btn = $("btnMeterClap");
+  burstEmoji(btn, "👏");
+  if (state.playing && state.playPhase === "finale") {
+    const now = Date.now();
+    if (now - lastCastSwell > 4000) { lastCastSwell = now; applause(); }
+  }
+}
+let meterHoldTimer = null, meterHoldSendTimer = null, meterPointerAt = 0;
+function meterHoldStart(ev) {
+  if (ev && ev.type === "pointerdown") meterPointerAt = Date.now();
+  const c = state.reactionContext;
+  const isAudience = c && (c.type === "watch" || c.type === "playbill");
+  if (isAudience) { sendReaction("clap", $("btnMeterClap")); }
+  else meterLocalClap();
+  meterHoldStop();
+  // Holding keeps the needle climbing; audience holds also keep
+  // sending real claps, throttled by the F5 cooldown + cap.
+  meterHoldTimer = setInterval(function () { meterAdd(7, { renderAudience: true }); }, 180);
+  if (isAudience) {
+    meterHoldSendTimer = setInterval(function () { sendReaction("clap", $("btnMeterClap")); }, 450);
+  }
+}
+function meterHoldStop() {
+  if (meterHoldTimer) { clearInterval(meterHoldTimer); meterHoldTimer = null; }
+  if (meterHoldSendTimer) { clearInterval(meterHoldSendTimer); meterHoldSendTimer = null; }
+}
+(function wireMeter() {
+  const btn = $("btnMeterClap");
+  if (!btn) return;
+  btn.addEventListener("pointerdown", function (ev) { ev.preventDefault(); meterHoldStart(ev); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(function (t) {
+    btn.addEventListener(t, meterHoldStop);
+  });
+  // Keyboard activation arrives as a click with no pointer run.
+  btn.addEventListener("click", function (ev) {
+    if (ev.detail === 0) { meterHoldStart(ev); meterHoldStop(); }
+  });
+  // The needle settles gently whenever nobody is clapping.
+  setInterval(function () {
+    if (meterHoldTimer || state.meterLevel <= 0) return;
+    state.meterLevel = Math.max(0, state.meterLevel - 1.4 - state.meterLevel * 0.012);
+    if (state.meterLevel < 0.4) state.meterLevel = 0;
+    renderMeter();
+  }, 300);
+})();
+window.__glMeter = function () {
+  return {
+    level: Math.round(state.meterLevel * 10) / 10,
+    peak: Math.round(Math.max(state.meterPeak, meterLevelFromTotals(state.reactions)) * 10) / 10,
+    label: meterLabelFor(state.meterLevel),
+    peakLabel: meterLabelFor(Math.max(state.meterPeak, meterLevelFromTotals(state.reactions))),
+    peakBows: !!state.meterPeakBows,
+    visible: meterVisible()
+  };
+};
 
 /* ================================================================
    Public playbills (F3) — the device side.
@@ -3162,6 +3406,7 @@ async function openProduction(code, preselectPart) {
   renderMentorNotes();
   state.reactionContext = { type: "cast", code: code };
   state.reactions = {};
+  state.meterLevel = 0; state.meterPeak = 0; state.meterPeakBows = false; // A2: a fresh room
   renderReactionBar();
   renderAudience();
   loadReactions();
@@ -3894,6 +4139,7 @@ async function playScene(preView) {
       showCredits();
       showBravoMotes();
       showFinaleBouquets();
+      meterFinalePeg();
       applause();
       await wait(3000);
     }
@@ -4365,6 +4611,7 @@ async function initWatch(token) {
   $("watchMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
   state.reactionContext = { type: "watch" };
   state.reactions = {};
+  state.meterLevel = 0; state.meterPeak = 0; state.meterPeakBows = false; // A2: a fresh room
   renderStage();
   renderReactionBar();
   loadReactions();
@@ -4575,6 +4822,7 @@ async function playFromPlaybill(code) {
   state.playbillPlaying = true;
   state.reactionContext = { type: "playbill", code: code };
   state.reactions = {};
+  state.meterLevel = 0; state.meterPeak = 0; state.meterPeakBows = false; // A2: a fresh room
   renderStage();
   renderReactionBar();
   loadReactions();

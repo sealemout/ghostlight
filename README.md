@@ -142,6 +142,17 @@ audience** card shows the totals, and library posters carry a
 small applause line when counts exist. This audience only brings
 love — there are no heckle mechanics anywhere.
 
+**The applause-o-meter** — under the stage on watch pages and
+playbill playback sits a theater applause meter: audience members
+tap or hold the clap and the needle climbs, it settles back down
+gently when they stop, and at the Bravo finale the bouquets can
+peg it into the red. It is applause, never a grade — no scores,
+just friendly words for how loud the room got (Polite / Warm /
+Loud / Roaring / Deafening). The cast's **Your audience** card
+remembers the night's peak ("The meter hit 'Deafening' at the
+bows"), and in local rehearsals the cast's own claps move the
+needle too, so they can play with it before anyone is watching.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, and Seaside Boardwalk. The scenery

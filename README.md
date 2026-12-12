@@ -34,6 +34,15 @@ per-part invite code) can open it. Nothing is public.
   chef, a lobster who refuses to be dinner, a waiter, a feared critic,
   and a cat who causes the final chaos. Five parts, 14 lines.
 
+**Tonight's program & the playbill** — the landing page presents the
+scenes as poster cards (an act label, the part and line counts, and
+one line of flavor each), and the program lists all four scenes the
+same way. Every production also gets a **printable playbill**: one
+keepsake page with the scene, the whole cast of parts and how much
+of each part is recorded, the stage it plays on, the date, and the
+production code — print it or save it as a PDF from the "Your
+playbill" card in any production.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, and Seaside Boardwalk. The scenery

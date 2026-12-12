@@ -291,6 +291,58 @@
   .sceneopt strong{font-family:Georgia, serif; font-size:16.5px; display:block; margin-bottom:2px}
   .sceneopt span{font-size:13px; color:var(--muted)}
   .sceneopt.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset; background:#2e1d47}
+  /* ---------- program & playbill (P4) ----------
+     The scene picker is a row of little posters: an act
+     badge, the part & line counts, the title, and one line
+     of flavor. The landing "program" lists the same posters
+     in print-friendly rows, and every production can print
+     a playbill keepsake (see the @media print block). */
+  .sceneopt .poster-top{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px}
+  .actbadge{font-size:11px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase;
+    color:#2a1a05; background:linear-gradient(180deg, var(--gold), var(--gold2));
+    padding:3px 9px; border-radius:999px; white-space:nowrap}
+  .sceneopt .actbadge, .programitem .actbadge{color:#2a1a05}
+  .sceneopt .postermeta{font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap}
+  .sceneopt .flavor{display:block; font-size:13.5px; color:var(--ink); opacity:.88; margin-top:2px}
+  .programitem{padding:9px 0; border-top:1px dashed var(--line)}
+  .programitem:first-child{border-top:0; padding-top:2px}
+  .programitem .prow{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+  .programitem .ptitle{font-family:Georgia, serif; font-weight:700; font-size:16px}
+  .programitem .pmeta{font-size:12px; font-weight:700; color:var(--muted)}
+  .programitem .pflavor{font-size:13.5px; color:var(--ink); opacity:.88; margin-top:3px}
+  /* The playbill exists only on paper (or in a saved PDF):
+     hidden on screen, and in print it is the whole page. */
+  .playbill{display:none}
+  @page{margin:16mm}
+  @media print{
+    body{background:#fff !important; color:#1c1428; padding:0}
+    .wrap{max-width:720px; padding:0}
+    .wrap > *{display:none !important}
+    .toast{display:none !important}
+    .playbill{display:block !important; font-family:Georgia, "Times New Roman", serif;
+      text-align:center; color:#1c1428; padding:10px 6px}
+    .playbill .pb-bulb{width:44px; height:44px}
+    .playbill .pb-studio{font-size:13px; letter-spacing:3.5px; text-transform:uppercase; color:#7a5a12; margin:6px 0 0}
+    .playbill .pb-presents{font-style:italic; font-size:14px; color:#555; margin:2px 0 0}
+    .playbill .pb-act{display:inline-block; margin-top:16px; font-size:12px; font-weight:700;
+      letter-spacing:2.5px; text-transform:uppercase; border:1.5px solid #b8860b; color:#7a5a12;
+      border-radius:999px; padding:4px 14px}
+    .playbill .pb-title{font-size:36px; line-height:1.15; margin:10px 0 4px}
+    .playbill .pb-flavor{font-style:italic; font-size:15.5px; color:#444; margin:0 auto; max-width:520px}
+    .playbill .pb-stage{font-size:14px; margin-top:10px}
+    .playbill .pb-rule{border:0; border-top:2px solid #b8860b; width:120px; margin:16px auto}
+    .playbill .pb-casthead{font-size:13px; letter-spacing:3px; text-transform:uppercase; color:#7a5a12; margin:0 0 6px}
+    .playbill .pb-cast{max-width:540px; margin:0 auto; text-align:left}
+    .playbill .pb-row{display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+      border-bottom:1px dotted #a5936d; padding:6px 2px; font-size:14.5px}
+    .playbill .pb-part{font-weight:700}
+    .playbill .pb-costume{color:#555; font-style:italic; font-size:13px}
+    .playbill .pb-status{white-space:nowrap; font-size:13px; color:#333}
+    .playbill .pb-code{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:19px; letter-spacing:1.5px;
+      border:1.5px dashed #b8860b; border-radius:10px; padding:8px 16px; display:inline-block; margin-top:6px}
+    .playbill .pb-date{font-size:13.5px; color:#444; margin-top:12px}
+    .playbill .pb-foot{font-size:12px; color:#666; margin-top:18px; font-style:italic}
+  }
   .mappanel{
     border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0;
     background:
@@ -386,15 +438,11 @@
       </div>
     </div>
     <div class="card">
-      <h2>The scenes</h2>
-      <p><strong>“A Brain for the Scarecrow”</strong> — on the road to the Emerald City,
-      a hopeful scarecrow joins the journey. Five parts, fourteen lines.</p>
-      <p><strong>“The Wizard's Gifts”</strong> — Act II: the Wizard keeps his promises,
-      and the gifts turn out to be the road itself. The same five friends, fourteen lines.</p>
-      <p><strong>“The Chef's Big Night”</strong> — a kitchen farce: a pompous chef, a
-      lobster who refuses to be dinner, a feared critic, and a cat. Five parts, fourteen lines.</p>
+      <h2>🎭 Tonight's program</h2>
+      <div id="scenesProgram"></div>
       <p class="small">And five theaters to perform them in — pick your stage from the
-      theater map once your production opens.</p>
+      theater map once your production opens. Every production also gets a printable
+      playbill to keep.</p>
     </div>
   </section>
 
@@ -517,7 +565,20 @@
       </div>
       <p class="small" id="shareMsg"></p>
     </div>
+
+    <div class="card" id="playbillCard">
+      <h2>🎭 Your playbill</h2>
+      <p class="small">Every production deserves a program. Print this one — or save it
+      as a PDF — and keep it: the scene, the whole cast of parts, your stage, and the
+      production code, on one keepsake page.</p>
+      <div class="row">
+        <button class="gold" id="btnPlaybill" type="button">🖨 Print or save the playbill</button>
+      </div>
+    </div>
   </section>
+
+  <!-- Printable playbill (print only; filled by renderPlaybill) -->
+  <section id="playbill" class="playbill" aria-hidden="true"></section>
 
   <footer>
     Ghost Light is free and open source (MIT). A stage that stays lit for whoever comes next.<br>
@@ -559,6 +620,8 @@ const SCENES = {
     id: "oz-scarecrow",
     title: "A Brain for the Scarecrow",
     label: "Act I · A Brain for the Scarecrow",
+    act: "Act I",
+    flavor: "A hopeful scarecrow joins the road to the Emerald City.",
     blurb: "Act I — on the road to the Emerald City, a hopeful scarecrow joins the journey. Five parts, fourteen lines.",
     parts: OZ_PARTS, order: OZ_ORDER,
     lines: [
@@ -582,6 +645,8 @@ const SCENES = {
     id: "oz-gifts",
     title: "The Wizard's Gifts",
     label: "Act II · The Wizard's Gifts",
+    act: "Act II",
+    flavor: "The Wizard keeps his promises — and the gifts were the road all along.",
     blurb: "Act II — the Wizard keeps his promises: a diploma, a heart, a medal, and a surprise about all three. The same five friends, fourteen lines.",
     parts: OZ_PARTS, order: OZ_ORDER,
     lines: [
@@ -605,6 +670,8 @@ const SCENES = {
     id: "oz-road",
     title: "The Road Home",
     label: "Act III · The Road Home",
+    act: "Act III",
+    flavor: "A gate that was never locked, a tiny rescue, and the way home.",
     blurb: "Act III — the road home: a gate that was never really locked, a shadow the size of a house, and a goodbye. The same five friends, fourteen lines.",
     parts: OZ_PARTS, order: OZ_ORDER,
     lines: [
@@ -627,6 +694,9 @@ const SCENES = {
   "chef-night": {
     id: "chef-night",
     title: "The Chef's Big Night",
+    label: "One-act farce · The Chef's Big Night",
+    act: "One-act farce",
+    flavor: "A pompous chef, a talking lobster, a feared critic, and a cat with plans.",
     blurb: "A kitchen farce — a pompous chef, a lobster who refuses to be dinner, a feared critic, and a cat. Five parts, fourteen lines.",
     parts: {
       chef:    { name: "The Chef",    color: "#ffe9c9", costume: "a tall toque & a magnificent mustache" },
@@ -1355,7 +1425,11 @@ function chooseStage(id) {
   }
   renderStage();
   renderStageMap();
+  renderPlaybill();
 }
+function sceneAct(sc) { return sc.act || (sc.label ? sc.label.split("·")[0].trim() : "One act"); }
+function sceneFlavor(sc) { return sc.flavor || sc.blurb; }
+function sceneMeta(sc) { return Object.keys(sc.parts).length + " parts · " + sc.lines.length + " lines"; }
 function renderScenePick() {
   const box = $("scenePick");
   if (!box) return;
@@ -1364,10 +1438,71 @@ function renderScenePick() {
     const sc = SCENES[id];
     const b = document.createElement("button");
     b.className = "sceneopt" + (state.pendingScene === id ? " sel" : "");
-    b.innerHTML = "<strong>" + (sc.label ? sc.label : "“" + sc.title + "”") + "</strong><span>" + sc.blurb + "</span>";
+    b.setAttribute("data-scene-poster", id);
+    b.innerHTML =
+      '<span class="poster-top"><span class="actbadge">' + sceneAct(sc) + '</span>' +
+      '<span class="postermeta">' + sceneMeta(sc) + "</span></span>" +
+      "<strong>“" + sc.title + "”</strong>" +
+      '<span class="flavor">' + sceneFlavor(sc) + "</span>";
     b.addEventListener("click", function () { state.pendingScene = id; renderScenePick(); });
     box.appendChild(b);
   });
+}
+function renderProgram() {
+  const box = $("scenesProgram");
+  if (!box) return;
+  box.innerHTML = "";
+  Object.keys(SCENES).forEach(function (id) {
+    const sc = SCENES[id];
+    const d = document.createElement("div");
+    d.className = "programitem";
+    d.setAttribute("data-program-scene", id);
+    d.innerHTML =
+      '<div class="prow"><span class="actbadge">' + sceneAct(sc) + '</span>' +
+      '<span class="ptitle">“' + sc.title + '”</span>' +
+      '<span class="pmeta">' + sceneMeta(sc) + "</span></div>" +
+      '<div class="pflavor">' + sceneFlavor(sc) + "</div>";
+    box.appendChild(d);
+  });
+}
+/* The printable playbill: one keepsake page per production —
+   scene, cast of parts (with each part's recording progress),
+   the stage it plays on, the date, and the production code.
+   It lives in #playbill, which only exists in print. */
+function renderPlaybill() {
+  const el = $("playbill");
+  if (!el) return;
+  if (!state.production) { el.innerHTML = ""; return; }
+  const dateStr = new Date().toLocaleDateString("en-US",
+    { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  let cast = "";
+  PART_ORDER.forEach(function (part) {
+    const done = linesRecordedFor(part), total = linesTotalFor(part);
+    const status = done === total && total > 0 ? "all " + total + " lines in"
+      : done > 0 ? done + " of " + total + " lines in" : "part open";
+    cast += '<div class="pb-row"><span><span class="pb-part">' + PARTS[part].name + "</span> " +
+      '<span class="pb-costume">— ' + PARTS[part].costume + "</span>" +
+      (state.myPart === part ? ' <span class="pb-costume">(your part)</span>' : "") +
+      '</span><span class="pb-status">' + status + "</span></div>";
+  });
+  el.innerHTML =
+    '<svg class="pb-bulb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="13" fill="#ffcf6e" stroke="#b8860b"/><rect x="29" y="38" width="6" height="13" rx="2" fill="#8a6d3b"/><rect x="19" y="51" width="26" height="4" rx="2" fill="#8a6d3b"/></svg>' +
+    '<p class="pb-studio">Ghost Light</p>' +
+    '<p class="pb-presents">a playwright studio, presents</p>' +
+    '<div><span class="pb-act">' + sceneAct(SCENE) + "</span></div>" +
+    '<h1 class="pb-title">“' + SCENE.title + '”</h1>' +
+    '<p class="pb-flavor">' + sceneFlavor(SCENE) + "</p>" +
+    '<p class="pb-stage">Performed on the <strong>' + STAGES[state.stage].name + "</strong> stage · " +
+      sceneMeta(SCENE) + "</p>" +
+    '<hr class="pb-rule">' +
+    '<p class="pb-casthead">The cast</p>' +
+    '<div class="pb-cast">' + cast + "</div>" +
+    '<hr class="pb-rule">' +
+    '<p class="pb-casthead">Production code</p>' +
+    '<div><span class="pb-code">' + state.production.code + "</span></div>" +
+    '<p class="pb-date">' + dateStr + "</p>" +
+    '<p class="pb-foot">Keep this code in the cast — anyone who has it can open the production. ' +
+    "Ghost Light: the stage stays lit, wherever you are.</p>";
 }
 function linesRecordedFor(part) {
   return SCENE.lines.filter(function (l, i) { return l.part === part && state.takes[takeKey(part, i)]; }).length;
@@ -1403,7 +1538,7 @@ function renderCast() {
     b.addEventListener("click", function () { copyText(b.getAttribute("data-copy"), "Invite code copied. Send it to your castmate."); });
   });
   g.querySelectorAll("[data-mine]").forEach(function (b) {
-    b.addEventListener("click", function () { state.myPart = b.getAttribute("data-mine"); renderCast(); renderScript(); });
+    b.addEventListener("click", function () { state.myPart = b.getAttribute("data-mine"); renderCast(); renderScript(); renderPlaybill(); });
   });
 }
 function renderScript() {
@@ -1437,7 +1572,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -1541,7 +1676,7 @@ async function toggleRecord(idx, btn) {
     } catch (e) {
       toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
     }
-    renderCast(); renderScript();
+    renderCast(); renderScript(); renderPlaybill();
   };
   recorder.start();
   btn.classList.add("recording");
@@ -1560,7 +1695,7 @@ async function deleteTake(idx) {
   const line = SCENE.lines[idx];
   try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
   delete state.takes[takeKey(line.part, idx)];
-  renderCast(); renderScript();
+  renderCast(); renderScript(); renderPlaybill();
   toast("Take deleted for line " + (idx + 1) + ".");
 }
 
@@ -2274,6 +2409,7 @@ $("dirResetAll").addEventListener("click", function () {
   resetAllCues();
 });
 $("btnExport").addEventListener("click", exportPerformance);
+$("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
 $("btnImport").addEventListener("click", function () { $("importFile").click(); });
 $("importFile").addEventListener("change", function () {
   if (this.files && this.files[0]) importPerformance(this.files[0]);
@@ -2359,6 +2495,7 @@ $("btnInstallDismiss").addEventListener("click", function () {
   try { state.stageView = localStorage.getItem("ghostlight:stageview") === "3d" ? "3d" : "2d"; } catch (e) {}
   renderViewSeg();
   renderScenePick();
+  renderProgram();
   renderStage();
   renderStageMap();
   const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());

@@ -56,9 +56,25 @@ in 2D. If the Grand Entrance is used while 3D view is selected, the
 glide ends inside the 3D stage and the performance plays on in the
 same theater. And if WebGL or the 3D library can't load, the
 performance simply plays in 2D with a friendly note — the Play button
-never goes dead. Under the hood, `GhostLightStage3D` (proscenium,
+never goes dead. The toggle works mid-performance in both
+directions: flip to 3D while the show is running and the theater
+opens on the exact line being spoken; flip back and the 2D stage
+carries on. Under the hood, `GhostLightStage3D` (proscenium,
 curtains, spotlight rig, per-part costumed figures, speaking/bow
 beats) is driven by the very same playback engine as the 2D stage.
+
+**Direct your show** — every production can be directed. The cast
+starts with house blocking: a fitting gesture for whoever is
+speaking (a point for a question, a hop for an exclamation…) and a
+gentle idle sway for everyone resting. The **🎬 Direct your show**
+editor lets anyone in the production restage it, line by line:
+pick a line, tap a character, give them a gesture (wave, hop,
+spin, bow, point, shake — or stillness) or nudge them left,
+right, forward, or back. Directions play in both the 2D and 3D
+stages, save with the production (the `gl_cues` table in cloud
+mode, local storage otherwise), travel inside exported
+performance files, and can be reset to the house defaults at any
+time.
 
 Storage has two modes, chosen automatically at load:
 
@@ -83,7 +99,7 @@ To turn on cloud storage:
 1. Create a free project at [supabase.com](https://supabase.com).
 2. In the dashboard, open **SQL Editor**, paste in
    [`supabase/schema.sql`](supabase/schema.sql), and run it. That creates
-   the `gl_productions` and `gl_takes` tables, the private
+   the `gl_productions`, `gl_takes`, and `gl_cues` tables, the private
    `ghostlight-audio` bucket, and the row-level-security policies.
 3. In `index.html`, set `GL_CONFIG.supabaseUrl` and
    `GL_CONFIG.supabaseAnonKey` to your project's URL and **anon** key
@@ -102,10 +118,13 @@ To turn on cloud storage:
 - **Play the scene** → in Performance Mode the curtain opens, a spotlight
   follows whoever is speaking, each line appears as a caption, and the
   cast bows to applause at the end. Flip "Stage view" to 3D first and
-  the same performance plays inside the 3D theater.
+  the same performance plays inside the 3D theater — and you can flip
+  back and forth mid-show without stopping it.
+- **Direct it** → the 🎬 Direct your show editor restages any line:
+  a gesture or a nudge for any character, saved per production.
 - **Export** → saves `ghostlight-performance-YYYY-MM-DD.json` (find it in
   the Files app under Downloads on an iPhone). Castmates can import it
-  to add those lines to a production.
+  to add those lines — and the production's direction — to a production.
 
 ## Why
 

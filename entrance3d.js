@@ -14,7 +14,12 @@
       playback engine uses — setSpeaking(i), clearSpeaking(),
       setCurtain(0..1), bowAll(0..1), setHouse(0..1) — so the
       page's playback engine can drive it exactly like the 2D
-      stage.
+      stage. It also takes direction: setBlocking(i, dx, dz)
+      nudges a figure from its home spot and playGesture(i, name)
+      performs a one-shot gesture (wave, hop, spin, bow, point,
+      shake), while update(now) — called once per frame by the
+      host's render loop — keeps idle life (a gentle sway) and
+      gesture animation moving.
 
    2) GhostLightStageView — the 3D performance view: a fullscreen
       theater (the stage from (1), house seats, a caption overlay,
@@ -440,6 +445,16 @@
       });
       g.userData.mats = mats;
       if (!g.userData.mainMat) g.userData.mainMat = mats[0];
+      // Direction state: where this figure lives, where the
+      // director has nudged it, and what it's doing right now.
+      // placeFigure() composes all of it into position/rotation.
+      g.userData.homeX = x;
+      g.userData.homeZ = 0;
+      g.userData.blockX = 0;
+      g.userData.blockZ = 0;
+      g.userData.speaking = false;
+      g.userData.gesture = null;
+      g.userData.phase = figures.length * 1.37;
       g.position.set(x, 0, 0);
       group.add(g);
       figures.push(g);
@@ -452,6 +467,52 @@
         if (dim) mat.color.multiplyScalar(0.42);
         if (mat.emissive) mat.emissive.setHex(on && mat === f.userData.mainMat ? 0x332200 : 0x000000);
       });
+    }
+
+    // Figure placement is composed in one place: home spot +
+    // director's blocking offset + speaking lift + gesture +
+    // idle sway + the company bow. update(now) re-composes every
+    // figure each frame; the setters below re-compose on the spot
+    // so state is right even between frames.
+    var bowAmt = 0;
+    var GESTURE_MS = 950;
+    var GESTURE_NAMES = ["wave", "hop", "spin", "bow", "point", "shake"];
+    function placeFigure(f, now) {
+      var u = f.userData;
+      var x = u.homeX + u.blockX, z = u.homeZ + u.blockZ;
+      var y = u.speaking ? 0.22 : 0;
+      var rx = bowAmt * 0.5, ry = 0, rz = 0;
+      var g = u.gesture;
+      if (g) {
+        var p = (now - g.start) / GESTURE_MS;
+        if (p >= 1) { u.gesture = null; g = null; }
+        else {
+          var env = Math.sin(p * Math.PI); // rise and settle
+          if (g.name === "hop") y += env * 0.85;
+          else if (g.name === "spin") ry += p * Math.PI * 2;
+          else if (g.name === "wave") rz += Math.sin(p * Math.PI * 4) * 0.16 * env;
+          else if (g.name === "bow") rx += env * 0.55;
+          else if (g.name === "shake") x += Math.sin(p * Math.PI * 6) * 0.16 * env;
+          else if (g.name === "point") {
+            ry += (u.homeX > 0.5 ? -0.5 : u.homeX < -0.5 ? 0.5 : 0.35) * env;
+            rx += 0.1 * env;
+          }
+        }
+      }
+      if (!g) {
+        // Idle life — the cast breathes a little instead of
+        // standing like statues between their lines.
+        if (u.speaking) rz += Math.sin(now / 700 + u.phase) * 0.012;
+        else {
+          y += Math.sin(now / 850 + u.phase) * 0.045;
+          rz += Math.sin(now / 1150 + u.phase) * 0.025;
+        }
+      }
+      f.position.set(x, y, z);
+      f.rotation.set(rx, ry, rz);
+    }
+    function placeAll(now) {
+      figures.forEach(function (f) { placeFigure(f, now); });
     }
 
     var stage = {
@@ -468,13 +529,14 @@
       setSpeaking: function (idx) {
         figures.forEach(function (f, i) {
           var on = i === idx;
+          f.userData.speaking = on;
           f.scale.setScalar(on ? 1.2 : 1);
-          f.position.y = on ? 0.22 : 0;
           paintFigure(f, on, true);
         });
+        placeAll(performance.now());
         var f = figures[idx];
         if (f) {
-          spot.target.position.set(f.position.x, 1.2, 0);
+          spot.target.position.set(f.position.x, 1.2, f.position.z);
           coneRig.visible = true;
           // lookAt works in world space; the distance is the same in
           // local space (the stage group is never scaled).
@@ -488,10 +550,11 @@
       },
       clearSpeaking: function () {
         figures.forEach(function (f) {
+          f.userData.speaking = false;
           f.scale.setScalar(1);
-          f.position.y = 0;
           paintFigure(f, false, false);
         });
+        placeAll(performance.now());
         coneRig.visible = false;
       },
       setCurtain: function (open01) {
@@ -500,11 +563,41 @@
         curtainR.position.x = W / 4 + f * (W / 2 - 2.6);
       },
       bowAll: function (bow01) {
-        var a = Math.max(0, Math.min(1, bow01)) * 0.5;
-        figures.forEach(function (f) { f.rotation.x = a; });
+        bowAmt = Math.max(0, Math.min(1, bow01));
+        placeAll(performance.now());
       },
       setHouse: function (level) { // 1 = house up, 0 = dark
         ambient.intensity = 0.12 + 0.5 * Math.max(0, Math.min(1, level));
+      },
+      // Direction: nudge a figure from its home spot (in steps;
+      // a step is about a pace) and give it a one-shot gesture.
+      setBlocking: function (idx, dx, dz) {
+        var f = figures[idx];
+        if (!f) return;
+        f.userData.blockX = (dx || 0) * 1.0;
+        f.userData.blockZ = (dz || 0) * 0.8;
+        placeFigure(f, performance.now());
+      },
+      playGesture: function (idx, name) {
+        var f = figures[idx];
+        if (!f || GESTURE_NAMES.indexOf(name) < 0) return;
+        f.userData.gesture = { name: name, start: performance.now() };
+        placeFigure(f, performance.now());
+      },
+      // Called once per frame by the host's render loop: keeps
+      // gestures playing and the idle sway alive.
+      update: function (now) { placeAll(now || performance.now()); },
+      debugFigures: function () {
+        return figures.map(function (f) {
+          return {
+            x: Math.round(f.position.x * 100) / 100,
+            y: Math.round(f.position.y * 100) / 100,
+            z: Math.round(f.position.z * 100) / 100,
+            ry: Math.round(f.rotation.y * 100) / 100,
+            gesture: f.userData.gesture ? f.userData.gesture.name : null,
+            speaking: !!f.userData.speaking
+          };
+        });
       }
     };
     stage.setCast(opts.castCount || (opts.parts ? opts.parts.length : 5), opts.parts);
@@ -592,6 +685,7 @@
     function frame(now) {
       if (closed) return;
       stepTweens(now || performance.now());
+      if (stage.update) { try { stage.update(now || performance.now()); } catch (e) {} }
       try { renderer.render(scene, camera); }
       catch (e) { close(); return; }
       raf = requestAnimationFrame(frame);
@@ -606,6 +700,8 @@
       tweenBow: function (v, ms) { tween("bow", v, ms == null ? 900 : ms); },
       setSpeaking: function (idx) { speakingIdx = idx; stage.setSpeaking(idx); },
       clearSpeaking: function () { speakingIdx = -1; stage.clearSpeaking(); },
+      playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
+      setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
         if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; return; }
         caption.innerHTML = html;
@@ -624,6 +720,7 @@
           house: Math.round(vals.house * 100) / 100,
           bow: Math.round(vals.bow * 100) / 100,
           bravo: bravoOn,
+          cast: stage.debugFigures ? stage.debugFigures() : [],
           closed: closed
         };
       },
@@ -1070,6 +1167,7 @@
         camera.lookAt(s.look[0], s.look[1], s.look[2]);
         snow.rotation.y = t * 0.012;
         star.rotation.y = t * 0.8;
+        if (stage.update) { try { stage.update(now); } catch (e) {} }
         // Curtain opens as the camera settles; a spotlight finds a
         // figure — the same beats the playback engine will drive.
         if (t > 7.4) stage.setCurtain(Math.min(1, (t - 7.4) / 1.6));

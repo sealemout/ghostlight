@@ -36,7 +36,12 @@ per-part invite code) can open it. Nothing is public.
 
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
-School Auditorium, Emerald City, and Seaside Boardwalk.
+School Auditorium, Emerald City, and Seaside Boardwalk. The scenery
+is alive, quietly: the plaza tree twinkles in drifting snow, seaside
+waves roll under a gull that crosses now and then, Emerald City
+shimmers, the school stars sway on their strings, and the Grand
+Theater's chandelier glows warm — all of it still for
+reduced-motion audiences.
 
 **The Grand Entrance** — an optional showpiece opener for Performance
 Mode: a camera glide over the plaza, past the tree, toward a marquee

@@ -99,6 +99,28 @@
   function headBall(THREE, g, color) {
     return put(THREE, g, new THREE.SphereGeometry(0.42, 18, 14), std(THREE, color || SKIN, 0.6), 0, 2.22, 0);
   }
+  function faceBall(THREE, g, o) {
+    // A simple friendly face on a round head: two dark eyes and,
+    // unless the costume covers the mouth (mustache, muzzle), a
+    // small smile — a partial torus sitting just proud of the
+    // sphere. o: {y: head centre height, z: head centre z,
+    // r: head radius, eyes: false to skip, smile: false to skip}.
+    o = o || {};
+    var cy = o.y == null ? 2.22 : o.y, cz = o.z || 0, r = o.r || 0.42;
+    var inkM = std(THREE, 0x241631, 0.45);
+    if (o.eyes !== false) {
+      var ez = Math.sqrt(Math.max(r * r - 0.0289, 0.01)) - 0.01;
+      [-0.15, 0.15].forEach(function (x) {
+        put(THREE, g, new THREE.SphereGeometry(0.048, 10, 8), inkM, x, cy + 0.08, cz + ez);
+      });
+    }
+    if (o.smile !== false) {
+      var arc = 2.2;
+      var sz = Math.sqrt(Math.max(r * r - 0.0225, 0.01)) - 0.005;
+      var sm = put(THREE, g, new THREE.TorusGeometry(0.15, 0.02, 8, 20, arc), inkM, 0, cy + 0.02, cz + sz);
+      sm.rotation.z = Math.PI * 1.5 - arc / 2;
+    }
+  }
   function arm(THREE, g, mat, side, rz) {
     // Geometry translated so the arm pivots at the shoulder.
     var geo = new THREE.CylinderGeometry(0.13, 0.15, 1.05, 10);
@@ -127,6 +149,7 @@
         put(THREE, g, new THREE.ConeGeometry(0.08, 0.38, 8), straw, s[0], s[1], 0.22, { rz: s[2] });
       });
       headBall(THREE, g);
+      faceBall(THREE, g);
       put(THREE, g, new THREE.CylinderGeometry(0.8, 0.8, 0.07, 18), std(THREE, 0x8a5a2b, 0.9), 0, 2.6, 0, { rz: 0.06 });
       put(THREE, g, new THREE.ConeGeometry(0.48, 0.62, 14), std(THREE, 0x8a5a2b, 0.9), 0, 2.92, 0, { rz: 0.08 });
       boots(THREE, g, std(THREE, 0x3a2a1a, 0.9));
@@ -143,6 +166,7 @@
       arm(THREE, g, skin, -1); arm(THREE, g, skin, 1);
       put(THREE, g, new THREE.SphereGeometry(0.46, 16, 12), hair, 0, 2.27, -0.07, { sy: 0.95 });
       headBall(THREE, g).position.z = 0.04;
+      faceBall(THREE, g, { z: 0.04 });
       put(THREE, g, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 8), hair, -0.44, 1.98, 0, { rz: 0.25 });
       put(THREE, g, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 8), hair, 0.44, 1.98, 0, { rz: -0.25 });
       var ruby = std(THREE, 0xd21f3c, 0.3, 0.4);
@@ -152,6 +176,12 @@
       put(THREE, g, new THREE.BoxGeometry(0.42, 0.3, 0.3), std(THREE, 0xa9743f, 0.9), 0.8, 0.95, 0.1);
       put(THREE, g, new THREE.TorusGeometry(0.2, 0.035, 8, 16, Math.PI), std(THREE, 0xa9743f, 0.9), 0.8, 1.1, 0.1);
       put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), std(THREE, 0x6b4a2f, 0.9), 0.8, 1.16, 0.1);
+      // Toto, clearer: two floppy ears, a muzzle and a nose.
+      var totoEar = std(THREE, 0x54381e, 0.95);
+      put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), totoEar, 0.71, 1.23, 0.1, { sy: 1.5 });
+      put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), totoEar, 0.89, 1.23, 0.1, { sy: 1.5 });
+      put(THREE, g, new THREE.SphereGeometry(0.065, 8, 8), std(THREE, 0xa97e50, 0.9), 0.8, 1.12, 0.21, { sx: 1.2, sy: 0.8 });
+      put(THREE, g, new THREE.SphereGeometry(0.028, 8, 8), std(THREE, 0x241631, 0.5), 0.8, 1.15, 0.27);
       g.userData.mainMat = blue;
       return g;
     },
@@ -163,6 +193,7 @@
       arm(THREE, g, silver, -1); arm(THREE, g, silver, 1);
       boots(THREE, g, dark);
       headBall(THREE, g, 0xc7d0da);
+      faceBall(THREE, g);
       // The funnel hat.
       put(THREE, g, new THREE.CylinderGeometry(0.09, 0.09, 0.2, 10), dark, 0, 2.7, 0);
       put(THREE, g, new THREE.CylinderGeometry(0.1, 0.52, 0.55, 16), dark, 0, 2.98, 0);
@@ -185,12 +216,16 @@
       boots(THREE, g, tawny);
       put(THREE, g, new THREE.TorusGeometry(0.5, 0.27, 12, 22), maneM, 0, 2.22, -0.02);
       headBall(THREE, g, 0xe8b06a);
+      faceBall(THREE, g, { smile: false });
+      // A nose on the muzzle.
+      put(THREE, g, new THREE.SphereGeometry(0.055, 10, 8), std(THREE, 0x8e2434, 0.6), 0, 2.16, 0.46, { sx: 1.35, sy: 0.8 });
       put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, -0.3, 2.58, 0);
       put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, 0.3, 2.58, 0);
       put(THREE, g, new THREE.SphereGeometry(0.2, 12, 10), std(THREE, 0xe8b06a, 0.8), 0, 2.08, 0.32, { sx: 1.2, sy: 0.8, sz: 0.8 });
-      // The courage medal on its ribbon.
+      // The courage medal on its ribbon — polished, with a glint.
       put(THREE, g, new THREE.BoxGeometry(0.18, 0.34, 0.05), std(THREE, 0x8e2434, 0.8), 0, 1.34, 0.55);
-      put(THREE, g, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18), std(THREE, 0xffcf6e, 0.3, 0.6), 0, 1.06, 0.56, { rx: Math.PI / 2 });
+      put(THREE, g, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18), std(THREE, 0xffcf6e, 0.18, 0.85), 0, 1.06, 0.56, { rx: Math.PI / 2 });
+      put(THREE, g, new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.06, 1.12, 0.6);
       // A tail with a tuft.
       put(THREE, g, new THREE.CylinderGeometry(0.06, 0.06, 0.8, 8), tawny, -0.55, 0.6, -0.3, { rz: 0.5, rx: -0.4 });
       put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, -0.85, 0.95, -0.45);
@@ -205,6 +240,7 @@
       put(THREE, g, new THREE.CylinderGeometry(0.37, 0.42, 0.14, 14), gold, 0, 1.98, 0);
       arm(THREE, g, green, -1, 0.5); arm(THREE, g, green, 1, 0.5);
       headBall(THREE, g);
+      faceBall(THREE, g);
       put(THREE, g, new THREE.CylinderGeometry(0.62, 0.62, 0.06, 18), green, 0, 2.6, 0);
       put(THREE, g, new THREE.CylinderGeometry(0.47, 0.49, 0.1, 14), gold, 0, 2.72, 0);
       put(THREE, g, new THREE.ConeGeometry(0.46, 1.0, 14), green, 0, 3.12, 0);
@@ -226,6 +262,7 @@
       put(THREE, g, new THREE.TorusGeometry(0.3, 0.09, 10, 18), std(THREE, 0xb03047, 0.8), 0, 1.93, 0, { rx: Math.PI / 2 });
       arm(THREE, g, white, -1); arm(THREE, g, white, 1);
       headBall(THREE, g);
+      faceBall(THREE, g, { smile: false });
       // The magnificent mustache.
       var mo = std(THREE, 0x3a2a1a, 0.9);
       put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), mo, -0.1, 2.06, 0.38, { sx: 1.4, sy: 0.45, sz: 0.6, rz: 0.25 });
@@ -262,6 +299,7 @@
       // The tail fan.
       put(THREE, g, new THREE.ConeGeometry(0.45, 0.7, 12), dark, 0, 0.35, -0.45, { rx: -0.9, sz: 0.35 });
       headBall(THREE, g, 0xe0492f);
+      faceBall(THREE, g, { eyes: false });
       // Eyes on stalks, and antennae with opinions.
       var eyeM = std(THREE, 0x241631, 0.35);
       [-0.16, 0.16].forEach(function (x) {
@@ -294,6 +332,7 @@
       put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), silver, 1.15, 2.58, 0);
       put(THREE, g, new THREE.SphereGeometry(0.44, 16, 12), std(THREE, 0x2b2b33, 0.85), 0, 2.3, -0.04, { sy: 0.8 });
       headBall(THREE, g).position.z = 0.04;
+      faceBall(THREE, g, { z: 0.04 });
       g.userData.mainMat = black;
       return g;
     },
@@ -307,6 +346,7 @@
       arm(THREE, g, purple, -1, 0.45); arm(THREE, g, purple, 1, 0.45);
       put(THREE, g, new THREE.SphereGeometry(0.45, 16, 12), dark, 0, 2.28, -0.04, { sy: 0.9 });
       headBall(THREE, g).position.z = 0.04;
+      faceBall(THREE, g, { z: 0.04 });
       put(THREE, g, new THREE.SphereGeometry(0.2, 12, 10), dark, 0, 2.66, -0.14);
       // Madame Roux's monocle.
       put(THREE, g, new THREE.TorusGeometry(0.13, 0.018, 8, 20), gold, 0.16, 2.26, 0.4);
@@ -325,10 +365,12 @@
       put(THREE, g, new THREE.TorusGeometry(0.55, 0.03, 8, 18), std(THREE, 0xc97e2e, 0.9), 0, 0.6, 0, { rx: Math.PI / 2 });
       arm(THREE, g, orange, -1); arm(THREE, g, orange, 1);
       boots(THREE, g, orange);
-      // The collar and its bell.
+      // The collar and its bell — polished, with a glint.
       put(THREE, g, new THREE.TorusGeometry(0.3, 0.05, 8, 18), std(THREE, 0xb03047, 0.7), 0, 1.8, 0, { rx: Math.PI / 2 });
-      put(THREE, g, new THREE.SphereGeometry(0.09, 10, 8), std(THREE, 0xffcf6e, 0.3, 0.6), 0, 1.62, 0.4);
+      put(THREE, g, new THREE.SphereGeometry(0.09, 10, 8), std(THREE, 0xffcf6e, 0.18, 0.85), 0, 1.62, 0.4);
+      put(THREE, g, new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.035, 1.665, 0.465);
       put(THREE, g, new THREE.SphereGeometry(0.44, 16, 14), orange, 0, 2.14, 0);
+      faceBall(THREE, g, { y: 2.14, r: 0.44, smile: false });
       put(THREE, g, new THREE.ConeGeometry(0.16, 0.36, 10), orange, -0.25, 2.52, 0, { rz: 0.15 });
       put(THREE, g, new THREE.ConeGeometry(0.16, 0.36, 10), orange, 0.25, 2.52, 0, { rz: -0.15 });
       put(THREE, g, new THREE.SphereGeometry(0.18, 12, 10), cream, 0, 2.04, 0.34, { sx: 1.25, sy: 0.75, sz: 0.8 });
@@ -346,6 +388,7 @@
     var bodyMat = std(THREE, color, 0.7);
     put(THREE, g, new THREE.CylinderGeometry(0.52, 0.68, 1.9, 14), bodyMat, 0, 0.95, 0);
     headBall(THREE, g);
+    faceBall(THREE, g);
     put(THREE, g, new THREE.ConeGeometry(0.5, 0.55, 14), bodyMat, 0, 2.72, 0);
     g.userData.mainMat = bodyMat;
     return g;

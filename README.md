@@ -50,7 +50,8 @@ when the entrance is tapped or a performance starts in 3D view.
 Performance Mode switch (remembered per device). Rehearsing and
 recording always happen on the 2D stage; in 3D view, pressing Play
 performs the scene inside a 3D theater instead — costumed low-poly
-figures for every part in all four scenes, the spotlight following
+figures for every part in all four scenes, each with a friendly face
+(eyes and a smile, in 3D just as on the 2D stage), the spotlight following
 whoever is speaking while the rest of the cast dims, the same captions
 as an overlay, the same curtain ceremony when Performance Mode is on,
 and the bow-and-Bravo finale. A "⇤ 2D stage" button switches back

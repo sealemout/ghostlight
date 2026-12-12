@@ -1020,7 +1020,7 @@ async function resetAllCues() {
 function actorSVG(part) {
   const skin = "#f2c79b", ink = "#241631";
   const common = {
-    head: '<circle cx="50" cy="26" r="13" fill="' + skin + '"/><circle cx="45.5" cy="24" r="1.8" fill="' + ink + '"/><circle cx="54.5" cy="24" r="1.8" fill="' + ink + '"/><path d="M45 32 Q50 36 55 32" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    head: '<circle cx="50" cy="26" r="13" fill="' + skin + '"/><ellipse cx="40.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><ellipse cx="59.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><circle cx="45.5" cy="24" r="1.8" fill="' + ink + '"/><circle cx="54.5" cy="24" r="1.8" fill="' + ink + '"/><path d="M45 32 Q50 36 55 32" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
   };
   switch (part) {
     case "scarecrow": return '<svg viewBox="0 0 100 160" role="img" aria-label="Scarecrow">' +
@@ -1039,12 +1039,14 @@ function actorSVG(part) {
       '<path d="M36 50 L16 78 M64 50 L84 78" stroke="#f2c79b" stroke-width="9" stroke-linecap="round"/>' +
       '<rect x="76" y="72" width="18" height="14" rx="3" fill="#a9743f"/>' +
       '<path d="M78 72 Q85 60 92 72" stroke="#a9743f" stroke-width="3" fill="none"/>' +
-      '<circle cx="85" cy="66" r="5" fill="#6b4a2f"/><circle cx="81.5" cy="64.5" r="1.2" fill="#241631"/><circle cx="88.5" cy="64.5" r="1.2" fill="#241631"/>' +
+      '<ellipse cx="79.3" cy="60.5" rx="2.2" ry="3.6" fill="#54381e" transform="rotate(-16 79.3 60.5)"/><ellipse cx="90.7" cy="60.5" rx="2.2" ry="3.6" fill="#54381e" transform="rotate(16 90.7 60.5)"/>' +
+      '<circle cx="85" cy="65" r="6" fill="#6b4a2f"/><ellipse cx="85" cy="67.8" rx="3.1" ry="2.3" fill="#a97e50"/><circle cx="85" cy="66.6" r="1.3" fill="#241631"/><circle cx="81.8" cy="63.2" r="1.2" fill="#241631"/><circle cx="88.2" cy="63.2" r="1.2" fill="#241631"/>' +
+      '<ellipse cx="78.5" cy="73.5" rx="2.6" ry="1.7" fill="#6b4a2f"/>' +
       '<path d="M40 112 L38 138 M60 112 L62 138" stroke="#f2c79b" stroke-width="8" stroke-linecap="round"/>' +
       '<path d="M30 140 h14 M58 140 h14" stroke="#d21f3c" stroke-width="6" stroke-linecap="round"/></svg>';
     case "tinman": return '<svg viewBox="0 0 100 160" role="img" aria-label="Tin Man">' +
       '<path d="M38 16 L62 16 L56 4 L44 4 Z" fill="#9aa7b4"/><rect x="42" y="0" width="16" height="5" rx="2" fill="#9aa7b4"/>' +
-      '<circle cx="50" cy="27" r="13" fill="#c7d0da"/><circle cx="45.5" cy="25" r="1.8" fill="#241631"/><circle cx="54.5" cy="25" r="1.8" fill="#241631"/><path d="M45 33 Q50 36 55 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="27" r="13" fill="#c7d0da"/><ellipse cx="40.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><ellipse cx="59.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><circle cx="45.5" cy="25" r="1.8" fill="#241631"/><circle cx="54.5" cy="25" r="1.8" fill="#241631"/><path d="M45 33 Q50 36 55 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
       '<path d="M36 44 L64 44 L66 106 L34 106 Z" fill="#aeb9c4"/>' +
       '<path d="M50 62 c-6-8-20-2-14 8 c3 6 10 9 14 13 c4-4 11-7 14-13 c6-10-8-16-14-8z" fill="#d21f3c"/>' +
       '<path d="M34 52 L14 82 M66 52 L86 82" stroke="#aeb9c4" stroke-width="10" stroke-linecap="round"/>' +
@@ -1053,13 +1055,17 @@ function actorSVG(part) {
     case "lion": return '<svg viewBox="0 0 100 160" role="img" aria-label="Lion">' +
       '<circle cx="50" cy="28" r="21" fill="#b06f28"/>' +
       '<circle cx="50" cy="28" r="15" fill="#e8b06a"/>' +
+      '<ellipse cx="38.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/><ellipse cx="61.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/>' +
       '<circle cx="45" cy="26" r="1.8" fill="#241631"/><circle cx="55" cy="26" r="1.8" fill="#241631"/>' +
-      '<path d="M46 33 Q50 31 54 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="50" cy="30.8" rx="2.6" ry="1.8" fill="#8e2434"/>' +
+      '<path d="M50 32.6 Q50 35.4 46.6 35.8 M50 32.6 Q50 35.4 53.4 35.8" stroke="#241631" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
       '<circle cx="36" cy="10" r="5" fill="#b06f28"/><circle cx="64" cy="10" r="5" fill="#b06f28"/>' +
       '<path d="M36 48 L64 48 L68 108 L32 108 Z" fill="#d98a3d"/>' +
       '<path d="M33 56 L15 84 M67 56 L85 84" stroke="#d98a3d" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="M44 48 l6 14 6-14 8 10 -4 20 a10 6 0 0 1 -20 0 l-4-20z" fill="#8e2434"/>' +
       '<circle cx="50" cy="86" r="7" fill="#ffcf6e" stroke="#b8860b" stroke-width="2"/>' +
+      '<ellipse cx="47.2" cy="83.2" rx="2.1" ry="1.2" fill="#ffffff" opacity=".8" transform="rotate(-32 47.2 83.2)"/>' +
+      '<path d="M59.5 76.5 l.8 2.1 2.1.8 -2.1.8 -.8 2.1 -.8 -2.1 -2.1 -.8 2.1 -.8z" fill="#ffffff" opacity=".85"/>' +
       '<path d="M38 108 L36 140 M62 108 L64 140" stroke="#d98a3d" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="M68 100 q16 6 10 22" stroke="#b06f28" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
     case "wizard": return '<svg viewBox="0 0 100 160" role="img" aria-label="Wizard">' +
@@ -1127,7 +1133,8 @@ function actorSVG(part) {
       '<path d="M36 28 H22 M37 33 L24 37 M64 28 H78 M63 33 L76 37" stroke="#f6ecd9" stroke-width="1.4" stroke-linecap="round"/>' +
       '<path d="M35 46 L65 46 L68 104 L32 104 Z" fill="#e8a04c"/>' +
       '<ellipse cx="50" cy="78" rx="10" ry="20" fill="#f6c9a0"/>' +
-      '<path d="M40 46 h20" stroke="#b03047" stroke-width="5"/><circle cx="50" cy="53" r="3.4" fill="#ffcf6e"/>' +
+      '<path d="M40 46 h20" stroke="#b03047" stroke-width="5"/><circle cx="50" cy="53" r="3.4" fill="#ffcf6e"/><circle cx="48.9" cy="51.9" r="1.1" fill="#ffffff" opacity=".9"/>' +
+      '<path d="M57 46.5 l.9 2.3 2.3.9 -2.3.9 -.9 2.3 -.9 -2.3 -2.3 -.9 2.3 -.9z" fill="#ffffff" opacity=".85"/>' +
       '<path d="M33 56 L16 76 M67 56 L82 70" stroke="#e8a04c" stroke-width="9" stroke-linecap="round"/>' +
       '<path d="M68 96 q22 2 16 24 q-3 10 -12 8" stroke="#e8a04c" stroke-width="6" fill="none" stroke-linecap="round"/>' +
       '<path d="M38 104 L36 132 M62 104 L64 132" stroke="#e8a04c" stroke-width="9" stroke-linecap="round"/>' +

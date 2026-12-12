@@ -66,6 +66,21 @@ carries on. Under the hood, `GhostLightStage3D` (proscenium,
 curtains, spotlight rig, per-part costumed figures, speaking/bow
 beats) is driven by the very same playback engine as the 2D stage.
 
+**The director's camera** — the 3D view doesn't sit in one fixed
+seat. Its camera works the show: it eases to whoever is speaking
+(so nobody ever delivers a line from off-screen, even on a tall
+portrait phone), widens to a two-shot when the next speaker stands
+close enough to share the frame, starts drifting toward the next
+speaker as the current line runs out, and pulls back to the whole
+company for the curtain call. The cast also re-spaces itself for
+the screen — compressed on a portrait phone, spread out in
+landscape, adjusted live if the phone rotates mid-show — and the
+2D cast row is a flexible line that fits any stage width by
+construction. A **⛶ Full screen** button on the stage bar and in
+the 3D view grows the stage to the whole screen (the standard
+Fullscreen API where offered, a fill-the-window mode where it
+isn't, as on iPhone Safari) without ever pausing the performance.
+
 **Direct your show** — every production can be directed. The cast
 starts with house blocking: a fitting gesture for whoever is
 speaking (a point for a question, a hop for an exclamation…) and a

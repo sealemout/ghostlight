@@ -346,6 +346,24 @@
   }
 
   /* ------------------------------------------------------------
+     Responsive cast spacing: how far apart the company stands is
+     derived from the viewport's shape, so the cast can always fit
+     the frame — a tight portrait compresses the line and a wide
+     landscape lets it spread. The view controller re-applies this
+     on resize / orientation change, even mid-performance.
+     ------------------------------------------------------------ */
+  function aspectNow() {
+    var w = window.innerWidth || 1, h = window.innerHeight || 1;
+    return w / h;
+  }
+  function spreadForAspect(aspect) {
+    return aspect >= 1.4 ? 4.6 :
+           aspect >= 1.0 ? 4.4 :
+           aspect >= 0.75 ? 3.9 :
+           aspect >= 0.55 ? 3.3 : 2.9;
+  }
+
+  /* ------------------------------------------------------------
      GhostLightStage3D — the reusable stage.
      Local space: stage floor top is y=0, the audience sits toward
      +Z, the curtain line is z=+3, figures stand around z=0.
@@ -431,6 +449,7 @@
     // pops the current figure and lights it while the rest of the
     // cast dims — the same beats the 2D stage performs with CSS.
     var figures = [];
+    var castSpacing = 4.4; // home-spot spacing, set by setCast / setSpread
     function buildFigure(partKey, color, x) {
       var builder = partKey && FIGURE_BUILDERS[partKey];
       var g = builder ? builder(THREE) : placeholderFigure(THREE, color);
@@ -522,10 +541,25 @@
         figures.forEach(function (f) { group.remove(f); });
         figures.length = 0;
         var n = Math.max(1, Math.min(count || (parts ? parts.length : 5), PART_COLORS.length));
+        castSpacing = spreadForAspect(aspectNow());
         for (var i = 0; i < n; i++) {
-          buildFigure(parts && parts[i], PART_COLORS[i % PART_COLORS.length], (i - (n - 1) / 2) * 4.4);
+          buildFigure(parts && parts[i], PART_COLORS[i % PART_COLORS.length], (i - (n - 1) / 2) * castSpacing);
         }
       },
+      // Re-space the company for a new viewport shape: home spots
+      // are recomputed around the same center, blocking offsets
+      // ride along, and everyone glides to their new spot via the
+      // per-frame placement (positions are set directly, so this
+      // lands immediately — the camera ease covers the shift).
+      setSpread: function (spacing) {
+        if (!figures.length || !(spacing > 0)) return;
+        castSpacing = spacing;
+        figures.forEach(function (f, i) {
+          f.userData.homeX = (i - (figures.length - 1) / 2) * spacing;
+        });
+        placeAll(performance.now());
+      },
+      getSpread: function () { return castSpacing; },
       setSpeaking: function (idx) {
         figures.forEach(function (f, i) {
           var on = i === idx;
@@ -651,14 +685,57 @@
     btn2d.textContent = "⇤ 2D stage";
     btn2d.style.cssText = btnCss;
     btn2d.addEventListener("click", function (e) { e.stopPropagation(); if (env.onBackTo2D) env.onBackTo2D(); });
+    var btnFs = document.createElement("button");
+    btnFs.className = "gl3d-fs";
+    btnFs.textContent = "⛶ Full screen";
+    btnFs.style.cssText = btnCss;
+    btnFs.addEventListener("click", function (e) { e.stopPropagation(); toggleFs(); });
     var btnStop = document.createElement("button");
     btnStop.className = "gl3d-stop";
     btnStop.textContent = "■ Stop";
     btnStop.style.cssText = btnCss + ";background:#b03047;border-color:#b03047;color:#fff";
     btnStop.addEventListener("click", function (e) { e.stopPropagation(); if (env.onStop) env.onStop(); });
     controls.appendChild(btn2d);
+    controls.appendChild(btnFs);
     controls.appendChild(btnStop);
     overlay.appendChild(controls);
+
+    /* ---- Full screen: the standard API where the platform
+       offers it, and a fill-the-window mode where it does not
+       (iPhone Safari has no element fullscreen). Either way the
+       button toggles back out, and playback is never touched. -- */
+    function fsActive() { return !!document.fullscreenElement || overlay.classList.contains("gl-fill"); }
+    function setFill(on) {
+      overlay.classList.toggle("gl-fill", on);
+      overlay.style.width = on ? "100dvw" : "";
+      overlay.style.height = on ? "100dvh" : "";
+    }
+    function syncFsBtn() {
+      var on = fsActive();
+      btnFs.textContent = on ? "⛶ Exit full screen" : "⛶ Full screen";
+      btnFs.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    function fillFallback() { if (!document.fullscreenElement) setFill(true); syncFsBtn(); }
+    function toggleFs() {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (overlay.classList.contains("gl-fill")) { setFill(false); syncFsBtn(); return; }
+      var pr = null;
+      try { pr = overlay.requestFullscreen ? overlay.requestFullscreen() : null; }
+      catch (e) { pr = null; }
+      if (pr && pr.catch) pr.catch(fillFallback);
+      else if (!overlay.requestFullscreen) fillFallback();
+      // Some engines take a beat to engage; if nothing did, fill.
+      setTimeout(function () {
+        if (!document.fullscreenElement && !overlay.classList.contains("gl-fill")) fillFallback();
+      }, 450);
+      syncFsBtn();
+    }
+    var onFsChange = function () {
+      if (document.fullscreenElement) setFill(false);
+      syncFsBtn();
+      setTimeout(onResizeCtl, 80); // let the new size settle, then reframe
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
 
     var onKey = function (e) { if (e.key === "Escape" && env.onStop) env.onStop(); };
     document.addEventListener("keydown", onKey);
@@ -682,10 +759,134 @@
         return p < 1;
       });
     }
+
+    /* ------------------------------------------------------------
+       The director's camera. The performance view used to sit in
+       one fixed seat, and on a portrait phone the ends of the
+       company simply fell out of the frame — a speaker could
+       deliver a whole line from off-stage. Now the camera works:
+       it eases to whoever is speaking, widens to a two-shot when
+       the next speaker stands close enough to share the frame,
+       drifts toward the next speaker as the current line runs
+       out (anticipate), and pulls back to the whole cast for the
+       ceremony and the finale. The solver below guarantees the
+       framed figures fit horizontally AND vertically at any
+       aspect ratio; the motion is an exponential ease (never a
+       whip-pan), and reduced-motion audiences get clean cuts.
+       ------------------------------------------------------------ */
+    var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    var camPos = camera.position.clone();
+    var camLook = (function () {
+      var d = new THREE.Vector3();
+      try { camera.getWorldDirection(d); } catch (e) { d.set(0, 0, -1); }
+      return camPos.clone().add(d.multiplyScalar(24));
+    })();
+    var goalPos = camPos.clone(), goalLook = camLook.clone();
+    var camTau = 0.8;
+    // The ease is computed from absolute elapsed time, not from
+    // per-frame deltas, so it converges on schedule even when a
+    // slow device renders few frames per second.
+    var easeStart = 0, easeFromPos = camPos.clone(), easeFromLook = camLook.clone();
+    var upNextIdx = -1, focusKind = "wide";
+    var FIG_MARGIN = 1.8;    // breathing room either side of a framed figure
+    var HEIGHT_NEED = 2.6;   // half-height the frame must hold around the look point
+    var MIN_DIST = 8, MAX_DIST = 64;
+
+    function figWorld(idx, out) {
+      var f = stage.figures[idx];
+      if (!f) return null;
+      f.getWorldPosition(out);
+      return out;
+    }
+    // Solve a camera position + look point that frames the given
+    // figures: centered on their span, far enough back that the
+    // span (plus margin) fits the horizontal field of view and a
+    // full figure fits the vertical, at the camera's live aspect.
+    function framePoints(idxs) {
+      var tmp = new THREE.Vector3();
+      var minX = Infinity, maxX = -Infinity, sumZ = 0, feetY = 0, n = 0;
+      for (var k = 0; k < idxs.length; k++) {
+        if (!figWorld(idxs[k], tmp)) continue;
+        if (tmp.x < minX) minX = tmp.x;
+        if (tmp.x > maxX) maxX = tmp.x;
+        sumZ += tmp.z; feetY = tmp.y; n++;
+      }
+      if (!n) return null;
+      var cx = (minX + maxX) / 2, cz = sumZ / n;
+      var halfNeed = (maxX - minX) / 2 + FIG_MARGIN;
+      var th = Math.tan(((camera.fov || 58) * Math.PI / 180) / 2);
+      var aspect = Math.max(0.3, camera.aspect || 1);
+      var dist = Math.max(halfNeed / (th * aspect), HEIGHT_NEED / th);
+      dist = Math.min(MAX_DIST, Math.max(MIN_DIST, dist));
+      return {
+        pos: new THREE.Vector3(cx, feetY + 3.0 + dist * 0.05, cz + dist),
+        look: new THREE.Vector3(cx, feetY + 1.8, cz),
+        dist: dist
+      };
+    }
+    function allIdxs() {
+      var a = [];
+      for (var i = 0; i < stage.figures.length; i++) a.push(i);
+      return a;
+    }
+    function applyCam() {
+      camera.position.copy(camPos);
+      camera.lookAt(camLook);
+    }
+    function retarget(kind, idxs, tau) {
+      var fr = framePoints(idxs);
+      if (!fr) return;
+      focusKind = kind;
+      goalPos.copy(fr.pos);
+      goalLook.copy(fr.look);
+      camTau = tau;
+      easeFromPos.copy(camPos);
+      easeFromLook.copy(camLook);
+      easeStart = performance.now();
+      if (REDUCED) { camPos.copy(goalPos); camLook.copy(goalLook); applyCam(); }
+    }
+    function focusSpeaker() {
+      if (speakingIdx < 0) { retarget("wide", allIdxs(), 0.9); return; }
+      var idxs = [speakingIdx], tau = 0.5;
+      if (upNextIdx >= 0 && upNextIdx !== speakingIdx) {
+        // Paul's two-shot: if the next speaker can share this
+        // frame without pulling way back, frame them together.
+        var two = framePoints([speakingIdx, upNextIdx]);
+        var one = framePoints([speakingIdx]);
+        if (two && one && two.dist <= one.dist * 1.8) { idxs = [speakingIdx, upNextIdx]; tau = 0.6; }
+      }
+      retarget("line", idxs, tau);
+    }
+    function stepCam(now) {
+      if (REDUCED) { applyCam(); return; }
+      var p = 1 - Math.exp(-(now - easeStart) / (camTau * 1000));
+      if (p >= 0.995) {
+        camPos.copy(goalPos);
+        camLook.copy(goalLook);
+      } else {
+        camPos.lerpVectors(easeFromPos, goalPos, p);
+        camLook.lerpVectors(easeFromLook, goalLook, p);
+      }
+      applyCam();
+    }
+    // A new viewport shape (rotate, resize, fullscreen): re-space
+    // the company for it and re-solve the current framing.
+    function onResizeCtl() {
+      if (closed) return;
+      var w = window.innerWidth || 1, h = window.innerHeight || 1;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      try { stage.setSpread(spreadForAspect(w / h)); } catch (e) {}
+      if (focusKind === "line" && speakingIdx >= 0) focusSpeaker();
+      else retarget("wide", allIdxs(), 0.4);
+    }
+    window.addEventListener("resize", onResizeCtl);
+
     function frame(now) {
       if (closed) return;
       stepTweens(now || performance.now());
       if (stage.update) { try { stage.update(now || performance.now()); } catch (e) {} }
+      stepCam(now || performance.now());
       try { renderer.render(scene, camera); }
       catch (e) { close(); return; }
       raf = requestAnimationFrame(frame);
@@ -698,8 +899,27 @@
       tweenHouse: function (v, ms) { tween("house", v, ms == null ? 700 : ms); },
       bowAll: function (v) { tween("bow", v, 0); },
       tweenBow: function (v, ms) { tween("bow", v, ms == null ? 900 : ms); },
-      setSpeaking: function (idx) { speakingIdx = idx; stage.setSpeaking(idx); },
-      clearSpeaking: function () { speakingIdx = -1; stage.clearSpeaking(); },
+      setSpeaking: function (idx) { speakingIdx = idx; stage.setSpeaking(idx); focusSpeaker(); },
+      clearSpeaking: function () {
+        speakingIdx = -1; upNextIdx = -1;
+        stage.clearSpeaking();
+        retarget("wide", allIdxs(), 0.9);
+      },
+      // The engine names the next speaker as each line starts, so
+      // the camera can hold a two-shot or begin its drift in time.
+      setUpNext: function (idx) {
+        upNextIdx = (typeof idx === "number" && idx >= 0) ? idx : -1;
+        if (speakingIdx >= 0) focusSpeaker();
+      },
+      // Called as the current line runs out (~55% through): begin
+      // easing toward the next speaker — by widening toward the
+      // two-shot that holds them both, so the current speaker
+      // never leaves the frame while the camera travels. When the
+      // next line lands, focusSpeaker tightens onto its speaker.
+      anticipate: function () {
+        if (closed || speakingIdx < 0) return;
+        if (upNextIdx >= 0 && upNextIdx !== speakingIdx) retarget("line", [speakingIdx, upNextIdx], 1.25);
+      },
       playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
       setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
@@ -711,16 +931,36 @@
         bravoOn = !!on;
         bravo.style.opacity = on ? "1" : "0";
         bravo.style.transform = on ? "scale(1)" : "scale(.7)";
+        if (on) retarget("wide", allIdxs(), 0.55); // the finale frames the whole company, briskly
       },
       debug: function () {
+        var r2 = function (v) { return Math.round(v * 100) / 100; };
+        var w = window.innerWidth || 1, h = window.innerHeight || 1;
+        var screen = stage.figures.map(function (f) {
+          var v = new THREE.Vector3();
+          f.getWorldPosition(v);
+          v.y += 1.55; // chest height — the part of a figure that must read on screen
+          v.project(camera);
+          return {
+            x: Math.round((v.x * 0.5 + 0.5) * w),
+            y: Math.round((0.5 - v.y * 0.5) * h),
+            behind: v.z > 1 || v.z < -1
+          };
+        });
         return {
           figures: stage.figures.length,
           speaking: speakingIdx,
+          upNext: upNextIdx,
           curtain: Math.round(vals.curtain * 100) / 100,
           house: Math.round(vals.house * 100) / 100,
           bow: Math.round(vals.bow * 100) / 100,
           bravo: bravoOn,
           cast: stage.debugFigures ? stage.debugFigures() : [],
+          cam: { x: r2(camPos.x), y: r2(camPos.y), z: r2(camPos.z) },
+          camTarget: { x: r2(camLook.x), y: r2(camLook.y), z: r2(camLook.z) },
+          camGoal: { x: r2(goalLook.x), y: r2(goalLook.y), z: r2(goalLook.z) },
+          spread: stage.getSpread ? stage.getSpread() : null,
+          screen: screen,
           closed: closed
         };
       },
@@ -731,6 +971,8 @@
       closed = true;
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onFsChange);
+      window.removeEventListener("resize", onResizeCtl);
       if (window.GhostLightStageView && window.GhostLightStageView._active === controller) {
         window.GhostLightStageView._active = null;
       }
@@ -742,6 +984,10 @@
       }, 430);
     }
     if (window.GhostLightStageView) window.GhostLightStageView._active = controller;
+    // Opening framing: space the company for this screen and
+    // settle into the wide shot the ceremony starts from.
+    try { stage.setSpread(spreadForAspect(aspectNow())); } catch (e) {}
+    retarget("wide", allIdxs(), 1.0);
     raf = requestAnimationFrame(frame);
     return controller;
   }
@@ -817,8 +1063,9 @@
       frameCamera(THREE, camera, stageZ);
 
       onResize = function () {
+        // Size only: the view controller's director camera owns
+        // aspect, cast spacing, and framing from here on.
         renderer.setSize(window.innerWidth, window.innerHeight);
-        frameCamera(THREE, camera, stageZ);
       };
       window.addEventListener("resize", onResize);
 

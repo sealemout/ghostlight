@@ -319,6 +319,26 @@
   .programitem .ptitle{font-family:Georgia, serif; font-weight:700; font-size:16px}
   .programitem .pmeta{font-size:12px; font-weight:700; color:var(--muted)}
   .programitem .pflavor{font-size:13.5px; color:var(--ink); opacity:.88; margin-top:3px}
+  /* ---------- playbill library & sharing (F1) ----------
+     The landing page keeps a shelf of the productions THIS
+     device has started or joined (remembered in localStorage),
+     one little poster per production with Watch / Open actions.
+     Sharing is a per-production switch, off by default; the
+     public watch page itself is NOT live yet (see the share
+     card copy and supabase/schema.sql — a watch link must use
+     its own token, never the production code). */
+  .libgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin-top:10px}
+  .libcard{border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:#241636; text-align:left}
+  .libcard .poster-top{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px}
+  .libcard .postermeta{font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap}
+  .libcard strong{font-family:Georgia, serif; font-size:16.5px; display:block; margin-bottom:2px}
+  .libcard .libmeta{font-size:13px; color:var(--muted); margin:3px 0}
+  .libcard .libcode{font-family:ui-monospace, Menlo, monospace; font-size:12.5px; letter-spacing:1px; color:var(--gold);
+    background:#160d21; border-radius:8px; padding:5px 8px; display:inline-block; margin:4px 0 9px}
+  .libcard .libpub{font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#2a1a05;
+    background:linear-gradient(180deg, var(--gold), var(--gold2)); padding:3px 9px; border-radius:999px; white-space:nowrap}
+  .sharewarn{border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
+    border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0}
   /* The playbill exists only on paper (or in a saved PDF):
      hidden on screen, and in print it is the whole page. */
   .playbill{display:none}
@@ -427,6 +447,13 @@
         <button class="gold" id="btnJoin">Join a scene</button>
       </div>
       <p class="small" id="joinMsg"></p>
+    </div>
+    <div class="card hidden" id="libraryCard">
+      <h2>🎭 Your playbill — this device's productions</h2>
+      <p class="small">A shelf of every production this device has started or joined,
+      remembered right here on the device. <strong>Watch</strong> opens a production and
+      goes straight to the performance; <strong>Open</strong> takes you back to rehearsing it.</p>
+      <div class="libgrid" id="libraryShelf"></div>
     </div>
     <div class="card installcard hidden" id="installCard">
       <img src="icon-192.png" alt="" width="58" height="58">
@@ -574,6 +601,22 @@
         <input type="file" id="importFile" accept=".json,application/json" class="hidden">
       </div>
       <p class="small" id="shareMsg"></p>
+    </div>
+
+    <div class="card" id="shareCard">
+      <h2>🌍 Share with the world</h2>
+      <p class="small">This production is <strong>private by default</strong> — only people with
+      its code or a part invite can open it. This switch is where public sharing will live.</p>
+      <div class="sharewarn"><strong>Read this before switching on:</strong> sharing a
+      production publicly means <strong>anyone with the public watch link — anyone at all,
+      not just the cast — could watch the performance</strong>. A young star is in this
+      show, so only switch this on if a grown-up has thought it through.</div>
+      <label class="switch"><input type="checkbox" id="shareToggle"> Share with the world</label>
+      <p class="small" id="shareStatus"></p>
+      <p class="small">Public watch links aren't live yet: a watch link must never be the
+      production code itself (that code is also the key that lets people join and record),
+      so watch pages are waiting on their own separate, unguessable link. Your choice here
+      is saved with the production, and no public link has been issued for it.</p>
     </div>
 
     <div class="card" id="playbillCard">
@@ -804,6 +847,7 @@ const state = {
   currentCaption: "",
   // Direction ("Direct your show"): the production's cue overrides
   // and where they're stored. null cues = not loaded yet.
+  isPublic: false,          // F1: the production's "Share with the world" choice (default off)
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
@@ -894,6 +938,22 @@ const Cloud = {
     const rows = await r.json();
     return rows.length ? rows[0].scene_id : null;
   },
+  async getPublic(code) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
+      encodeURIComponent(code) + "&select=is_public", { headers: this.headers(false) });
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return rows.length ? !!rows[0].is_public : false;
+  },
+  async setPublic(code, val) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
+      encodeURIComponent(code), {
+      method: "PATCH",
+      headers: Object.assign(this.headers(true), { Prefer: "return=minimal" }),
+      body: JSON.stringify({ is_public: !!val })
+    });
+    if (!r.ok) throw new Error("share setting failed: " + r.status);
+  },
   async saveTake(code, part, idx, blob) {
     const path = code + "/" + part + "-" + idx + "." + extFor(blob.type);
     const up = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path, {
@@ -954,6 +1014,15 @@ const Local = {
   async getSceneId(code) {
     const doc = this._read(code);
     return doc ? (doc.scene_id || null) : null;
+  },
+  async getPublic(code) {
+    const doc = this._read(code);
+    return doc ? !!doc.is_public : false;
+  },
+  async setPublic(code, val) {
+    const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
+    doc.is_public = !!val;
+    this._write(code, doc);
   },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
@@ -1651,6 +1720,110 @@ function copyText(text, msg) {
   } else { toast("Long-press the code to copy it.", true); }
 }
 
+/* ================================================================
+   Playbill library & sharing (F1)
+   The library is THIS device's shelf: every production it has
+   created, joined, or opened is remembered in localStorage as
+   { code, sceneId, date, lines, isPublic } — the code, the scene,
+   when it was last opened, and how many lines are recorded.
+   Nothing about the library leaves the device.
+   Sharing: state.isPublic mirrors the production's is_public
+   flag (cloud table / local doc). The public watch PAGE is
+   deliberately not built yet: its link must carry its own
+   unguessable token, never the production code (which is also
+   the join/record key), and direct anon enumeration of the
+   tables must be closed first — see supabase/schema.sql.
+   ================================================================ */
+const LIB_KEY = "ghostlight:library";
+function libraryRead() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LIB_KEY) || "[]");
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (e) { return e && typeof e.code === "string" && e.code; });
+  } catch (e) { return []; }
+}
+function libraryWrite(list) {
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(list.slice(0, 24))); } catch (e) {}
+}
+function libraryRemember(code, sceneId, recorded) {
+  if (!code) return;
+  const list = libraryRead();
+  let entry = null;
+  for (const e of list) if (e.code === code) { entry = e; break; }
+  if (!entry) { entry = { code: code, isPublic: false }; list.unshift(entry); }
+  if (sceneId) entry.sceneId = sceneId;
+  entry.date = new Date().toISOString();
+  if (typeof recorded === "number") entry.lines = recorded;
+  if (state.production && state.production.code === code) entry.isPublic = !!state.isPublic;
+  list.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+  libraryWrite(list);
+  renderLibrary();
+}
+function renderLibrary() {
+  const card = $("libraryCard"), shelf = $("libraryShelf");
+  if (!card || !shelf) return;
+  const list = libraryRead();
+  if (!list.length) { card.classList.add("hidden"); shelf.innerHTML = ""; return; }
+  card.classList.remove("hidden");
+  shelf.innerHTML = "";
+  list.forEach(function (entry) {
+    const sc = SCENES[entry.sceneId] || SCENES["oz-scarecrow"];
+    const total = sc.lines.length;
+    const done = typeof entry.lines === "number" ? entry.lines : 0;
+    let when = "";
+    try {
+      const d = new Date(entry.date);
+      if (!isNaN(d)) when = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    } catch (e) {}
+    const div = document.createElement("div");
+    div.className = "libcard";
+    div.setAttribute("data-lib-code", entry.code);
+    div.innerHTML =
+      '<div class="poster-top"><span class="actbadge">' + sceneAct(sc) + "</span>" +
+      '<span class="postermeta">' + sceneMeta(sc) + "</span></div>" +
+      "<strong>“" + sc.title + "”</strong>" +
+      '<div class="libmeta">' + done + " of " + total + " lines recorded" + (when ? " · " + when : "") + "</div>" +
+      '<span class="libcode">' + entry.code + "</span>" +
+      (entry.isPublic ? ' <span class="libpub">Sharing on</span>' : "") +
+      '<div class="row">' +
+      '<button class="gold small" type="button" data-lib-watch="' + entry.code + '">▶ Watch</button>' +
+      '<button class="small" type="button" data-lib-open="' + entry.code + '">Open — rehearse</button>' +
+      "</div>";
+    shelf.appendChild(div);
+  });
+  shelf.querySelectorAll("[data-lib-open]").forEach(function (b) {
+    b.addEventListener("click", function () { openProduction(b.getAttribute("data-lib-open")); });
+  });
+  shelf.querySelectorAll("[data-lib-watch]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      await openProduction(b.getAttribute("data-lib-watch"));
+      playScene();
+    });
+  });
+}
+function renderShare() {
+  const t = $("shareToggle"), s = $("shareStatus");
+  if (!t || !s) return;
+  t.checked = !!state.isPublic;
+  s.textContent = state.isPublic
+    ? "Sharing is ON for this production, and the choice is saved. Public watch links aren't live yet, so no link has been issued — when they arrive, this production's link will appear here, and switching this off will revoke it."
+    : "Sharing is off. This production is private — only people with its code or an invite can open it.";
+}
+async function setShare(val) {
+  if (!state.production) return;
+  const code = state.production.code;
+  try {
+    await Store().setPublic(code, val);
+    state.isPublic = !!val;
+    libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
+    toast(val ? "Sharing switched on (saved). No public link has been issued yet."
+              : "Sharing switched off (saved). This production is private.");
+  } catch (e) {
+    toast("Couldn't save the sharing choice. " + e.message, true);
+  }
+  renderShare();
+}
+
 /* ---------------- Production flow ---------------- */
 async function openProduction(code, preselectPart) {
   // A production is tied to its scene: resolve it before rendering anything.
@@ -1679,7 +1852,10 @@ async function openProduction(code, preselectPart) {
   state.dirLine = 0;
   state.dirPart = SCENE.lines[0].part;
   await loadCues(code);
+  try { state.isPublic = !!(await Store().getPublic(code)); } catch (e) { state.isPublic = false; }
   renderAll();
+  renderShare();
+  libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
   window.scrollTo(0, 0);
 }
 async function newProduction() {
@@ -1749,6 +1925,7 @@ async function toggleRecord(idx, btn) {
       toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
     }
     renderCast(); renderScript(); renderPlaybill();
+    if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   };
   recorder.start();
   btn.classList.add("recording");
@@ -1768,6 +1945,7 @@ async function deleteTake(idx) {
   try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
   delete state.takes[takeKey(line.part, idx)];
   renderCast(); renderScript(); renderPlaybill();
+  if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast("Take deleted for line " + (idx + 1) + ".");
 }
 
@@ -2403,6 +2581,7 @@ async function importPerformance(file) {
     saveCues();
   }
   renderCast(); renderScript(); renderDirector();
+  if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast(added ? "Imported " + added + " line" + (added === 1 ? "" : "s") + " into this production." +
                (cuesCame ? " Its direction came along too." : "")
                : "Nothing in that file matched this scene.", !added);
@@ -2469,6 +2648,7 @@ $("btnLeave").addEventListener("click", function () {
   $("stageMapPanel").classList.add("hidden");
   $("production").classList.add("hidden");
   $("landing").classList.remove("hidden");
+  renderLibrary();
 });
 $("btnPlay").addEventListener("click", function () { playScene(); });
 $("btnStop").addEventListener("click", function () { stopScene(false); });
@@ -2574,6 +2754,7 @@ $("dirResetAll").addEventListener("click", function () {
 });
 $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
+$("shareToggle").addEventListener("change", function () { setShare(this.checked); });
 $("btnImport").addEventListener("click", function () { $("importFile").click(); });
 $("importFile").addEventListener("change", function () {
   if (this.files && this.files[0]) importPerformance(this.files[0]);
@@ -2660,6 +2841,7 @@ $("btnInstallDismiss").addEventListener("click", function () {
   renderViewSeg();
   renderScenePick();
   renderProgram();
+  renderLibrary();
   renderStage();
   renderStageMap();
   const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());

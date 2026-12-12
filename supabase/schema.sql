@@ -12,11 +12,18 @@
 -- ================================================================
 
 -- Productions: one row per production, keyed by its private code.
+-- is_public (added Dec 12, 2026, F1): the production's "Share with
+-- the world" choice, OFF by default. It records the owner's choice
+-- only — no public watch page reads it yet (see the warning below).
 create table if not exists public.gl_productions (
   code       text primary key,
   scene_id   text not null default 'oz-scarecrow',
+  is_public  boolean not null default false,
   created_at timestamptz not null default now()
 );
+-- For installs created before Dec 12, 2026:
+alter table public.gl_productions
+  add column if not exists is_public boolean not null default false;
 
 -- Takes: one row per recorded line. Re-recording a line upserts.
 create table if not exists public.gl_takes (
@@ -40,8 +47,32 @@ grant select, insert, update, delete on public.gl_takes       to anon;
 -- Permissive anon policies, mirroring public.map_pins on this project.
 drop policy if exists "gl prod anon read"   on public.gl_productions;
 drop policy if exists "gl prod anon insert" on public.gl_productions;
+drop policy if exists "gl prod anon update" on public.gl_productions;
 create policy "gl prod anon read"   on public.gl_productions for select to anon using (true);
 create policy "gl prod anon insert" on public.gl_productions for insert to anon with check (true);
+-- The update policy exists so the site can save the is_public
+-- sharing choice (F1, Dec 12, 2026).
+create policy "gl prod anon update" on public.gl_productions for update to anon using (true) with check (true);
+
+-- ================================================================
+-- KNOWN PRIVACY GAP — read before building public watch links.
+-- The anon policies above are using(true), so anyone holding the
+-- site's PUBLIC anon key can enumerate every production code and
+-- take directly through the REST API; the "unguessable code"
+-- model only holds while nobody does that. A public watch link
+-- must therefore NEVER contain the production code (that code is
+-- also the join/record key), and watch pages must not ship until:
+--   1. gl_productions gains a separate unguessable public_token
+--      column (generated when sharing flips on, cleared/rotated
+--      when it flips off), and the watch lookup never returns
+--      the production code; and
+--   2. direct anon enumeration is closed (e.g. security-definer
+--      RPCs keyed by code/token, with direct table select for
+--      anon revoked).
+-- The F1 pass (Dec 12, 2026) shipped the playbill library and the
+-- is_public switch UI only; the watch-link portion is SKIPPED
+-- until the two steps above are done properly.
+-- ================================================================
 
 drop policy if exists "gl takes anon read"   on public.gl_takes;
 drop policy if exists "gl takes anon insert" on public.gl_takes;

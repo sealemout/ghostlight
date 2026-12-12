@@ -16,8 +16,8 @@ the theater is never dark, and the stage is always waiting for its people.
 Live at **https://ghostlightstage.com** — five original scenes, five
 stages, a 3D Grand Entrance, and a full 3D stage view for performances,
 with record and playback in the browser.
-Productions are private: only people with a production's code (or a
-per-part invite code) can open it. Nothing is public.
+Productions are private by default: only people with a production's
+code (or a per-part invite code) can open it.
 
 **The scenes** (each production is tied to one scene):
 
@@ -46,6 +46,26 @@ keepsake page with the scene, the whole cast of parts and how much
 of each part is recorded, the stage it plays on, the date, and the
 production code — print it or save it as a PDF from the "Your
 playbill" card in any production.
+
+**Your playbill — the library** — the landing page keeps a shelf of
+every production *this device* has started or joined: the scene, the
+date, and how many lines are recorded, remembered in the device's
+local storage (nothing about the shelf leaves the device). Each
+poster on the shelf has two doors back in: **Watch**, which opens
+the production and goes straight to the performance, and **Open**,
+which returns to rehearsing it.
+
+**Share with the world (choice saved; watch links not live yet)** —
+every production carries a sharing switch, **off by default**, with
+plain wording about what public sharing would mean: anyone with a
+public watch link — anyone at all — could watch the performance.
+The choice is saved with the production (the `is_public` flag).
+Public watch links themselves are deliberately **not** live yet, and
+no link is issued: a watch link must carry its own unguessable
+token, never the production code (that code is also the key that
+lets people join and record), and the tables' direct anonymous
+enumeration must be closed first. See the warning block in
+`supabase/schema.sql`.
 
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,

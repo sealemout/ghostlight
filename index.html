@@ -170,6 +170,31 @@
   }
   .toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
   .toast.warn{background:#3a2a10; color:#ffe1a1; border-color:var(--gold2)}
+  /* ---------- scene picker & theater map ---------- */
+  .sceneopt{
+    display:block; width:100%; text-align:left; border-radius:14px; margin:8px 0;
+    background:#241636; padding:12px 14px; font-weight:400;
+  }
+  .sceneopt strong{font-family:Georgia, serif; font-size:16.5px; display:block; margin-bottom:2px}
+  .sceneopt span{font-size:13px; color:var(--muted)}
+  .sceneopt.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset; background:#2e1d47}
+  .mappanel{
+    border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0;
+    background:
+      radial-gradient(circle at 12% 20%, rgba(255,207,110,.14) 0 3px, transparent 4px),
+      radial-gradient(circle at 84% 30%, rgba(255,207,110,.12) 0 3px, transparent 4px),
+      radial-gradient(circle at 55% 78%, rgba(126,200,255,.12) 0 3px, transparent 4px),
+      repeating-linear-gradient(0deg, transparent 0 34px, rgba(126,200,255,.05) 34px 35px),
+      repeating-linear-gradient(90deg, transparent 0 34px, rgba(126,200,255,.05) 34px 35px),
+      linear-gradient(180deg, #1b2b47, #16233c);
+  }
+  .stagegrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
+  .stagecard{border:1px solid var(--line); border-radius:14px; padding:9px; background:rgba(20,12,34,.72); cursor:pointer}
+  .stagecard.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset}
+  .stagecard .thumb{height:74px; border-radius:9px; overflow:hidden; border:1px solid var(--line); margin-bottom:7px}
+  .stagecard .thumb svg{width:100%; height:100%}
+  .stagecard .sname{font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px}
+  .stagecard .pin{width:10px; height:10px; border-radius:50% 50% 50% 0; background:var(--gold2); transform:rotate(-45deg); display:inline-block; flex:0 0 auto}
   footer{color:var(--muted); font-size:12.5px; text-align:center; margin-top:26px; padding:0 10px}
   .hidden{display:none !important}
   @media (prefers-reduced-motion: reduce){
@@ -203,6 +228,8 @@
       <p>Every production gets a private code. Record your part here, send invite
       codes to your cast, and they record their parts from wherever they are.
       Then press play and watch the whole scene perform.</p>
+      <p style="margin-top:12px"><strong>Choose your scene:</strong></p>
+      <div id="scenePick"></div>
       <div class="row" style="margin-top:10px">
         <button class="lime" id="btnNew">✦ Start a new production</button>
       </div>
@@ -217,10 +244,15 @@
       <p class="small" id="joinMsg"></p>
     </div>
     <div class="card">
-      <h2>The first scene</h2>
-      <p><strong>“A Brain for the Scarecrow”</strong> — a short original scene on the
-      road to the Emerald City. Five parts: the Scarecrow, Dorothy, the Tin Man,
-      the Lion, and the Wizard. Fourteen lines. One very hopeful scarecrow.</p>
+      <h2>The scenes</h2>
+      <p><strong>“A Brain for the Scarecrow”</strong> — on the road to the Emerald City,
+      a hopeful scarecrow joins the journey. Five parts, fourteen lines.</p>
+      <p><strong>“The Wizard's Gifts”</strong> — Act II: the Wizard keeps his promises,
+      and the gifts turn out to be the road itself. The same five friends, fourteen lines.</p>
+      <p><strong>“The Chef's Big Night”</strong> — a kitchen farce: a pompous chef, a
+      lobster who refuses to be dinner, a feared critic, and a cat. Five parts, fourteen lines.</p>
+      <p class="small">And five theaters to perform them in — pick your stage from the
+      theater map once your production opens.</p>
     </div>
   </section>
 
@@ -252,12 +284,16 @@
       <div class="stagebar">
         <button class="lime playbig" id="btnPlay">▶ Play the scene</button>
         <button class="gold hidden" id="btnStop">■ Stop</button>
-        <span class="seg" role="group" aria-label="Stage">
-          <button id="segGrand" class="sel">Grand stage</button>
-          <button id="segPlaza">Rockefeller plaza</button>
-        </span>
+        <button id="btnEntrance">✨ Grand Entrance</button>
+        <button id="btnStageMap">🗺 Stage: Grand Theater</button>
         <label class="switch"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
       </div>
+    </div>
+    <div class="mappanel hidden" id="stageMapPanel">
+      <h2>🗺 The Theater Map</h2>
+      <p class="small">Five theaters, one traveling company. Pick the stage this
+      production performs on — it's pure scenery, and you can change it any time.</p>
+      <div class="stagegrid" id="stageGrid"></div>
     </div>
     <p class="small" id="playMsg" style="margin-top:8px"></p>
 
@@ -270,7 +306,7 @@
     </div>
 
     <div class="card">
-      <h2>The script — “A Brain for the Scarecrow”</h2>
+      <h2 id="scriptTitle">The script — “A Brain for the Scarecrow”</h2>
       <p class="small">Tap ● Record on each of your lines, say it like you mean it, tap again to stop.
       Re-record any line as often as you like. ▶ hears your take back.</p>
       <div id="scriptList"></div>
@@ -314,43 +350,120 @@ const GL_CONFIG = {
   cloudEnabled: true
 };
 
-/* ---------------- The scene ---------------- */
-const PARTS = {
+/* ---------------- The scenes ----------------
+   A production is tied to one scene. PARTS / PART_ORDER / SCENE
+   always point at the active scene (see setScene). */
+const OZ_PARTS = {
   scarecrow: { name: "Scarecrow", color: "#d9a441", costume: "straw & a floppy hat" },
   dorothy:   { name: "Dorothy",   color: "#5b8dd9", costume: "gingham & ruby slippers" },
   tinman:    { name: "Tin Man",   color: "#b9c2cc", costume: "polished tin & a big red heart" },
   lion:      { name: "Lion",      color: "#d98a3d", costume: "a mane & a courage medal" },
   wizard:    { name: "Wizard",    color: "#3fae6a", costume: "emerald robes & a diploma" }
 };
-const PART_ORDER = ["scarecrow", "dorothy", "tinman", "lion", "wizard"];
-const SCENE = {
-  id: "oz-scarecrow",
-  title: "A Brain for the Scarecrow",
-  lines: [
-    { part: "dorothy",   text: "Scarecrow, you've been hanging on that pole all morning. Doesn't it hurt?" },
-    { part: "scarecrow", text: "Not a bit. What hurts is a head full of straw and not one single thought to show for it." },
-    { part: "dorothy",   text: "Then come down. We're off to see the Wizard, and I'm asking him for a way home. You can ask for brains." },
-    { part: "scarecrow", text: "Me? Walk into the Emerald City? They'd laugh a scarecrow clean off the road." },
-    { part: "tinman",    text: "Let them laugh. I have no heart, friend, and I still polish my axe every morning. Hope is a kind of oil." },
-    { part: "lion",      text: "And I shake like a leaf at my own shadow. But my feet keep walking. That's got to count for something." },
-    { part: "scarecrow", text: "You'd really take me with you? Straw and all?" },
-    { part: "dorothy",   text: "Straw and all. A friend isn't the stuff they're made of. It's the walking beside you that counts." },
-    { part: "scarecrow", text: "Then help me down, Dorothy. If the Wizard can spare a brain, I'll spend my very first thought on thanking you." },
-    { part: "tinman",    text: "And if he can't, we'll share ours. Between us we've almost one whole person." },
-    { part: "lion",      text: "Speak for yourself. I'm three quarters coward and entirely hungry." },
-    { part: "dorothy",   text: "Then it's settled. Scarecrow, take my hand. The road is waiting." },
-    { part: "scarecrow", text: "Look at that. My first step, and I didn't fall! Maybe there's hope for a brain after all." },
-    { part: "wizard",    text: "Who dares approach the Great and Powerful Wizard? …Very well. Bring me your wishes, travelers. Even the straw ones." }
-  ]
+const OZ_ORDER = ["scarecrow", "dorothy", "tinman", "lion", "wizard"];
+const SCENES = {
+  "oz-scarecrow": {
+    id: "oz-scarecrow",
+    title: "A Brain for the Scarecrow",
+    blurb: "Act I — on the road to the Emerald City, a hopeful scarecrow joins the journey. Five parts, fourteen lines.",
+    parts: OZ_PARTS, order: OZ_ORDER,
+    lines: [
+      { part: "dorothy",   text: "Scarecrow, you've been hanging on that pole all morning. Doesn't it hurt?" },
+      { part: "scarecrow", text: "Not a bit. What hurts is a head full of straw and not one single thought to show for it." },
+      { part: "dorothy",   text: "Then come down. We're off to see the Wizard, and I'm asking him for a way home. You can ask for brains." },
+      { part: "scarecrow", text: "Me? Walk into the Emerald City? They'd laugh a scarecrow clean off the road." },
+      { part: "tinman",    text: "Let them laugh. I have no heart, friend, and I still polish my axe every morning. Hope is a kind of oil." },
+      { part: "lion",      text: "And I shake like a leaf at my own shadow. But my feet keep walking. That's got to count for something." },
+      { part: "scarecrow", text: "You'd really take me with you? Straw and all?" },
+      { part: "dorothy",   text: "Straw and all. A friend isn't the stuff they're made of. It's the walking beside you that counts." },
+      { part: "scarecrow", text: "Then help me down, Dorothy. If the Wizard can spare a brain, I'll spend my very first thought on thanking you." },
+      { part: "tinman",    text: "And if he can't, we'll share ours. Between us we've almost one whole person." },
+      { part: "lion",      text: "Speak for yourself. I'm three quarters coward and entirely hungry." },
+      { part: "dorothy",   text: "Then it's settled. Scarecrow, take my hand. The road is waiting." },
+      { part: "scarecrow", text: "Look at that. My first step, and I didn't fall! Maybe there's hope for a brain after all." },
+      { part: "wizard",    text: "Who dares approach the Great and Powerful Wizard? …Very well. Bring me your wishes, travelers. Even the straw ones." }
+    ]
+  },
+  "oz-gifts": {
+    id: "oz-gifts",
+    title: "The Wizard's Gifts",
+    blurb: "Act II — the Wizard keeps his promises: a diploma, a heart, a medal, and a surprise about all three. The same five friends, fourteen lines.",
+    parts: OZ_PARTS, order: OZ_ORDER,
+    lines: [
+      { part: "wizard",    text: "Approach, travelers! You braved the road, the poppy field, and my very impressive thunder. The Wizard keeps his promises." },
+      { part: "dorothy",   text: "Scarecrow first, please. He's waited his whole life — well, since Tuesday. But it felt longer." },
+      { part: "scarecrow", text: "Me? Oh my. If I had a heart it would be pounding. Tin Man, lend me yours a minute." },
+      { part: "tinman",    text: "Haven't got it yet, friend. But take my hand. It's only slightly rusty at the feelings." },
+      { part: "wizard",    text: "Scarecrow! For valor on the road and loyalty beyond stuffing, I present… a diploma. Doctor of Thinkology!" },
+      { part: "scarecrow", text: "A diploma! Why, I feel smarter already. The sum of the angles of a triangle is… one hundred and eighty degrees! It works!" },
+      { part: "lion",      text: "He's cured! Quick, Wizard — before he starts doing algebra at us." },
+      { part: "wizard",    text: "Tin Man. You asked for a heart. Here it is — silk, stuffed, and ticking with kindness. Which, between us, you never lacked." },
+      { part: "tinman",    text: "It beats! Or… it squishes. Either way, I feel it. If I cry, somebody fetch the oil can. Happy tears rust the jaw." },
+      { part: "wizard",    text: "And for the Lion — a medal. For courage: completing the whole brave journey while absolutely terrified." },
+      { part: "lion",      text: "Courage! Me! I'd roar, but I'm still a little scared of the echo. …That was braver than it sounded." },
+      { part: "scarecrow", text: "Funny thing, Your Wizardness. I planned our road, talked us past every trouble… I think the thinking was in me all along." },
+      { part: "wizard",    text: "At last, a graduate who understands the curriculum. The gifts were never the point, travelers. The road was." },
+      { part: "dorothy",   text: "Then we all got what we came for. Scarecrow — your very first thought was thanking me. Your second one's free. Spend it on the walk home." }
+    ]
+  },
+  "chef-night": {
+    id: "chef-night",
+    title: "The Chef's Big Night",
+    blurb: "A kitchen farce — a pompous chef, a lobster who refuses to be dinner, a feared critic, and a cat. Five parts, fourteen lines.",
+    parts: {
+      chef:    { name: "The Chef",    color: "#ffe9c9", costume: "a tall toque & a magnificent mustache" },
+      lobster: { name: "The Lobster", color: "#ff6b57", costume: "claws, antennae & strong opinions" },
+      waiter:  { name: "The Waiter",  color: "#9fd8e8", costume: "a bow tie & a tray held high" },
+      critic:  { name: "The Critic",  color: "#c9a0dc", costume: "a monocle, a notebook & high standards" },
+      cat:     { name: "The Cat",     color: "#a8d08d", costume: "whiskers, mischief & no regrets" }
+    },
+    order: ["chef", "lobster", "waiter", "critic", "cat"],
+    lines: [
+      { part: "chef",    text: "Tonight! Tonight my restaurant becomes a legend! The great critic is coming, and everything — EVERYTHING — will be perfection!" },
+      { part: "waiter",  text: "Chef… the critic has arrived early. Also, the lobster is looking at me. With opinions." },
+      { part: "lobster", text: "Opinions? I have several. First: I am not an appetizer. I am a guest — with a shell, and a lawyer." },
+      { part: "chef",    text: "The lobster TALKS?! Impossible! In my kitchen, the ingredients do not get lines!" },
+      { part: "lobster", text: "Then you should not have left the script open beside my tank, monsieur. I have read ahead. I do not like my ending." },
+      { part: "critic",  text: "I am Madame Roux, the most feared food critic in the city. Impress me — if this kitchen dares." },
+      { part: "waiter",  text: "Madame! Your table is ready. Your water is chilled. Your napkin has been folded into a swan and given a name." },
+      { part: "cat",     text: "Meow. (The swan's name was Kevin. I knocked him into the soup.)" },
+      { part: "chef",    text: "WHO LET THE CAT INTO MY KITCHEN?! The soup! My legendary soup!" },
+      { part: "lobster", text: "Fear not, Chef. I shall save the soup. A pinch of salt, a dash of courage — I am, after all, a professional crustacean." },
+      { part: "critic",  text: "…Extraordinary. Bold. Chaotic. A soup with a plot twist! Who is responsible for this masterpiece?" },
+      { part: "waiter",  text: "The lobster, Madame. And the cat. Mostly the cat." },
+      { part: "cat",     text: "Meow meow. (I regret nothing. Five stars.)" },
+      { part: "chef",    text: "The lobster is hired! The cat is promoted! And I… I need to sit down. In the tank. What a night!" }
+    ]
+  }
 };
+let SCENE = SCENES["oz-scarecrow"];
+let PARTS = SCENE.parts;
+let PART_ORDER = SCENE.order;
+function setScene(id) {
+  if (!SCENES[id]) id = "oz-scarecrow";
+  SCENE = SCENES[id];
+  PARTS = SCENE.parts;
+  PART_ORDER = SCENE.order;
+}
+
+/* ---------------- The stages ---------------- */
+const STAGES = {
+  grand:   { name: "Grand Theater",     vibe: "velvet curtains & footlights",        curtains: true },
+  plaza:   { name: "Rockefeller Plaza", vibe: "the tree, the rink & the gold statue", curtains: false },
+  school:  { name: "School Auditorium", vibe: "wood stage & a play-night banner",     curtains: true },
+  emerald: { name: "Emerald City",      vibe: "green & gold & glittering",            curtains: false },
+  seaside: { name: "Seaside Boardwalk", vibe: "string lights over the sea",           curtains: false }
+};
+const STAGE_ORDER = ["grand", "plaza", "school", "emerald", "seaside"];
 
 /* ---------------- State ---------------- */
 const state = {
   mode: "local",            // "cloud" once Supabase answers, else "local"
   production: null,         // { code, sceneId }
   myPart: "scarecrow",
+  pendingScene: "oz-scarecrow", // scene chosen on the landing page
   takes: {},                // `${part}:${lineIndex}` -> { blob, url, mimeType }
-  stage: "grand",           // "grand" | "plaza"
+  stage: "grand",           // a key of STAGES
   playing: false,
   playToken: 0
 };
@@ -432,6 +545,13 @@ const Cloud = {
     const rows = await r.json();
     return rows.length > 0;
   },
+  async getSceneId(code) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
+      encodeURIComponent(code) + "&select=scene_id", { headers: this.headers(false) });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    return rows.length ? rows[0].scene_id : null;
+  },
   async saveTake(code, part, idx, blob) {
     const path = code + "/" + part + "-" + idx + "." + extFor(blob.type);
     const up = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path, {
@@ -489,6 +609,10 @@ const Local = {
     if (!this._read(code)) this._write(code, { code: code, scene_id: SCENE.id, takes: {} });
   },
   async productionExists(code) { return !!this._read(code); },
+  async getSceneId(code) {
+    const doc = this._read(code);
+    return doc ? (doc.scene_id || null) : null;
+  },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
     doc.takes[takeKey(part, idx)] = { dataUrl: await blobToDataURL(blob), mimeType: blob.type || "audio/webm" };
@@ -568,6 +692,68 @@ function actorSVG(part) {
       '<rect x="80" y="58" width="17" height="23" rx="2" fill="#fdf6e0" transform="rotate(10 88 70)"/>' +
       '<path d="M84 66 h9 M84 71 h9" stroke="#b03047" stroke-width="1.6" transform="rotate(10 88 70)"/>' +
       '<circle cx="50" cy="66" r="4" fill="#ffcf6e"/></svg>';
+    case "chef": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Chef">' +
+      '<rect x="31" y="2" width="38" height="15" rx="7" fill="#fdfcf6"/><rect x="29" y="14" width="42" height="8" rx="3" fill="#f0ead8"/>' + common.head +
+      '<path d="M36 37 Q43 32 50 37 Q57 32 64 37 Q57 43 50 40 Q43 43 36 37 Z" fill="#3a2a1a"/>' +
+      '<path d="M42 44 L58 44 L50 56 Z" fill="#b03047"/>' +
+      '<path d="M33 50 L67 50 L71 112 L29 112 Z" fill="#f5f0e6"/>' +
+      '<path d="M50 56 L50 112" stroke="#cbbf9f" stroke-width="2.5"/>' +
+      '<circle cx="43" cy="66" r="2" fill="#241631"/><circle cx="57" cy="66" r="2" fill="#241631"/><circle cx="43" cy="80" r="2" fill="#241631"/><circle cx="57" cy="80" r="2" fill="#241631"/>' +
+      '<path d="M31 58 L13 82 M69 58 L85 44" stroke="#f5f0e6" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M85 44 l7-12" stroke="#9aa7b4" stroke-width="4" stroke-linecap="round"/><ellipse cx="94" cy="30" rx="5" ry="7" fill="#c7d0da"/>' +
+      '<path d="M38 112 L36 140 M62 112 L64 140" stroke="#3a3f4a" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "lobster": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Lobster">' +
+      '<path d="M44 20 Q30 4 16 8 M56 20 Q70 4 84 8" stroke="#c93a24" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<path d="M45 26 L40 12 M55 26 L60 12" stroke="#c93a24" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="40" cy="10" r="3.4" fill="#241631"/><circle cx="60" cy="10" r="3.4" fill="#241631"/>' +
+      '<circle cx="50" cy="32" r="14" fill="#e0492f"/>' +
+      '<circle cx="45" cy="30" r="2" fill="#fff"/><circle cx="55" cy="30" r="2" fill="#fff"/>' +
+      '<path d="M44 40 Q50 44 56 40" stroke="#7c1d0e" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="50" cy="86" rx="19" ry="40" fill="#e0492f"/>' +
+      '<path d="M33 66 h34 M32 84 h36 M33 102 h34" stroke="#c93a24" stroke-width="3"/>' +
+      '<circle cx="15" cy="66" r="13" fill="#e0492f"/><path d="M15 66 L27 56 L26 70 Z" fill="#8e2434"/>' +
+      '<circle cx="85" cy="66" r="13" fill="#e0492f"/><path d="M85 66 L73 56 L74 70 Z" fill="#8e2434"/>' +
+      '<path d="M32 84 l-13 8 M32 100 l-13 6 M68 84 l13 8 M68 100 l13 6" stroke="#c93a24" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M38 124 q12 12 24 0 l-4 14 q-8-6-16 0 Z" fill="#c93a24"/></svg>';
+    case "waiter": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Waiter">' +
+      '<path d="M36 16 Q50 4 64 16 L64 22 L36 22 Z" fill="#2b2b33"/>' + common.head +
+      '<path d="M36 44 L64 44 L68 112 L32 112 Z" fill="#fdfcf6"/>' +
+      '<path d="M38 44 L50 66 L62 44 L64 112 L36 112 Z" fill="#2b2b33"/>' +
+      '<path d="M42 45 L50 52 L58 45 L58 56 L50 61 L42 56 Z" fill="#fdfcf6"/>' +
+      '<path d="M41 47 L50 51 L41 55 Z M59 47 L50 51 L59 55 Z" fill="#b03047"/><circle cx="50" cy="51" r="2.4" fill="#8e2434"/>' +
+      '<path d="M33 54 L15 84 M64 52 L82 40" stroke="#fdfcf6" stroke-width="9" stroke-linecap="round"/>' +
+      '<ellipse cx="86" cy="36" rx="17" ry="4" fill="#9aa7b4"/>' +
+      '<path d="M72 36 a14 10 0 0 1 28 0 Z" fill="#c7d0da"/><circle cx="86" cy="25" r="2.6" fill="#9aa7b4"/>' +
+      '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#2b2b33" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "critic": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Critic">' +
+      '<circle cx="50" cy="8" r="7" fill="#4a2c5a"/>' +
+      '<path d="M36 20 Q50 6 64 20 L64 30 Q50 22 36 30 Z" fill="#4a2c5a"/>' + common.head +
+      '<circle cx="55" cy="24" r="6" fill="none" stroke="#ffcf6e" stroke-width="1.8"/>' +
+      '<path d="M60 29 Q66 40 62 52" stroke="#ffcf6e" stroke-width="1.4" fill="none"/>' +
+      '<path d="M41 20 h8" stroke="#241631" stroke-width="2" stroke-linecap="round"/>' +
+      '<path d="M32 44 L68 44 L72 116 L28 116 Z" fill="#6d4a8a"/>' +
+      '<path d="M42 44 L50 58 L58 44 L58 50 L50 64 L42 50 Z" fill="#4a2c5a"/>' +
+      '<path d="M30 54 L14 80 M68 54 L82 74" stroke="#6d4a8a" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="76" y="66" width="19" height="25" rx="2" fill="#fdf6e0" transform="rotate(-8 85 78)"/>' +
+      '<path d="M80 74 h11 M80 79 h11 M80 84 h8" stroke="#8d7ba8" stroke-width="1.5" transform="rotate(-8 85 78)"/>' +
+      '<path d="M18 74 l-5-9 3-2 5 9z" fill="#f0a832"/>' +
+      '<path d="M38 116 L36 142 M62 116 L64 142" stroke="#3c2450" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "cat": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Cat">' +
+      '<path d="M36 20 L32 4 L46 12 Z M64 20 L68 4 L54 12 Z" fill="#e8a04c"/>' +
+      '<path d="M37 17 L35 9 L43 13 Z M63 17 L65 9 L57 13 Z" fill="#f6c9a0"/>' +
+      '<circle cx="50" cy="27" r="14" fill="#e8a04c"/>' +
+      '<path d="M44 15 v5 M50 13 v6 M56 15 v5" stroke="#c97e2e" stroke-width="2" stroke-linecap="round"/>' +
+      '<circle cx="45" cy="26" r="2" fill="#241631"/><circle cx="55" cy="26" r="2" fill="#241631"/>' +
+      '<path d="M48 31 h4 l-2 3z" fill="#b03047"/>' +
+      '<path d="M50 34 q0 4 -4 4 M50 34 q0 4 4 4" stroke="#241631" stroke-width="1.4" fill="none"/>' +
+      '<path d="M36 28 H22 M37 33 L24 37 M64 28 H78 M63 33 L76 37" stroke="#f6ecd9" stroke-width="1.4" stroke-linecap="round"/>' +
+      '<path d="M35 46 L65 46 L68 104 L32 104 Z" fill="#e8a04c"/>' +
+      '<ellipse cx="50" cy="78" rx="10" ry="20" fill="#f6c9a0"/>' +
+      '<path d="M40 46 h20" stroke="#b03047" stroke-width="5"/><circle cx="50" cy="53" r="3.4" fill="#ffcf6e"/>' +
+      '<path d="M33 56 L16 76 M67 56 L82 70" stroke="#e8a04c" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M68 96 q22 2 16 24 q-3 10 -12 8" stroke="#e8a04c" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M38 104 L36 132 M62 104 L64 132" stroke="#e8a04c" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M30 134 h13 M59 134 h13" stroke="#e8a04c" stroke-width="6" stroke-linecap="round"/></svg>';
   }
   return "";
 }
@@ -599,6 +785,79 @@ function backdropSVG(kind) {
       '<g transform="translate(268,196)"><path d="M0 52 L10 20 L20 52 Z" fill="#c9962e"/><circle cx="10" cy="14" r="8" fill="#e8b84b"/><path d="M-8 52 h36" stroke="#c9962e" stroke-width="4"/></g>' +
       '<rect x="0" y="318" width="800" height="22" fill="#0a0f22"/></svg>';
   }
+  if (kind === "school") {
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="schoolbg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#8a6844"/><stop offset="1" stop-color="#6e5236"/></linearGradient></defs>' +
+      '<rect width="800" height="340" fill="url(#schoolbg)"/>' +
+      '<rect x="90" y="26" width="620" height="58" rx="8" fill="#fdf6e0"/>' +
+      '<rect x="90" y="26" width="620" height="58" rx="8" fill="none" stroke="#b03047" stroke-width="4"/>' +
+      '<text x="400" y="66" text-anchor="middle" font-family="Georgia, serif" font-size="31" letter-spacing="5" fill="#7c1d2c">★ SCHOOL PLAY NIGHT ★</text>' +
+      Array.from({length: 7}, function (_, i) {
+        const x = 130 + i * 90;
+        return '<path d="M' + x + ' 96 v16" stroke="#d9c9a8" stroke-width="1.6"/>' +
+          '<path d="M' + x + ' 112 l3.5 7 7.5 1 -5.4 5.2 1.3 7.5 -6.9 -3.6 -6.9 3.6 1.3 -7.5 -5.4 -5.2 7.5 -1z" fill="#ffcf6e"/>';
+      }).join("") +
+      '<path d="M0 252 L800 252 L800 340 L0 340 Z" fill="#a9743f"/>' +
+      Array.from({length: 8}, function (_, i) {
+        return '<path d="M0 ' + (262 + i * 10) + ' L800 ' + (258 + i * 10) + '" stroke="#7c5527" stroke-width="2" opacity=".55"/>';
+      }).join("") +
+      Array.from({length: 12}, function (_, i) {
+        return '<circle cx="' + (46 + i * 62) + '" cy="246" r="4.5" fill="#ffdf8a" opacity=".85"/>';
+      }).join("") +
+      '<g fill="#43301c"><rect x="18" y="238" width="34" height="8" rx="2"/><rect x="24" y="246" width="5" height="26"/><rect x="41" y="246" width="5" height="26"/>' +
+      '<rect x="748" y="238" width="34" height="8" rx="2"/><rect x="754" y="246" width="5" height="26"/><rect x="771" y="246" width="5" height="26"/></g>' +
+      '<rect x="0" y="0" width="22" height="340" fill="#54381e"/><rect x="778" y="0" width="22" height="340" fill="#54381e"/></svg>';
+  }
+  if (kind === "emerald") {
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="embg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#052e1b"/><stop offset=".65" stop-color="#0d5c33"/><stop offset="1" stop-color="#0a4526"/></linearGradient></defs>' +
+      '<rect width="800" height="340" fill="url(#embg)"/>' +
+      '<circle cx="400" cy="150" r="120" fill="#3fae6a" opacity=".28"/>' +
+      Array.from({length: 30}, function (_, i) {
+        return '<circle cx="' + ((i * 173) % 800) + '" cy="' + ((i * 41) % 90) + '" r="1.5" fill="#ffeeb0" opacity=".8"/>';
+      }).join("") +
+      '<g fill="#0e6e3c">' +
+      '<rect x="70" y="120" width="52" height="150"/><rect x="150" y="88" width="60" height="182"/><rect x="596" y="96" width="58" height="174"/><rect x="682" y="128" width="50" height="142"/>' +
+      '<rect x="356" y="52" width="88" height="218"/></g>' +
+      '<g fill="#ffcf6e"><path d="M88 104 l8 16 h-16z"/><path d="M172 70 l8 18 h-16z"/><path d="M618 78 l8 18 h-16z"/><path d="M700 112 l8 16 h-16z"/>' +
+      '<path d="M392 30 l8 22 h-16z"/><circle cx="400" cy="24" r="6"/></g>' +
+      Array.from({length: 40}, function (_, i) {
+        const bx = [82, 162, 608, 692, 368][i % 5], by = [132, 100, 108, 140, 66][i % 5];
+        return '<rect x="' + (bx + (i % 5) * 9) + '" y="' + (by + Math.floor(i / 5) * 20) + '" width="5" height="7" fill="#ffe9a8" opacity=".85"/>';
+      }).join("") +
+      Array.from({length: 12}, function (_, i) {
+        const x = (i * 67) % 800, y = 30 + (i * 53) % 150;
+        return '<path d="M' + x + ' ' + y + ' l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" fill="#fff7d6" opacity=".9"/>';
+      }).join("") +
+      '<path d="M310 340 L372 268 L428 268 L490 340 Z" fill="#d9a441"/>' +
+      '<path d="M400 340 L400 268 M352 306 L448 306 M330 324 L470 324" stroke="#b8860b" stroke-width="3"/>' +
+      '<rect x="0" y="266" width="800" height="6" fill="#083d21"/></svg>';
+  }
+  if (kind === "seaside") {
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="seabg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#79bdf0"/><stop offset=".45" stop-color="#bfe6fb"/><stop offset=".46" stop-color="#2e7fb8"/><stop offset=".72" stop-color="#2e7fb8"/><stop offset="1" stop-color="#c9a06a"/></linearGradient></defs>' +
+      '<rect width="800" height="340" fill="url(#seabg)"/>' +
+      '<circle cx="96" cy="52" r="26" fill="#ffdf8a"/><circle cx="96" cy="52" r="34" fill="#ffdf8a" opacity=".3"/>' +
+      '<path d="M0 168 q60 -8 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t80 0" stroke="#bfe6fb" stroke-width="3" fill="none" opacity=".8"/>' +
+      '<path d="M0 196 q60 -8 120 0 t120 0 t120 0 t120 0 t120 0 t120 0 t80 0" stroke="#9fd0ee" stroke-width="3" fill="none" opacity=".6"/>' +
+      '<path d="M250 66 q8 -8 16 0 q8 -8 16 0 M420 44 q7 -7 14 0 q7 -7 14 0 M600 78 q8 -8 16 0 q8 -8 16 0" stroke="#ffffff" stroke-width="2.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M-10 30 Q400 108 810 22" stroke="#5a4632" stroke-width="2.4" fill="none"/>' +
+      Array.from({length: 15}, function (_, i) {
+        const t = i / 14, x = -10 + t * 820, y = 30 + Math.sin(t * Math.PI) * 44 - t * 8 + 10;
+        return '<circle cx="' + x.toFixed(0) + '" cy="' + y.toFixed(0) + '" r="5" fill="' + ["#ff5a5a", "#ffcf6e", "#7ec8ff", "#ff9ff3", "#b8e62e"][i % 5] + '"/>';
+      }).join("") +
+      '<path d="M0 246 L800 246 L800 340 L0 340 Z" fill="#b98d54"/>' +
+      Array.from({length: 6}, function (_, i) {
+        return '<path d="M0 ' + (258 + i * 14) + ' L800 ' + (254 + i * 14) + '" stroke="#8a6538" stroke-width="3"/>';
+      }).join("") +
+      Array.from({length: 10}, function (_, i) {
+        return '<path d="M' + (30 + i * 80) + ' 246 L' + (18 + i * 80) + ' 340" stroke="#8a6538" stroke-width="2" opacity=".6"/>';
+      }).join("") +
+      '<path d="M706 246 l10 -52 h64 l10 52z" fill="#b03047"/><path d="M716 194 h64 l-6 14 h-52z" fill="#fdf6e0"/></svg>';
+  }
   // grand stage
   return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
     '<defs><linearGradient id="grandbg" x1="0" y1="0" x2="0" y2="1">' +
@@ -619,10 +878,10 @@ function backdropSVG(kind) {
 /* ---------------- Rendering ---------------- */
 function renderStage() {
   $("backdrop").innerHTML = backdropSVG(state.stage);
-  const isGrand = state.stage === "grand";
-  $("curtainL").style.display = isGrand ? "" : "none";
-  $("curtainR").style.display = isGrand ? "" : "none";
-  $("valance").style.display = isGrand ? "" : "none";
+  const withCurtains = !!(STAGES[state.stage] && STAGES[state.stage].curtains);
+  $("curtainL").style.display = withCurtains ? "" : "none";
+  $("curtainR").style.display = withCurtains ? "" : "none";
+  $("valance").style.display = withCurtains ? "" : "none";
   const box = $("actors");
   box.innerHTML = "";
   PART_ORDER.forEach(function (part, i) {
@@ -633,8 +892,46 @@ function renderStage() {
     d.innerHTML = actorSVG(part) + '<span class="aname">' + PARTS[part].name + "</span>";
     box.appendChild(d);
   });
-  $("segGrand").className = isGrand ? "sel" : "";
-  $("segPlaza").className = isGrand ? "" : "sel";
+}
+function renderStageMap() {
+  const g = $("stageGrid");
+  if (g) {
+    g.innerHTML = "";
+    STAGE_ORDER.forEach(function (id) {
+      const st = STAGES[id];
+      const d = document.createElement("div");
+      d.className = "stagecard" + (state.stage === id ? " sel" : "");
+      d.innerHTML = '<div class="thumb">' + backdropSVG(id) + '</div>' +
+        '<div class="sname"><span class="pin"></span>' + st.name + "</div>" +
+        '<div class="small">' + st.vibe + "</div>";
+      d.addEventListener("click", function () { chooseStage(id); });
+      g.appendChild(d);
+    });
+  }
+  const b = $("btnStageMap");
+  if (b) b.textContent = "🗺 Stage: " + STAGES[state.stage].name;
+}
+function chooseStage(id) {
+  if (!STAGES[id]) return;
+  state.stage = id;
+  if (state.production) {
+    try { localStorage.setItem("ghostlight:stage:" + state.production.code, id); } catch (e) {}
+  }
+  renderStage();
+  renderStageMap();
+}
+function renderScenePick() {
+  const box = $("scenePick");
+  if (!box) return;
+  box.innerHTML = "";
+  Object.keys(SCENES).forEach(function (id) {
+    const sc = SCENES[id];
+    const b = document.createElement("button");
+    b.className = "sceneopt" + (state.pendingScene === id ? " sel" : "");
+    b.innerHTML = "<strong>“" + sc.title + "”</strong><span>" + sc.blurb + "</span>";
+    b.addEventListener("click", function () { state.pendingScene = id; renderScenePick(); });
+    box.appendChild(b);
+  });
 }
 function linesRecordedFor(part) {
   return SCENE.lines.filter(function (l, i) { return l.part === part && state.takes[takeKey(part, i)]; }).length;
@@ -704,7 +1001,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderCast(); renderScript(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -713,12 +1010,21 @@ function copyText(text, msg) {
 
 /* ---------------- Production flow ---------------- */
 async function openProduction(code, preselectPart) {
+  // A production is tied to its scene: resolve it before rendering anything.
+  let sceneId = null;
+  try { sceneId = await Store().getSceneId(code); } catch (e) { /* fall through to default */ }
+  setScene(sceneId || state.pendingScene);
   state.production = { code: code, sceneId: SCENE.id };
   if (preselectPart && PARTS[preselectPart]) state.myPart = preselectPart;
+  if (!PARTS[state.myPart]) state.myPart = PART_ORDER[0];
+  let savedStage = null;
+  try { savedStage = localStorage.getItem("ghostlight:stage:" + code); } catch (e) {}
+  state.stage = STAGES[savedStage] ? savedStage : "grand";
   $("prodCode").textContent = code;
-  $("prodMeta").textContent = state.mode === "cloud"
+  $("scriptTitle").textContent = "The script — “" + SCENE.title + "”";
+  $("prodMeta").textContent = "Scene: “" + SCENE.title + "”. " + (state.mode === "cloud"
     ? "Saved to the cloud — castmates with the code can open this production from their own phones."
-    : "Saved on this device only (rehearsal mode).";
+    : "Saved on this device only (rehearsal mode).");
   $("landing").classList.add("hidden");
   $("production").classList.remove("hidden");
   try {
@@ -731,19 +1037,20 @@ async function openProduction(code, preselectPart) {
   window.scrollTo(0, 0);
 }
 async function newProduction() {
+  setScene(state.pendingScene);
   const code = "GL1-" + randomSuffix(6);
   try { await Store().createProduction(code); }
   catch (e) { toast("Couldn't start the production. " + e.message, true); return; }
   localStorage.setItem("ghostlight:last", code);
-  await openProduction(code, "scarecrow");
-  toast("Production started. Your code is " + code + " — you are the Scarecrow.");
+  await openProduction(code, PART_ORDER[0]);
+  toast("Production started. Your code is " + code + " — you are " + PARTS[state.myPart].name + ".");
 }
 function parseCode(raw) {
   const c = (raw || "").trim().toUpperCase().replace(/\s+/g, "");
   let m = c.match(/^PS1-([A-Z]+)-([A-Z0-9]{4,8})$/);
   if (m) {
-    const part = m[1].toLowerCase();
-    return { code: "GL1-" + m[2], part: PARTS[part] ? part : null };
+    // The part is validated in openProduction, once the production's scene is known.
+    return { code: "GL1-" + m[2], part: m[1].toLowerCase() };
   }
   m = c.match(/^GL1-([A-Z0-9]{4,8})$/);
   if (m) return { code: "GL1-" + m[1], part: null };
@@ -761,7 +1068,7 @@ async function joinProduction() {
   }
   localStorage.setItem("ghostlight:last", parsed.code);
   await openProduction(parsed.code, parsed.part);
-  toast(parsed.part ? "Welcome! Your part — the " + PARTS[parsed.part].name + " — is waiting below." : "Production opened.");
+  toast(parsed.part && PARTS[parsed.part] ? "Welcome! Your part — " + PARTS[parsed.part].name + " — is waiting below." : "Production opened.");
 }
 
 /* ---------------- Recording ---------------- */
@@ -925,7 +1232,7 @@ async function playScene() {
     if (!alive()) return;
     if (perf) {
       PART_ORDER.forEach(function (p) { const a = $("actor-" + p); if (a) { a.classList.remove("dim", "speaking"); a.classList.add("bow"); } });
-      setCaption('<span class="who">The End</span> — “A Brain for the Scarecrow”');
+      setCaption('<span class="who">The End</span> — “' + SCENE.title + '”');
       $("bravo").classList.add("on");
       applause();
       await wait(3000);
@@ -937,14 +1244,21 @@ async function playScene() {
 function playClip(url, alive) {
   return new Promise(function (resolve) {
     let done = false;
-    const finish = function () { if (!done) { done = true; resolve(); } };
+    const started = Date.now();
+    const finish = function () { if (!done) { done = true; clearInterval(iv); resolve(); } };
     sharedAudio.src = url;
     sharedAudio.onended = finish;
     sharedAudio.onerror = finish;
     const p = sharedAudio.play();
     if (p && p.catch) p.catch(finish);
-    const iv = setInterval(function () { if (!alive()) { clearInterval(iv); finish(); } }, 150);
-    setTimeout(function () { clearInterval(iv); }, 60000);
+    const iv = setInterval(function () {
+      if (!alive() || sharedAudio.ended) return finish();
+      // Watchdog: some webm recordings report no duration and never
+      // fire "ended" — a take must never stall the performance.
+      const d = sharedAudio.duration;
+      const limit = (isFinite(d) && d > 0) ? d * 1000 + 3000 : 20000;
+      if (Date.now() - started > limit) finish();
+    }, 150);
   });
 }
 function stopScene(finished) {
@@ -995,6 +1309,12 @@ async function importPerformance(file) {
   if (!data || data.app !== "ghostlight" || !Array.isArray(data.takes)) {
     toast("That isn't a Ghost Light performance file.", true); return;
   }
+  if (data.scene && data.scene !== SCENE.id) {
+    toast("That performance is from a different scene (“" +
+      (SCENES[data.scene] ? SCENES[data.scene].title : data.scene) +
+      "”). Open a production of that scene to import it.", true);
+    return;
+  }
   let added = 0;
   for (const t of data.takes) {
     if (!PARTS[t.part] || typeof t.lineIndex !== "number" || !SCENE.lines[t.lineIndex]) continue;
@@ -1010,6 +1330,39 @@ async function importPerformance(file) {
                : "Nothing in that file matched this scene.", !added);
 }
 
+/* ---------------- Grand Entrance (3D) ----------------
+   entrance3d.js is lazy-loaded only when the button is tapped, so the
+   core page stays lean. Sound is primed inside this tap (phones only
+   unlock audio from a gesture), then the entrance hands off to the
+   normal playback engine. Any failure falls back to plain playback. */
+function hasTakes() {
+  return SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
+}
+function startEntrance() {
+  if (state.playing) return;
+  if (!hasTakes()) {
+    $("playMsg").textContent = "No lines are recorded yet. Record a few lines below first — even one part is a fine start.";
+    toast("Record at least one line first — the entrance leads into the performance.", true);
+    return;
+  }
+  primeAudio();
+  const go = function () { playScene(); };
+  const fallback = function () {
+    toast("The grand entrance couldn't open on this device — straight to the performance.", true);
+    playScene();
+  };
+  const launch = function () {
+    try { window.GhostLightEntrance.play(function (ok) { ok ? go() : fallback(); }); }
+    catch (e) { fallback(); }
+  };
+  if (window.GhostLightEntrance) { launch(); return; }
+  const s = document.createElement("script");
+  s.src = "entrance3d.js";
+  s.onload = function () { window.GhostLightEntrance ? launch() : fallback(); };
+  s.onerror = fallback;
+  document.head.appendChild(s);
+}
+
 /* ---------------- Wiring ---------------- */
 $("btnNew").addEventListener("click", newProduction);
 $("btnJoin").addEventListener("click", joinProduction);
@@ -1019,13 +1372,17 @@ $("btnLeave").addEventListener("click", function () {
   stopScene(true);
   state.production = null; state.takes = {};
   localStorage.removeItem("ghostlight:last");
+  $("stageMapPanel").classList.add("hidden");
   $("production").classList.add("hidden");
   $("landing").classList.remove("hidden");
 });
 $("btnPlay").addEventListener("click", playScene);
 $("btnStop").addEventListener("click", function () { stopScene(false); });
-$("segGrand").addEventListener("click", function () { state.stage = "grand"; renderStage(); });
-$("segPlaza").addEventListener("click", function () { state.stage = "plaza"; renderStage(); });
+$("btnEntrance").addEventListener("click", startEntrance);
+$("btnStageMap").addEventListener("click", function () {
+  $("stageMapPanel").classList.toggle("hidden");
+  renderStageMap();
+});
 $("btnExport").addEventListener("click", exportPerformance);
 $("btnImport").addEventListener("click", function () { $("importFile").click(); });
 $("importFile").addEventListener("change", function () {
@@ -1036,7 +1393,9 @@ $("importFile").addEventListener("change", function () {
 (async function init() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+  renderScenePick();
   renderStage();
+  renderStageMap();
   const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());
   state.mode = cloud ? "cloud" : "local";
   const badge = $("modeBadge");

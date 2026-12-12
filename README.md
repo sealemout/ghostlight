@@ -14,7 +14,7 @@ the theater is never dark, and the stage is always waiting for its people.
 ## Status
 
 Live at **https://ghostlightstage.com** — six original scenes, five
-stages, a 3D Grand Entrance, and a full 3D stage view for performances,
+stages, a 3D Grand Entrance, and a Deep stage view for performances,
 with record and playback in the browser.
 Productions are private by default: only people with a production's
 code (or a per-part invite code) can open it.
@@ -277,28 +277,37 @@ reading GHOST LIGHT, through the doors, settling into the audience as
 the curtain opens — then the normal playback takes over. It's skippable
 with a tap, and if WebGL or the 3D library can't load, the performance
 simply starts without it. The 3D lives in `entrance3d.js`, loaded only
-when the entrance is tapped or a performance starts in 3D view.
+when the entrance is tapped or a performance starts in Deep view.
 
-**The 3D stage view** — a "Stage view: 2D / 3D" toggle beside the
-Performance Mode switch (remembered per device). Rehearsing and
-recording always happen on the 2D stage; in 3D view, pressing Play
-performs the scene inside a 3D theater instead — costumed low-poly
-figures for every part in all six scenes, each with a friendly face
-(eyes and a smile, in 3D just as on the 2D stage), the spotlight following
-whoever is speaking while the rest of the cast dims, the same captions
-as an overlay, the same curtain ceremony when Performance Mode is on,
-and the bow-and-Bravo finale. A "⇤ 2D stage" button switches back
-mid-performance without stopping the show, and Stop works exactly as
-in 2D. If the Grand Entrance is used while 3D view is selected, the
-glide ends inside the 3D stage and the performance plays on in the
+**The Deep stage (paper cast)** — a "Stage view: Flat stage /
+Deep stage" toggle beside the Performance Mode switch (remembered
+per device; Flat is the default). Rehearsing and recording always
+happen on the Flat stage; in Deep view, pressing Play performs the
+scene inside a 3D theater instead — and the cast is the very same
+cast: the low-poly 3D figures are retired, and each part's own 2D
+SVG artwork is stood up on a paper plane in the sets, a paper
+theater with soft shadows at the actors' feet and the paper
+turning to face the audience as the camera moves. The faces Tate
+meets in the Deep stage are the faces he rehearsed with on the
+Flat one — one cast, two stages, and new scenes now need only
+their 2D figures. The spotlight follows whoever is speaking while
+the rest of the cast dims, the same captions appear as an overlay,
+the same curtain ceremony runs when Performance Mode is on, and
+the bow-and-Bravo finale closes the show. Director gestures,
+blocking and cues drive the paper figures in both views. A
+"⇤ Flat stage" button switches back mid-performance without
+stopping the show, and Stop works exactly as on Flat. If the
+Grand Entrance is used while Deep view is selected, the glide
+ends inside the Deep stage and the performance plays on in the
 same theater. And if WebGL or the 3D library can't load, the
-performance simply plays in 2D with a friendly note — the Play button
-never goes dead. The toggle works mid-performance in both
-directions: flip to 3D while the show is running and the theater
-opens on the exact line being spoken; flip back and the 2D stage
-carries on. Under the hood, `GhostLightStage3D` (proscenium,
-curtains, spotlight rig, per-part costumed figures, speaking/bow
-beats) is driven by the very same playback engine as the 2D stage.
+performance simply plays on the Flat stage with a friendly note —
+the Play button never goes dead. The toggle works
+mid-performance in both directions: flip to Deep while the show
+is running and the theater opens on the exact line being spoken;
+flip back and the Flat stage carries on. Under the hood,
+`GhostLightStage3D` (proscenium, curtains, spotlight rig, paper
+figures, speaking/bow beats) is driven by the very same playback
+engine as the Flat stage.
 
 **The sound** — everything is synthesized in the browser, with no
 audio files: a warm applause that swells and settles over a faint
@@ -325,7 +334,7 @@ the screen — compressed on a portrait phone, spread out in
 landscape, adjusted live if the phone rotates mid-show — and the
 2D cast row is a flexible line that fits any stage width by
 construction. A **⛶ Full screen** button on the stage bar and in
-the 3D view grows the stage to the whole screen (the standard
+the Deep view grows the stage to the whole screen (the standard
 Fullscreen API where offered, a fill-the-window mode where it
 isn't, as on iPhone Safari) without ever pausing the performance.
 
@@ -336,7 +345,7 @@ gentle idle sway for everyone resting. The **🎬 Direct your show**
 editor lets anyone in the production restage it, line by line:
 pick a line, tap a character, give them a gesture (wave, hop,
 spin, bow, point, shake — or stillness) or nudge them left,
-right, forward, or back. Directions play in both the 2D and 3D
+right, forward, or back. Directions play on both the Flat and Deep
 stages, save with the production (the `gl_cues` table in cloud
 mode, local storage otherwise), travel inside exported
 performance files, and can be reset to the house defaults at any
@@ -358,7 +367,7 @@ It's a handful of static files. Serve `index.html`, `entrance3d.js`, `_redirects
 `manifest.webmanifest`, `sw.js` and the `icon-*.png` files from any
 static host (Netlify, GitHub Pages, a plain web server) — no build step,
 no dependencies. (`entrance3d.js` pulls Three.js from a CDN only when a
-visitor taps "Grand Entrance" or starts a performance in 3D view; the
+visitor taps "Grand Entrance" or starts a performance in Deep view; the
 studio itself works fully offline of it.)
 
 **On the home screen** — Ghost Light is installable: the manifest and
@@ -393,7 +402,7 @@ To turn on cloud storage:
   Re-record freely; the newest take is the one that performs.
 - **Play the scene** → in Performance Mode the curtain opens, a spotlight
   follows whoever is speaking, each line appears as a caption, and the
-  cast bows to applause at the end. Flip "Stage view" to 3D first and
+  cast bows to applause at the end. Flip "Stage view" to Deep first and
   the same performance plays inside the 3D theater — and you can flip
   back and forth mid-show without stopping it.
 - **Direct it** → the 🎬 Direct your show editor restages any line:

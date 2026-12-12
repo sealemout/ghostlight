@@ -959,8 +959,8 @@
         <label class="switch"><input type="checkbox" id="houseToggle" checked> House sounds</label>
         <span class="small watchhide" style="font-weight:700">Stage view:</span>
         <span class="seg watchhide" role="group" aria-label="Stage view">
-          <button id="viewBtn2d" class="sel" type="button">2D</button>
-          <button id="viewBtn3d" type="button">3D</button>
+          <button id="viewBtn2d" class="sel" type="button">Flat stage</button>
+          <button id="viewBtn3d" type="button">Deep stage</button>
         </span>
         <span class="small watchhide" style="font-weight:700">Hear:</span>
         <span class="seg watchhide" role="group" aria-label="Rehearsal playback" id="rehearsalSeg">
@@ -2365,6 +2365,20 @@ async function retrySync() {
     ? "Saved — everything has reached " + (state.mode === "cloud" ? "the theater." : "this phone.")
     : "Still not saved — the badge at the top of the production says which lines are waiting.", syncUnsavedCount() !== 0);
 }
+window.__glDeep = function () {
+  // D1 test hook: which stage the room is on, and (while a Deep
+  // performance is live) the paper cast's own debug readout.
+  let dbg = null;
+  try { dbg = state.view3d && state.view3d.debug ? state.view3d.debug() : null; } catch (e) {}
+  return {
+    view: state.stageView,
+    flat: state.stageView !== "3d",
+    deep: state.stageView === "3d",
+    controller: !!state.view3d,
+    paper: dbg ? dbg.paper : null,
+    cast: dbg ? dbg.cast : null
+  };
+};
 window.__glSync = function () {
   return {
     mode: state.mode,
@@ -5713,12 +5727,16 @@ function resetActorPoses() {
   });
 }
 
-/* ---------------- 3D stage view ----------------
-   The Stage view toggle (2D / 3D) is a per-device preference. In
-   3D, the same playback engine below drives GhostLightStage3D
-   through the controller entrance3d.js hands back; rehearsing and
-   recording always stay on the 2D stage. Any failure to open the
-   3D view resolves null and the performance simply runs in 2D. */
+/* ---------------- Deep stage view (D1) ----------------
+   The Stage view toggle (Flat stage / Deep stage) is a per-device
+   preference (the stored values stay "2d"/"3d" so older devices
+   keep their choice). Flat is the default. In Deep, the same
+   playback engine below drives GhostLightStage3D — the paper
+   cast stood up in the 3D sets — through the controller
+   entrance3d.js hands back; rehearsing and recording always stay
+   on the Flat stage. Any failure to open the Deep view resolves
+   null and the performance simply runs on the Flat stage, with a
+   friendly toast saying so. */
 function loadStageModule(cb) {
   if (window.GhostLightStageView || window.GhostLightEntrance) { cb(true); return; }
   const s = document.createElement("script");
@@ -5734,12 +5752,12 @@ function viewCallbacks() {
       // The overlay's button and the page's 2D toggle are the
       // same act: leave the 3D theater, keep the show running.
       chooseView("2d");
-      toast("Back to the 2D stage — the show goes on.");
+      toast("Back to the Flat stage — the show goes on.");
     }
   };
 }
-/* The 2D ⇄ 3D toggle works mid-performance, in both directions.
-   Flipping to 3D while the show is running opens the theater and
+/* The Flat ⇄ Deep toggle works mid-performance, in both directions.
+   Flipping to Deep while the show is running opens the theater and
    syncs it to the exact beat it joins — current line, speaking
    state, spotlight, captions, blocking, even the bow if it joins
    during the finale — and the performance never restarts or
@@ -5782,7 +5800,7 @@ function attachView3D() {
     state.viewAttaching = false;
     if (!v) {
       if (state.playing && state.playToken === token && state.stageView === "3d") {
-        toast("The 3D stage couldn't open on this device — performing in 2D instead.", true);
+        toast("The Deep stage couldn't open on this device — performing on the Flat stage instead.", true);
       }
       return;
     }
@@ -5871,7 +5889,7 @@ async function playScene(preView, branchOpts) {
   state.playIndex = -1;
   const alive = function () { return state.playing && state.playToken === token; };
   try {
-    // In 3D view, open the theater before the first beat. A view
+    // In Deep view, open the theater before the first beat. A view
     // handed over by the Grand Entrance arrives as preView.
     let v3 = preView || null;
     if (!v3 && state.stageView === "3d") {
@@ -5879,7 +5897,7 @@ async function playScene(preView, branchOpts) {
       v3 = await openStageView();
       state.viewAttaching = false;
       if (!alive()) { if (v3) { try { v3.close(); } catch (e) {} } return; }
-      if (!v3) toast("The 3D stage couldn't open on this device — performing in 2D instead.", true);
+      if (!v3) toast("The Deep stage couldn't open on this device — performing on the Flat stage instead.", true);
     }
     state.view3d = v3;
     if (state.view3d && state.stageView !== "3d") {

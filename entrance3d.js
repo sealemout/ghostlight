@@ -7,19 +7,21 @@
 
    Three pieces, deliberately separated:
 
-   1) GhostLightStage3D — a reusable 3D stage: proscenium, floor,
-      curtains, footlights, a spotlight rig, and one costumed
-      low-poly figure per cast part (built from primitives in a
-      toy-theater style). It exposes the same beats the 2D
-      playback engine uses — setSpeaking(i), clearSpeaking(),
-      setCurtain(0..1), bowAll(0..1), setHouse(0..1) — so the
-      page's playback engine can drive it exactly like the 2D
-      stage. It also takes direction: setBlocking(i, dx, dz)
-      nudges a figure from its home spot and playGesture(i, name)
-      performs a one-shot gesture (wave, hop, spin, bow, point,
-      shake), while update(now) — called once per frame by the
-      host's render loop — keeps idle life (a gentle sway) and
-      gesture animation moving.
+   1) GhostLightStage3D — a reusable 3D stage (the Deep stage):
+      proscenium, floor, curtains, footlights, a spotlight rig,
+      and one PAPER figure per cast part — the cast's own 2D SVG
+      artwork stood up on planes in the sets (D1: the low-poly
+      figures are retired; the 2D cast is the only cast). It
+      exposes the same beats the Flat playback engine uses —
+      setSpeaking(i), clearSpeaking(), setCurtain(0..1),
+      bowAll(0..1), setHouse(0..1) — so the page's playback
+      engine can drive it exactly like the Flat stage. It also
+      takes direction: setBlocking(i, dx, dz) nudges a figure
+      from its home spot and playGesture(i, name) performs a
+      one-shot gesture (wave, hop, spin, bow, point, shake),
+      while update(now) — called once per frame by the host's
+      render loop — keeps idle life (a gentle sway), gesture
+      animation, and the paper billboarding moving.
 
    2) GhostLightStageView — the 3D performance view: a fullscreen
       theater (the stage from (1), house seats, a caption overlay,
@@ -96,486 +98,134 @@
     parent.add(m);
     return m;
   }
-  function headBall(THREE, g, color) {
-    return put(THREE, g, new THREE.SphereGeometry(0.42, 18, 14), std(THREE, color || SKIN, 0.6), 0, 2.22, 0);
-  }
-  function faceBall(THREE, g, o) {
-    // A simple friendly face on a round head: two dark eyes and,
-    // unless the costume covers the mouth (mustache, muzzle), a
-    // small smile — a partial torus sitting just proud of the
-    // sphere. o: {y: head centre height, z: head centre z,
-    // r: head radius, eyes: false to skip, smile: false to skip}.
-    o = o || {};
-    var cy = o.y == null ? 2.22 : o.y, cz = o.z || 0, r = o.r || 0.42;
-    var inkM = std(THREE, 0x241631, 0.45);
-    if (o.eyes !== false) {
-      var ez = Math.sqrt(Math.max(r * r - 0.0289, 0.01)) - 0.01;
-      [-0.15, 0.15].forEach(function (x) {
-        put(THREE, g, new THREE.SphereGeometry(0.048, 10, 8), inkM, x, cy + 0.08, cz + ez);
-      });
-    }
-    if (o.smile !== false) {
-      var arc = 2.2;
-      var sz = Math.sqrt(Math.max(r * r - 0.0225, 0.01)) - 0.005;
-      var sm = put(THREE, g, new THREE.TorusGeometry(0.15, 0.02, 8, 20, arc), inkM, 0, cy + 0.02, cz + sz);
-      sm.rotation.z = Math.PI * 1.5 - arc / 2;
-    }
-  }
-  function arm(THREE, g, mat, side, rz) {
-    // Geometry translated so the arm pivots at the shoulder.
-    var geo = new THREE.CylinderGeometry(0.13, 0.15, 1.05, 10);
-    geo.translate(0, -0.5, 0);
-    return put(THREE, g, geo, mat, side * 0.55, 1.78, 0, { rz: side * (rz == null ? 0.38 : rz) });
-  }
-  function boots(THREE, g, mat) {
-    put(THREE, g, new THREE.BoxGeometry(0.3, 0.16, 0.5), mat, -0.25, 0.08, 0.08);
-    put(THREE, g, new THREE.BoxGeometry(0.3, 0.16, 0.5), mat, 0.25, 0.08, 0.08);
-  }
 
   /* ------------------------------------------------------------
-     Costumed figures — toy-theater style, primitives only, feet
-     at y=0, roughly 3 units tall to match the stage's beats.
+     D1 — Paper cast on the Deep stage.
+     The low-poly 3D figures are retired. The expressive 2D SVG
+     cast (actorSVG in index.html) is the ONLY cast now: each
+     figure is that exact artwork, printed on a paper plane and
+     stood up in the 3D sets — a paper theater. The plane is
+     cut out by the artwork's own transparency (alphaTest), casts
+     a soft blob shadow on the boards, and billboards (yaw only)
+     toward the audience camera, so the faces the cast knows from
+     the Flat stage are the faces they meet in the Deep one.
+     Director gestures, blocking and cues drive these paper
+     figures exactly as they drove the old ones: placeFigure()
+     composes home spot + blocking + speaking lift + gesture +
+     idle sway + bow on the outer group, and the billboard pivot
+     inside only turns the paper to face the room (a spin or
+     point gesture, which IS a turn, is never cancelled by it).
+     If the SVG artwork is somehow unavailable, a figure falls
+     back to a plain paper silhouette in its part color drawn on
+     a canvas — the show still goes on, on paper.
      ------------------------------------------------------------ */
-  var FIGURE_BUILDERS = {
-    scarecrow: function (THREE) {
-      var g = new THREE.Group();
-      var body = std(THREE, 0x7a4f9e, 0.9);
-      var straw = std(THREE, 0xe8c96a, 0.95);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.68, 1.9, 14), body, 0, 0.95, 0);
-      put(THREE, g, new THREE.BoxGeometry(0.55, 0.55, 0.07), std(THREE, 0xd9a441, 0.85), 0.05, 1.2, 0.52, { rz: 0.15 });
-      arm(THREE, g, body, -1); arm(THREE, g, body, 1);
-      // Straw bursting from the wrists and collar.
-      [[-0.95, 0.82, -1.2], [0.95, 0.82, 1.2], [-0.3, 1.98, 0.6], [0.3, 1.98, -0.6], [0, 1.95, 0.9]].forEach(function (s) {
-        put(THREE, g, new THREE.ConeGeometry(0.08, 0.38, 8), straw, s[0], s[1], 0.22, { rz: s[2] });
-      });
-      headBall(THREE, g);
-      faceBall(THREE, g);
-      put(THREE, g, new THREE.CylinderGeometry(0.8, 0.8, 0.07, 18), std(THREE, 0x8a5a2b, 0.9), 0, 2.6, 0, { rz: 0.06 });
-      put(THREE, g, new THREE.ConeGeometry(0.48, 0.62, 14), std(THREE, 0x8a5a2b, 0.9), 0, 2.92, 0, { rz: 0.08 });
-      boots(THREE, g, std(THREE, 0x3a2a1a, 0.9));
-      g.userData.mainMat = body;
-      return g;
-    },
-    dorothy: function (THREE) {
-      var g = new THREE.Group();
-      var blue = std(THREE, 0x5b8dd9, 0.8);
-      var hair = std(THREE, 0x5a3a22, 0.9);
-      put(THREE, g, new THREE.ConeGeometry(0.98, 1.45, 18), blue, 0, 0.73, 0);
-      put(THREE, g, new THREE.CylinderGeometry(0.4, 0.48, 0.62, 14), std(THREE, 0x7fa8e0, 0.8), 0, 1.72, 0);
-      var skin = std(THREE, SKIN, 0.6);
-      arm(THREE, g, skin, -1); arm(THREE, g, skin, 1);
-      put(THREE, g, new THREE.SphereGeometry(0.46, 16, 12), hair, 0, 2.27, -0.07, { sy: 0.95 });
-      headBall(THREE, g).position.z = 0.04;
-      faceBall(THREE, g, { z: 0.04 });
-      put(THREE, g, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 8), hair, -0.44, 1.98, 0, { rz: 0.25 });
-      put(THREE, g, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 8), hair, 0.44, 1.98, 0, { rz: -0.25 });
-      var ruby = std(THREE, 0xd21f3c, 0.3, 0.4);
-      put(THREE, g, new THREE.BoxGeometry(0.24, 0.12, 0.44), ruby, -0.2, 0.06, 0.1);
-      put(THREE, g, new THREE.BoxGeometry(0.24, 0.12, 0.44), ruby, 0.2, 0.06, 0.1);
-      // Toto's basket, with Toto peeking out.
-      put(THREE, g, new THREE.BoxGeometry(0.42, 0.3, 0.3), std(THREE, 0xa9743f, 0.9), 0.8, 0.95, 0.1);
-      put(THREE, g, new THREE.TorusGeometry(0.2, 0.035, 8, 16, Math.PI), std(THREE, 0xa9743f, 0.9), 0.8, 1.1, 0.1);
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), std(THREE, 0x6b4a2f, 0.9), 0.8, 1.16, 0.1);
-      // Toto, clearer: two floppy ears, a muzzle and a nose.
-      var totoEar = std(THREE, 0x54381e, 0.95);
-      put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), totoEar, 0.71, 1.23, 0.1, { sy: 1.5 });
-      put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), totoEar, 0.89, 1.23, 0.1, { sy: 1.5 });
-      put(THREE, g, new THREE.SphereGeometry(0.065, 8, 8), std(THREE, 0xa97e50, 0.9), 0.8, 1.12, 0.21, { sx: 1.2, sy: 0.8 });
-      put(THREE, g, new THREE.SphereGeometry(0.028, 8, 8), std(THREE, 0x241631, 0.5), 0.8, 1.15, 0.27);
-      g.userData.mainMat = blue;
-      return g;
-    },
-    tinman: function (THREE) {
-      var g = new THREE.Group();
-      var silver = std(THREE, 0xb9c2cc, 0.35, 0.65);
-      var dark = std(THREE, 0x9aa7b4, 0.4, 0.6);
-      put(THREE, g, new THREE.CylinderGeometry(0.55, 0.62, 1.9, 16), silver, 0, 0.95, 0);
-      arm(THREE, g, silver, -1); arm(THREE, g, silver, 1);
-      boots(THREE, g, dark);
-      headBall(THREE, g, 0xc7d0da);
-      faceBall(THREE, g);
-      // The funnel hat.
-      put(THREE, g, new THREE.CylinderGeometry(0.09, 0.09, 0.2, 10), dark, 0, 2.7, 0);
-      put(THREE, g, new THREE.CylinderGeometry(0.1, 0.52, 0.55, 16), dark, 0, 2.98, 0);
-      // The heart: a rounded top and a point.
-      var heart = std(THREE, 0xd21f3c, 0.4);
-      put(THREE, g, new THREE.SphereGeometry(0.26, 14, 12), heart, 0, 1.42, 0.52, { sz: 0.45 });
-      put(THREE, g, new THREE.ConeGeometry(0.19, 0.3, 12), heart, 0, 1.18, 0.52, { rx: Math.PI });
-      // The axe, resting in his right hand.
-      put(THREE, g, new THREE.CylinderGeometry(0.045, 0.045, 0.9, 8), std(THREE, 0x8a6d3b, 0.85), 1.0, 1.15, 0.1, { rz: 0.5 });
-      put(THREE, g, new THREE.BoxGeometry(0.06, 0.34, 0.3), dark, 1.24, 1.52, 0.1);
-      g.userData.mainMat = silver;
-      return g;
-    },
-    lion: function (THREE) {
-      var g = new THREE.Group();
-      var tawny = std(THREE, 0xd98a3d, 0.85);
-      var maneM = std(THREE, 0xb06f28, 0.95);
-      put(THREE, g, new THREE.CylinderGeometry(0.52, 0.66, 1.9, 14), tawny, 0, 0.95, 0);
-      arm(THREE, g, tawny, -1); arm(THREE, g, tawny, 1);
-      boots(THREE, g, tawny);
-      put(THREE, g, new THREE.TorusGeometry(0.5, 0.27, 12, 22), maneM, 0, 2.22, -0.02);
-      headBall(THREE, g, 0xe8b06a);
-      faceBall(THREE, g, { smile: false });
-      // A nose on the muzzle.
-      put(THREE, g, new THREE.SphereGeometry(0.055, 10, 8), std(THREE, 0x8e2434, 0.6), 0, 2.16, 0.46, { sx: 1.35, sy: 0.8 });
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, -0.3, 2.58, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, 0.3, 2.58, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.2, 12, 10), std(THREE, 0xe8b06a, 0.8), 0, 2.08, 0.32, { sx: 1.2, sy: 0.8, sz: 0.8 });
-      // The courage medal on its ribbon — polished, with a glint.
-      put(THREE, g, new THREE.BoxGeometry(0.18, 0.34, 0.05), std(THREE, 0x8e2434, 0.8), 0, 1.34, 0.55);
-      put(THREE, g, new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18), std(THREE, 0xffcf6e, 0.18, 0.85), 0, 1.06, 0.56, { rx: Math.PI / 2 });
-      put(THREE, g, new THREE.SphereGeometry(0.03, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.06, 1.12, 0.6);
-      // A tail with a tuft.
-      put(THREE, g, new THREE.CylinderGeometry(0.06, 0.06, 0.8, 8), tawny, -0.55, 0.6, -0.3, { rz: 0.5, rx: -0.4 });
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), maneM, -0.85, 0.95, -0.45);
-      g.userData.mainMat = tawny;
-      return g;
-    },
-    wizard: function (THREE) {
-      var g = new THREE.Group();
-      var green = std(THREE, 0x1f7a44, 0.8);
-      var gold = std(THREE, 0xffcf6e, 0.35, 0.55);
-      put(THREE, g, new THREE.ConeGeometry(1.0, 2.05, 18), green, 0, 1.03, 0);
-      put(THREE, g, new THREE.CylinderGeometry(0.37, 0.42, 0.14, 14), gold, 0, 1.98, 0);
-      arm(THREE, g, green, -1, 0.5); arm(THREE, g, green, 1, 0.5);
-      headBall(THREE, g);
-      faceBall(THREE, g);
-      put(THREE, g, new THREE.CylinderGeometry(0.62, 0.62, 0.06, 18), green, 0, 2.6, 0);
-      put(THREE, g, new THREE.CylinderGeometry(0.47, 0.49, 0.1, 14), gold, 0, 2.72, 0);
-      put(THREE, g, new THREE.ConeGeometry(0.46, 1.0, 14), green, 0, 3.12, 0);
-      put(THREE, g, new THREE.OctahedronGeometry(0.15), gold, 0, 1.45, 0.62, { sz: 0.4 });
-      // The diploma, ready for the Scarecrow.
-      put(THREE, g, new THREE.BoxGeometry(0.36, 0.46, 0.04), std(THREE, 0xfdf6e0, 0.6), -0.85, 1.25, 0.15, { rz: 0.2, ry: 0.3 });
-      put(THREE, g, new THREE.BoxGeometry(0.38, 0.08, 0.045), std(THREE, 0xb03047, 0.7), -0.85, 1.25, 0.16, { rz: 0.2, ry: 0.3 });
-      g.userData.mainMat = green;
-      return g;
-    },
-    chef: function (THREE) {
-      var g = new THREE.Group();
-      var white = std(THREE, 0xf5f0e6, 0.7);
-      put(THREE, g, new THREE.CylinderGeometry(0.52, 0.66, 1.9, 14), white, 0, 0.95, 0);
-      var ink = std(THREE, 0x241631, 0.6);
-      [[-0.13, 1.5], [0.13, 1.5], [-0.13, 1.2], [0.13, 1.2]].forEach(function (b) {
-        put(THREE, g, new THREE.SphereGeometry(0.045, 8, 8), ink, b[0], b[1], 0.57);
-      });
-      put(THREE, g, new THREE.TorusGeometry(0.3, 0.09, 10, 18), std(THREE, 0xb03047, 0.8), 0, 1.93, 0, { rx: Math.PI / 2 });
-      arm(THREE, g, white, -1); arm(THREE, g, white, 1);
-      headBall(THREE, g);
-      faceBall(THREE, g, { smile: false });
-      // The magnificent mustache.
-      var mo = std(THREE, 0x3a2a1a, 0.9);
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), mo, -0.1, 2.06, 0.38, { sx: 1.4, sy: 0.45, sz: 0.6, rz: 0.25 });
-      put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), mo, 0.1, 2.06, 0.38, { sx: 1.4, sy: 0.45, sz: 0.6, rz: -0.25 });
-      // The toque.
-      put(THREE, g, new THREE.CylinderGeometry(0.43, 0.43, 0.1, 16), std(THREE, 0xf0ead8, 0.7), 0, 2.6, 0);
-      put(THREE, g, new THREE.CylinderGeometry(0.4, 0.42, 0.48, 16), white, 0, 2.84, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.45, 14, 10), white, 0, 3.1, 0, { sy: 0.62 });
-      // A tasting spoon, held high.
-      put(THREE, g, new THREE.CylinderGeometry(0.035, 0.035, 0.55, 8), std(THREE, 0x8a6d3b, 0.85), 1.0, 1.3, 0.1, { rz: 0.6 });
-      put(THREE, g, new THREE.SphereGeometry(0.09, 10, 8), std(THREE, 0xc7d0da, 0.3, 0.6), 1.16, 1.56, 0.1, { sy: 1.4, sz: 0.4 });
-      g.userData.mainMat = white;
-      return g;
-    },
-    lobster: function (THREE) {
-      var g = new THREE.Group();
-      var red = std(THREE, 0xe0492f, 0.6);
-      var dark = std(THREE, 0xc93a24, 0.65);
-      put(THREE, g, new THREE.CylinderGeometry(0.44, 0.58, 1.65, 14), red, 0, 0.95, 0);
-      [[0.55, 0.53], [0.95, 0.5], [1.35, 0.47]].forEach(function (r) {
-        put(THREE, g, new THREE.TorusGeometry(r[1], 0.045, 8, 18), dark, 0, r[0], 0, { rx: Math.PI / 2 });
-      });
-      arm(THREE, g, red, -1, 0.55); arm(THREE, g, red, 1, 0.55);
-      // The great claws.
-      [[-1.02], [1.02]].forEach(function (c) {
-        put(THREE, g, new THREE.SphereGeometry(0.3, 14, 12), red, c[0], 0.95, 0.08, { sy: 1.15, sz: 0.9 });
-        put(THREE, g, new THREE.ConeGeometry(0.14, 0.4, 10), red, c[0] * 1.03, 1.36, 0.08, { rz: -0.2 * Math.sign(c[0]) });
-      });
-      // Walking legs.
-      [-0.25, 0, 0.25].forEach(function (z) {
-        put(THREE, g, new THREE.CylinderGeometry(0.045, 0.045, 0.5, 6), dark, -0.58, 0.32, z, { rz: 1.0 });
-        put(THREE, g, new THREE.CylinderGeometry(0.045, 0.045, 0.5, 6), dark, 0.58, 0.32, z, { rz: -1.0 });
-      });
-      // The tail fan.
-      put(THREE, g, new THREE.ConeGeometry(0.45, 0.7, 12), dark, 0, 0.35, -0.45, { rx: -0.9, sz: 0.35 });
-      headBall(THREE, g, 0xe0492f);
-      faceBall(THREE, g, { eyes: false });
-      // Eyes on stalks, and antennae with opinions.
-      var eyeM = std(THREE, 0x241631, 0.35);
-      [-0.16, 0.16].forEach(function (x) {
-        put(THREE, g, new THREE.CylinderGeometry(0.035, 0.035, 0.3, 6), dark, x, 2.6, 0.15, { rx: -0.3 });
-        put(THREE, g, new THREE.SphereGeometry(0.09, 10, 8), eyeM, x, 2.76, 0.2);
-        put(THREE, g, new THREE.CylinderGeometry(0.02, 0.02, 0.85, 6), dark, x * 0.6, 2.78, -0.05, { rz: -0.5 * Math.sign(x), rx: -0.4 });
-      });
-      g.userData.mainMat = red;
-      return g;
-    },
-    waiter: function (THREE) {
-      var g = new THREE.Group();
-      var black = std(THREE, 0x2b2b33, 0.7);
-      var white = std(THREE, 0xfdfcf6, 0.65);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.62, 1.9, 14), black, 0, 0.95, 0);
-      put(THREE, g, new THREE.BoxGeometry(0.52, 0.95, 0.06), white, 0, 1.32, 0.5);
-      // The bow tie.
-      var tie = std(THREE, 0xb03047, 0.7);
-      put(THREE, g, new THREE.BoxGeometry(0.14, 0.14, 0.05), tie, -0.1, 1.9, 0.53, { rz: 0.78 });
-      put(THREE, g, new THREE.BoxGeometry(0.14, 0.14, 0.05), tie, 0.1, 1.9, 0.53, { rz: 0.78 });
-      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), std(THREE, 0x8e2434, 0.7), 0, 1.9, 0.54);
-      arm(THREE, g, black, -1);
-      // A towel over the left forearm.
-      put(THREE, g, new THREE.BoxGeometry(0.3, 0.5, 0.04), white, -0.95, 0.95, 0.05, { rz: 0.38 });
-      // The right arm holds the tray high.
-      arm(THREE, g, black, 1, -2.0);
-      var silver = std(THREE, 0xb9c2cc, 0.3, 0.6);
-      put(THREE, g, new THREE.CylinderGeometry(0.55, 0.55, 0.045, 20), silver, 1.15, 2.32, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.34, 16, 10), silver, 1.15, 2.36, 0, { sy: 0.55 });
-      put(THREE, g, new THREE.SphereGeometry(0.06, 8, 8), silver, 1.15, 2.58, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.44, 16, 12), std(THREE, 0x2b2b33, 0.85), 0, 2.3, -0.04, { sy: 0.8 });
-      headBall(THREE, g).position.z = 0.04;
-      faceBall(THREE, g, { z: 0.04 });
-      g.userData.mainMat = black;
-      return g;
-    },
-    critic: function (THREE) {
-      var g = new THREE.Group();
-      var purple = std(THREE, 0x6d4a8a, 0.8);
-      var dark = std(THREE, 0x4a2c5a, 0.85);
-      var gold = std(THREE, 0xffcf6e, 0.3, 0.6);
-      put(THREE, g, new THREE.ConeGeometry(0.92, 1.95, 18), purple, 0, 0.98, 0);
-      put(THREE, g, new THREE.TorusGeometry(0.26, 0.03, 8, 18), gold, 0, 1.95, 0, { rx: Math.PI / 2 });
-      arm(THREE, g, purple, -1, 0.45); arm(THREE, g, purple, 1, 0.45);
-      put(THREE, g, new THREE.SphereGeometry(0.45, 16, 12), dark, 0, 2.28, -0.04, { sy: 0.9 });
-      headBall(THREE, g).position.z = 0.04;
-      faceBall(THREE, g, { z: 0.04 });
-      put(THREE, g, new THREE.SphereGeometry(0.2, 12, 10), dark, 0, 2.66, -0.14);
-      // Madame Roux's monocle.
-      put(THREE, g, new THREE.TorusGeometry(0.13, 0.018, 8, 20), gold, 0.16, 2.26, 0.4);
-      // Her notebook and pencil, at the ready.
-      put(THREE, g, new THREE.BoxGeometry(0.38, 0.48, 0.045), std(THREE, 0xfdf6e0, 0.6), 0.3, 1.12, 0.52, { rz: -0.15, rx: -0.2 });
-      put(THREE, g, new THREE.CylinderGeometry(0.025, 0.025, 0.3, 6), std(THREE, 0xf0a832, 0.6), 0.62, 1.3, 0.5, { rz: 0.9 });
-      g.userData.mainMat = purple;
-      return g;
-    },
-    cat: function (THREE) {
-      var g = new THREE.Group();
-      var orange = std(THREE, 0xe8a04c, 0.85);
-      var cream = std(THREE, 0xf6c9a0, 0.85);
-      put(THREE, g, new THREE.CylinderGeometry(0.48, 0.6, 1.7, 14), orange, 0, 0.85, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.38, 14, 12), cream, 0, 0.9, 0.28, { sx: 0.85, sy: 1.15, sz: 0.5 });
-      put(THREE, g, new THREE.TorusGeometry(0.55, 0.03, 8, 18), std(THREE, 0xc97e2e, 0.9), 0, 0.6, 0, { rx: Math.PI / 2 });
-      arm(THREE, g, orange, -1); arm(THREE, g, orange, 1);
-      boots(THREE, g, orange);
-      // The collar and its bell — polished, with a glint.
-      put(THREE, g, new THREE.TorusGeometry(0.3, 0.05, 8, 18), std(THREE, 0xb03047, 0.7), 0, 1.8, 0, { rx: Math.PI / 2 });
-      put(THREE, g, new THREE.SphereGeometry(0.09, 10, 8), std(THREE, 0xffcf6e, 0.18, 0.85), 0, 1.62, 0.4);
-      put(THREE, g, new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), -0.035, 1.665, 0.465);
-      put(THREE, g, new THREE.SphereGeometry(0.44, 16, 14), orange, 0, 2.14, 0);
-      faceBall(THREE, g, { y: 2.14, r: 0.44, smile: false });
-      put(THREE, g, new THREE.ConeGeometry(0.16, 0.36, 10), orange, -0.25, 2.52, 0, { rz: 0.15 });
-      put(THREE, g, new THREE.ConeGeometry(0.16, 0.36, 10), orange, 0.25, 2.52, 0, { rz: -0.15 });
-      put(THREE, g, new THREE.SphereGeometry(0.18, 12, 10), cream, 0, 2.04, 0.34, { sx: 1.25, sy: 0.75, sz: 0.8 });
-      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), std(THREE, 0xb03047, 0.6), 0, 2.1, 0.5);
-      // A tail that gives nothing away.
-      put(THREE, g, new THREE.CylinderGeometry(0.055, 0.055, 0.85, 8), orange, -0.6, 0.75, -0.3, { rz: 0.6, rx: -0.5 });
-      put(THREE, g, new THREE.SphereGeometry(0.11, 10, 8), std(THREE, 0xc97e2e, 0.9), -0.85, 1.15, -0.5);
-      g.userData.mainMat = orange;
-      return g;
-    },
-    moon: function (THREE) {
-      var g = new THREE.Group();
-      var robe = std(THREE, 0x44548a, 0.85);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.68, 1.9, 14), robe, 0, 0.95, 0);
-      arm(THREE, g, robe, -1); arm(THREE, g, robe, 1);
-      boots(THREE, g, std(THREE, 0x2c3550, 0.9));
-      // Tiny stars sewn on the night robe.
-      var starM = std(THREE, 0xffeeb0, 0.35, 0.4);
-      [[-0.2, 1.35, 0.56], [0.22, 1.02, 0.6], [0.0, 1.62, 0.5]].forEach(function (s) {
-        put(THREE, g, new THREE.OctahedronGeometry(0.07), starM, s[0], s[1], s[2], { sz: 0.4 });
-      });
-      headBall(THREE, g, 0xf2ead2);
-      faceBall(THREE, g);
-      // A crescent moon worn as a crown, tilted over one ear.
-      var cres = put(THREE, g, new THREE.TorusGeometry(0.32, 0.105, 10, 24, 4.1),
-        std(THREE, 0xffe9a8, 0.3, 0.45), 0.3, 2.72, 0.05);
-      cres.rotation.z = 0.85;
-      // A small crescent brooch on the chest.
-      var brooch = put(THREE, g, new THREE.TorusGeometry(0.11, 0.04, 8, 18, 4.1),
-        std(THREE, 0xffe9a8, 0.3, 0.45), 0, 1.3, 0.58);
-      brooch.rotation.z = 0.85;
-      g.userData.mainMat = robe;
-      return g;
-    },
-    sun: function (THREE) {
-      var g = new THREE.Group();
-      var orange = std(THREE, 0xe8842c, 0.8);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.68, 1.9, 14), orange, 0, 0.95, 0);
-      arm(THREE, g, orange, -1); arm(THREE, g, orange, 1);
-      boots(THREE, g, std(THREE, 0x7c4a12, 0.9));
-      // A small sun medallion on the chest.
-      put(THREE, g, new THREE.SphereGeometry(0.16, 12, 10), std(THREE, 0xffd76e, 0.35, 0.4), 0, 1.32, 0.56, { sz: 0.45 });
-      headBall(THREE, g, 0xffd76e);
-      faceBall(THREE, g);
-      // Golden rays around the head — every direction but down.
-      var rayM = std(THREE, 0xf0a832, 0.45, 0.35);
-      [Math.PI / 2, Math.PI / 4, 0, -Math.PI / 4, Math.PI, 3 * Math.PI / 4, -3 * Math.PI / 4].forEach(function (a) {
-        put(THREE, g, new THREE.ConeGeometry(0.09, 0.36, 8), rayM,
-          Math.cos(a) * 0.62, 2.22 + Math.sin(a) * 0.62, 0, { rz: a - Math.PI / 2 });
-      });
-      g.userData.mainMat = orange;
-      return g;
-    },
-    star: function (THREE) {
-      var g = new THREE.Group();
-      var violet = std(THREE, 0x7a5fb0, 0.8);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.66, 1.9, 14), violet, 0, 0.95, 0);
-      arm(THREE, g, violet, -1); arm(THREE, g, violet, 1);
-      boots(THREE, g, std(THREE, 0x4a3566, 0.9));
-      put(THREE, g, new THREE.OctahedronGeometry(0.09), std(THREE, 0xffeeb0, 0.35, 0.4), 0, 1.35, 0.57, { sz: 0.4 });
-      // The head is the star itself: a flat five-pointed star with
-      // a face on its front.
-      var shape = new THREE.Shape();
-      for (var i = 0; i < 10; i++) {
-        var r = i % 2 === 0 ? 0.54 : 0.24;
-        var a = Math.PI / 2 + i * Math.PI / 5;
-        var px = Math.cos(a) * r, py = Math.sin(a) * r;
-        if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
-      }
-      shape.closePath();
-      put(THREE, g, new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }),
-        std(THREE, 0xffdf6e, 0.4, 0.3), 0, 2.22, -0.09);
-      var inkM = std(THREE, 0x241631, 0.45);
-      [-0.13, 0.13].forEach(function (x) {
-        put(THREE, g, new THREE.SphereGeometry(0.045, 8, 8), inkM, x, 2.3, 0.1);
-      });
-      var sm = put(THREE, g, new THREE.TorusGeometry(0.09, 0.016, 8, 16, 2.2), inkM, 0, 2.2, 0.1);
-      sm.rotation.z = Math.PI * 1.5 - 1.1;
-      g.userData.mainMat = violet;
-      return g;
-    },
-    owl: function (THREE) {
-      var g = new THREE.Group();
-      var brown = std(THREE, 0x8a6538, 0.9);
-      var cream = std(THREE, 0xe8d3a8, 0.9);
-      put(THREE, g, new THREE.SphereGeometry(0.62, 16, 14), brown, 0, 1.05, 0, { sy: 1.45 });
-      put(THREE, g, new THREE.SphereGeometry(0.42, 14, 12), cream, 0, 0.95, 0.3, { sy: 1.3, sz: 0.55 });
-      // Wings at the sides.
-      put(THREE, g, new THREE.SphereGeometry(0.4, 12, 10), brown, -0.62, 1.15, 0, { sy: 1.5, sz: 0.45, rz: 0.25 });
-      put(THREE, g, new THREE.SphereGeometry(0.4, 12, 10), brown, 0.62, 1.15, 0, { sy: 1.5, sz: 0.45, rz: -0.25 });
-      put(THREE, g, new THREE.SphereGeometry(0.46, 16, 14), std(THREE, 0xa97e50, 0.9), 0, 2.2, 0);
-      // Ear tufts.
-      put(THREE, g, new THREE.ConeGeometry(0.11, 0.34, 8), brown, -0.3, 2.62, 0, { rz: 0.35 });
-      put(THREE, g, new THREE.ConeGeometry(0.11, 0.34, 8), brown, 0.3, 2.62, 0, { rz: -0.35 });
-      // The great round eyes: pale discs, ink eyes, a glint.
-      var pale = std(THREE, 0xfdf6e0, 0.55);
-      [-0.17, 0.17].forEach(function (x) {
-        put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), pale, x, 2.26, 0.36, { sz: 0.4 });
-        put(THREE, g, new THREE.SphereGeometry(0.062, 8, 8), std(THREE, 0x241631, 0.4), x, 2.26, 0.42);
-        put(THREE, g, new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), x + 0.025, 2.31, 0.46);
-      });
-      // A small gold beak.
-      put(THREE, g, new THREE.ConeGeometry(0.07, 0.16, 8), std(THREE, 0xf0a832, 0.55), 0, 2.1, 0.44, { rx: Math.PI / 2 });
-      // Feet.
-      put(THREE, g, new THREE.BoxGeometry(0.22, 0.08, 0.34), std(THREE, 0xf0a832, 0.7), -0.2, 0.04, 0.06);
-      put(THREE, g, new THREE.BoxGeometry(0.22, 0.08, 0.34), std(THREE, 0xf0a832, 0.7), 0.2, 0.04, 0.06);
-      g.userData.mainMat = brown;
-      return g;
-    },
-    rat: function (THREE) {
-      var g = new THREE.Group();
-      var gray = std(THREE, 0x8d99a6, 0.85);
-      var light = std(THREE, 0xc7d0da, 0.85);
-      var pink = std(THREE, 0xf2b8c6, 0.7);
-      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.64, 1.8, 14), gray, 0, 0.9, 0);
-      put(THREE, g, new THREE.SphereGeometry(0.4, 14, 12), light, 0, 0.92, 0.3, { sy: 1.25, sz: 0.5 });
-      arm(THREE, g, gray, -1); arm(THREE, g, gray, 1);
-      boots(THREE, g, std(THREE, 0x5f6b78, 0.9));
-      // The long tail, curling away behind.
-      var tailM = std(THREE, 0xd98a9a, 0.65);
-      put(THREE, g, new THREE.CylinderGeometry(0.05, 0.035, 0.9, 8), tailM, -0.62, 0.42, -0.42, { rz: 0.9, rx: -0.5 });
-      put(THREE, g, new THREE.CylinderGeometry(0.035, 0.02, 0.7, 8), tailM, -1.02, 0.14, -0.62, { rz: 1.35, rx: -0.3 });
-      // Round ears with pink middles.
-      [-0.3, 0.3].forEach(function (x) {
-        put(THREE, g, new THREE.SphereGeometry(0.15, 10, 8), gray, x, 2.56, -0.02, { sz: 0.5 });
-        put(THREE, g, new THREE.SphereGeometry(0.085, 8, 8), pink, x, 2.56, 0.04, { sz: 0.4 });
-      });
-      headBall(THREE, g, 0xaeb9c4);
-      faceBall(THREE, g, { smile: false });
-      // A pink nose on a friendly muzzle, and whiskers.
-      put(THREE, g, new THREE.SphereGeometry(0.16, 10, 8), light, 0, 2.1, 0.34, { sx: 1.25, sy: 0.75, sz: 0.8 });
-      put(THREE, g, new THREE.SphereGeometry(0.055, 8, 8), std(THREE, 0xd96a84, 0.55), 0, 2.16, 0.47, { sx: 1.3, sy: 0.8 });
-      var whisk = std(THREE, 0xe8eef4, 0.5);
-      [-1, 1].forEach(function (s) {
-        put(THREE, g, new THREE.CylinderGeometry(0.008, 0.008, 0.34, 4), whisk, s * 0.3, 2.12, 0.42, { rz: Math.PI / 2.15 * s, rx: -0.25 });
-      });
-      g.userData.mainMat = gray;
-      return g;
-    },
-    kid: function (THREE) {
-      var g = new THREE.Group();
-      var blue = std(THREE, 0x3f7fbf, 0.8);
-      // A shorter company member: the body sits lower and the
-      // head rides at 1.85 instead of 2.22.
-      put(THREE, g, new THREE.CylinderGeometry(0.46, 0.58, 1.45, 14), blue, 0, 0.73, 0);
-      arm(THREE, g, blue, -1, 0.5); arm(THREE, g, blue, 1, 0.5);
-      boots(THREE, g, std(THREE, 0xfdf6e0, 0.7));
-      put(THREE, g, new THREE.SphereGeometry(0.4, 16, 14), std(THREE, SKIN, 0.6), 0, 1.82, 0);
-      faceBall(THREE, g, { y: 1.82, r: 0.4 });
-      // A red cap, worn with confidence.
-      put(THREE, g, new THREE.SphereGeometry(0.41, 16, 10), std(THREE, 0xb03047, 0.8), 0, 1.94, -0.02, { sy: 0.62 });
-      put(THREE, g, new THREE.BoxGeometry(0.44, 0.05, 0.3), std(THREE, 0x8e2434, 0.8), 0, 1.98, 0.42);
-      // A flashlight in the right hand.
-      put(THREE, g, new THREE.CylinderGeometry(0.05, 0.06, 0.24, 8), std(THREE, 0xffcf6e, 0.35, 0.5), 1.0, 0.95, 0.15, { rz: 0.7, rx: -0.5 });
-      g.userData.mainMat = blue;
-      return g;
-    },
-    grownup: function (THREE) {
-      var g = new THREE.Group();
-      var berry = std(THREE, 0xb03068, 0.85);
-      put(THREE, g, new THREE.CylinderGeometry(0.52, 0.68, 1.9, 14), berry, 0, 0.95, 0);
-      arm(THREE, g, berry, -1); arm(THREE, g, berry, 1);
-      boots(THREE, g, std(THREE, 0x3c2450, 0.9));
-      var gold = std(THREE, 0xffcf6e, 0.3, 0.55);
-      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), gold, 0, 1.28, 0.56);
-      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), gold, 0, 1.06, 0.6);
-      put(THREE, g, new THREE.SphereGeometry(0.46, 16, 12), std(THREE, 0x3a2a1a, 0.9), 0, 2.27, -0.07, { sy: 0.95 });
-      headBall(THREE, g).position.z = 0.04;
-      faceBall(THREE, g, { z: 0.04 });
-      g.userData.mainMat = berry;
-      return g;
-    },
-    builder: function (THREE) {
-      var g = new THREE.Group();
-      var vest = std(THREE, 0xe07840, 0.8);
-      put(THREE, g, new THREE.CylinderGeometry(0.53, 0.67, 1.9, 14), vest, 0, 0.95, 0);
-      // High-vis stripes down the vest.
-      var stripe = std(THREE, 0xffcf6e, 0.4, 0.3);
-      put(THREE, g, new THREE.BoxGeometry(0.07, 1.7, 0.03), stripe, -0.2, 0.98, 0.56);
-      put(THREE, g, new THREE.BoxGeometry(0.07, 1.7, 0.03), stripe, 0.2, 0.98, 0.56);
-      arm(THREE, g, vest, -1); arm(THREE, g, vest, 1);
-      boots(THREE, g, std(THREE, 0x3a2a1a, 0.9));
-      // The tool belt, with two honest tools.
-      put(THREE, g, new THREE.TorusGeometry(0.56, 0.07, 8, 18), std(THREE, 0x6b4a2f, 0.85), 0, 0.72, 0, { rx: Math.PI / 2 });
-      put(THREE, g, new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6), std(THREE, 0x8a6d3b, 0.85), 0.42, 0.52, 0.42, { rz: 0.25 });
-      put(THREE, g, new THREE.BoxGeometry(0.16, 0.09, 0.04), std(THREE, 0x9aa7b4, 0.35, 0.6), 0.5, 0.68, 0.42, { rz: 0.6 });
-      headBall(THREE, g);
-      faceBall(THREE, g);
-      // The hard hat: a dome and a brim.
-      put(THREE, g, new THREE.SphereGeometry(0.47, 16, 10), std(THREE, 0xf0a832, 0.45), 0, 2.34, 0, { sy: 0.62 });
-      put(THREE, g, new THREE.CylinderGeometry(0.56, 0.56, 0.05, 18), std(THREE, 0xd98a1f, 0.5), 0, 2.32, 0);
-      g.userData.mainMat = vest;
-      return g;
-    }
-  };
-
-  function placeholderFigure(THREE, color) {
+  var PAPER_W = 2.05, PAPER_H = 3.28; // plane size: the 2D viewBox is 100x160
+  function paperSVGString(partKey) {
+    try {
+      var fn = (typeof window !== "undefined" && window.actorSVG) ||
+               (typeof actorSVG === "function" ? actorSVG : null);
+      if (!fn) return "";
+      var svg = fn(partKey) || "";
+      if (!svg || svg.indexOf("<svg") !== 0) return "";
+      // An <img>-loaded SVG needs its own namespace + intrinsic size.
+      return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="205" height="328" ');
+    } catch (e) { return ""; }
+  }
+  function paperFallbackTexture(THREE, color) {
+    // A simple paper person on a canvas: robe, head, smile.
+    var cv = document.createElement("canvas");
+    cv.width = 205; cv.height = 328;
+    var x = cv.getContext("2d");
+    var col = "#" + ("000000" + (color || 0xd9a441).toString(16)).slice(-6);
+    x.clearRect(0, 0, 205, 328);
+    x.fillStyle = col;
+    x.beginPath();
+    x.moveTo(62, 110); x.lineTo(143, 110); x.lineTo(158, 300); x.lineTo(47, 300); x.closePath(); x.fill();
+    x.fillStyle = "#f2c79b";
+    x.beginPath(); x.arc(102, 62, 38, 0, 7); x.fill();
+    x.fillStyle = "#241631";
+    x.beginPath(); x.arc(88, 56, 5, 0, 7); x.arc(117, 56, 5, 0, 7); x.fill();
+    x.strokeStyle = "#241631"; x.lineWidth = 4; x.lineCap = "round";
+    x.beginPath(); x.arc(102, 66, 16, 0.35, Math.PI - 0.35); x.stroke();
+    var tex = new THREE.CanvasTexture(cv);
+    if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.userData = { loaded: true, paper: true, fallback: true };
+    return tex;
+  }
+  function paperTexture(THREE, partKey, color) {
+    var svg = paperSVGString(partKey);
+    if (!svg) return paperFallbackTexture(THREE, color);
+    var img = new Image();
+    var tex = new THREE.Texture(img);
+    if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.userData = { loaded: false, paper: true, fallback: false };
+    img.onload = function () {
+      tex.userData.loaded = true;
+      tex.needsUpdate = true;
+    };
+    img.onerror = function () {
+      // Swap to the canvas silhouette if the artwork won't load.
+      var fb = paperFallbackTexture(THREE, color);
+      tex.image = fb.image; tex.userData = fb.userData; tex.needsUpdate = true;
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    tex.needsUpdate = true;
+    return tex;
+  }
+  function buildPaperFigure(THREE, partKey, color) {
     var g = new THREE.Group();
-    var bodyMat = std(THREE, color, 0.7);
-    put(THREE, g, new THREE.CylinderGeometry(0.52, 0.68, 1.9, 14), bodyMat, 0, 0.95, 0);
-    headBall(THREE, g);
-    faceBall(THREE, g);
-    put(THREE, g, new THREE.ConeGeometry(0.5, 0.55, 14), bodyMat, 0, 2.72, 0);
-    g.userData.mainMat = bodyMat;
+    // Soft shadow: a flat dark ellipse on the boards, riding with
+    // the figure (it lives on the outer group, never billboards).
+    var shadow = put(THREE, g, new THREE.CircleGeometry(0.92, 24),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.27, depthWrite: false }),
+      0, 0.02, 0.12);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(1, 0.42, 1);
+    shadow.renderOrder = 1;
+    // The paper itself, on its billboard pivot.
+    var pivot = new THREE.Group();
+    pivot.name = "paperPivot";
+    g.add(pivot);
+    var tex = paperTexture(THREE, partKey, color);
+    var mat = new THREE.MeshBasicMaterial({
+      map: tex, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide
+    });
+    var plane = put(THREE, pivot, new THREE.PlaneGeometry(PAPER_W, PAPER_H), mat, 0, PAPER_H / 2, 0);
+    plane.renderOrder = 2;
+    g.userData.mainMat = mat;
+    g.userData.paperMat = mat;
+    g.userData.paperTex = tex;
+    g.userData.paperPivot = pivot;
+    g.userData.partKey = partKey || null;
+    g.userData.paper = true;
     return g;
+  }
+  // Every known part builds its paper figure the same way — the
+  // artwork differs, the paper never does. (The per-part entries
+  // stay so the cast list reads here exactly as it does in 2D.)
+  var FIGURE_BUILDERS = {
+    scarecrow: function (THREE) { return buildPaperFigure(THREE, "scarecrow"); },
+    dorothy: function (THREE) { return buildPaperFigure(THREE, "dorothy"); },
+    tinman: function (THREE) { return buildPaperFigure(THREE, "tinman"); },
+    lion: function (THREE) { return buildPaperFigure(THREE, "lion"); },
+    wizard: function (THREE) { return buildPaperFigure(THREE, "wizard"); },
+    chef: function (THREE) { return buildPaperFigure(THREE, "chef"); },
+    lobster: function (THREE) { return buildPaperFigure(THREE, "lobster"); },
+    waiter: function (THREE) { return buildPaperFigure(THREE, "waiter"); },
+    critic: function (THREE) { return buildPaperFigure(THREE, "critic"); },
+    cat: function (THREE) { return buildPaperFigure(THREE, "cat"); },
+    moon: function (THREE) { return buildPaperFigure(THREE, "moon"); },
+    sun: function (THREE) { return buildPaperFigure(THREE, "sun"); },
+    star: function (THREE) { return buildPaperFigure(THREE, "star"); },
+    owl: function (THREE) { return buildPaperFigure(THREE, "owl"); },
+    rat: function (THREE) { return buildPaperFigure(THREE, "rat"); },
+    kid: function (THREE) { return buildPaperFigure(THREE, "kid"); },
+    grownup: function (THREE) { return buildPaperFigure(THREE, "grownup"); },
+    builder: function (THREE) { return buildPaperFigure(THREE, "builder"); }
+  };
+  function placeholderFigure(THREE, color) {
+    return buildPaperFigure(THREE, null, color);
   }
 
   /* ------------------------------------------------------------
@@ -717,6 +367,7 @@
     // pops the current figure and lights it while the rest of the
     // cast dims — the same beats the 2D stage performs with CSS.
     var figures = [];
+    var viewCamera = null; // D1: the audience camera the paper cast billboards toward
     var castSpacing = 4.4; // home-spot spacing, set by setCast / setSpread
     function buildFigure(partKey, color, x) {
       var builder = partKey && FIGURE_BUILDERS[partKey];
@@ -898,9 +549,28 @@
       },
       // Called once per frame by the host's render loop: keeps
       // gestures playing and the idle sway alive.
+      setViewCamera: function (cam) { viewCamera = cam || null; },
       update: function (now) {
         var t = now || performance.now();
         placeAll(t);
+        // D1 billboarding: turn each figure's paper pivot (yaw
+        // only) so the artwork faces the audience camera. A spin
+        // or point gesture is itself a turn, so while one plays
+        // the pivot holds still and the gesture reads in full.
+        if (viewCamera) {
+          var camPos = viewCamera.position;
+          figures.forEach(function (f) {
+            var piv = f.userData.paperPivot;
+            if (!piv) return;
+            var gst = f.userData.gesture;
+            if (gst && (gst.name === "spin" || gst.name === "point")) return;
+            var wp = new THREE.Vector3();
+            f.getWorldPosition(wp);
+            var yaw = Math.atan2(camPos.x - wp.x, camPos.z - wp.z);
+            piv.rotation.y = yaw - f.rotation.y;
+            f.userData.billboardYaw = Math.round(piv.rotation.y * 100) / 100;
+          });
+        }
         // Motes fade toward their target and, unless the audience
         // prefers reduced motion, drift slowly upward, wrapping
         // back to the boards — dust that never quite settles.
@@ -927,9 +597,23 @@
             z: Math.round(f.position.z * 100) / 100,
             ry: Math.round(f.rotation.y * 100) / 100,
             gesture: f.userData.gesture ? f.userData.gesture.name : null,
-            speaking: !!f.userData.speaking
+            speaking: !!f.userData.speaking,
+            paper: !!f.userData.paper,
+            part: f.userData.partKey || null,
+            texLoaded: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.loaded),
+            texFallback: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.fallback),
+            billboardYaw: f.userData.billboardYaw == null ? null : f.userData.billboardYaw,
+            hasShadow: f.children.some(function (c) { return c.geometry && c.geometry.type === "CircleGeometry"; })
           };
         });
+      },
+      debugPaper: function () {
+        return {
+          paper: figures.length > 0 && figures.every(function (f) { return !!f.userData.paper; }),
+          parts: figures.map(function (f) { return f.userData.partKey || null; }),
+          loaded: figures.filter(function (f) { return f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.loaded; }).length,
+          count: figures.length
+        };
       }
     };
     stage.setCast(opts.castCount || (opts.parts ? opts.parts.length : 5), opts.parts);
@@ -944,7 +628,7 @@
      the Grand Entrance handed its theater over. The page's
      playback engine drives these beats; the controller owns the
      render loop, gentle tweens for curtain/house/bow, the
-     caption overlay, the Bravo banner, and the Stop / 2D
+     caption overlay, the Bravo banner, and the Stop / Flat
      controls. env.dispose() releases the renderer and any
      listeners the host environment registered.
      ------------------------------------------------------------ */
@@ -980,7 +664,7 @@
       "border:1px solid #ffcf6e;background:rgba(20,10,30,.8);color:#ffcf6e";
     var btn2d = document.createElement("button");
     btn2d.className = "gl3d-back2d";
-    btn2d.textContent = "⇤ 2D stage";
+    btn2d.textContent = "⇤ Flat stage";
     btn2d.style.cssText = btnCss;
     btn2d.addEventListener("click", function (e) { e.stopPropagation(); if (env.onBackTo2D) env.onBackTo2D(); });
     var btnFs = document.createElement("button");
@@ -1183,6 +867,7 @@
     function frame(now) {
       if (closed) return;
       stepTweens(now || performance.now());
+      if (stage.setViewCamera) { try { stage.setViewCamera(camera); } catch (e) {} }
       if (stage.update) { try { stage.update(now || performance.now()); } catch (e) {} }
       stepCam(now || performance.now());
       try { renderer.render(scene, camera); }
@@ -1273,6 +958,7 @@
           camGoal: { x: r2(goalLook.x), y: r2(goalLook.y), z: r2(goalLook.z) },
           spread: stage.getSpread ? stage.getSpread() : null,
           motes: stage.debugMotes ? stage.debugMotes() : null,
+          paper: stage.debugPaper ? stage.debugPaper() : null,
           screen: screen,
           closed: closed
         };
@@ -1326,7 +1012,7 @@
     var overlay = document.createElement("div");
     overlay.className = "gl3d-view";
     overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-label", "3D stage view");
+    overlay.setAttribute("aria-label", "Deep stage view");
     overlay.style.cssText = "position:fixed;inset:0;z-index:95;background:#05030a;opacity:1";
     document.body.appendChild(overlay);
     var renderer = null, onResize = null;
@@ -1758,6 +1444,7 @@
         camera.lookAt(s.look[0], s.look[1], s.look[2]);
         snow.rotation.y = t * 0.012;
         star.rotation.y = t * 0.8;
+        if (stage.setViewCamera) { try { stage.setViewCamera(camera); } catch (e) {} }
         if (stage.update) { try { stage.update(now); } catch (e) {} }
         // Curtain opens as the camera settles; a spotlight finds a
         // figure — the same beats the playback engine will drive.

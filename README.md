@@ -13,7 +13,7 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — four original scenes, five
+Live at **https://ghostlightstage.com** — five original scenes, five
 stages, a 3D Grand Entrance, and a full 3D stage view for performances,
 with record and playback in the browser.
 Productions are private: only people with a production's code (or a
@@ -33,10 +33,14 @@ per-part invite code) can open it. Nothing is public.
 - **"The Chef's Big Night"** — an original kitchen farce: a pompous
   chef, a lobster who refuses to be dinner, a waiter, a feared critic,
   and a cat who causes the final chaos. Five parts, 14 lines.
+- **"The Moon and the Sun"** — a gentle two-hander (with one small
+  star): two old friends trade keeping the sky, argue about the night
+  shift, and meet in the middle at dusk. Three parts (the Moon, the
+  Sun, the Star), 12 lines.
 
 **Tonight's program & the playbill** — the landing page presents the
 scenes as poster cards (an act label, the part and line counts, and
-one line of flavor each), and the program lists all four scenes the
+one line of flavor each), and the program lists all five scenes the
 same way. Every production also gets a **printable playbill**: one
 keepsake page with the scene, the whole cast of parts and how much
 of each part is recorded, the stage it plays on, the date, and the
@@ -64,7 +68,7 @@ when the entrance is tapped or a performance starts in 3D view.
 Performance Mode switch (remembered per device). Rehearsing and
 recording always happen on the 2D stage; in 3D view, pressing Play
 performs the scene inside a 3D theater instead — costumed low-poly
-figures for every part in all four scenes, each with a friendly face
+figures for every part in all five scenes, each with a friendly face
 (eyes and a smile, in 3D just as on the 2D stage), the spotlight following
 whoever is speaking while the rest of the cast dims, the same captions
 as an overlay, the same curtain ceremony when Performance Mode is on,

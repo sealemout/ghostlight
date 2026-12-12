@@ -380,6 +380,77 @@
       put(THREE, g, new THREE.SphereGeometry(0.11, 10, 8), std(THREE, 0xc97e2e, 0.9), -0.85, 1.15, -0.5);
       g.userData.mainMat = orange;
       return g;
+    },
+    moon: function (THREE) {
+      var g = new THREE.Group();
+      var robe = std(THREE, 0x44548a, 0.85);
+      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.68, 1.9, 14), robe, 0, 0.95, 0);
+      arm(THREE, g, robe, -1); arm(THREE, g, robe, 1);
+      boots(THREE, g, std(THREE, 0x2c3550, 0.9));
+      // Tiny stars sewn on the night robe.
+      var starM = std(THREE, 0xffeeb0, 0.35, 0.4);
+      [[-0.2, 1.35, 0.56], [0.22, 1.02, 0.6], [0.0, 1.62, 0.5]].forEach(function (s) {
+        put(THREE, g, new THREE.OctahedronGeometry(0.07), starM, s[0], s[1], s[2], { sz: 0.4 });
+      });
+      headBall(THREE, g, 0xf2ead2);
+      faceBall(THREE, g);
+      // A crescent moon worn as a crown, tilted over one ear.
+      var cres = put(THREE, g, new THREE.TorusGeometry(0.32, 0.105, 10, 24, 4.1),
+        std(THREE, 0xffe9a8, 0.3, 0.45), 0.3, 2.72, 0.05);
+      cres.rotation.z = 0.85;
+      // A small crescent brooch on the chest.
+      var brooch = put(THREE, g, new THREE.TorusGeometry(0.11, 0.04, 8, 18, 4.1),
+        std(THREE, 0xffe9a8, 0.3, 0.45), 0, 1.3, 0.58);
+      brooch.rotation.z = 0.85;
+      g.userData.mainMat = robe;
+      return g;
+    },
+    sun: function (THREE) {
+      var g = new THREE.Group();
+      var orange = std(THREE, 0xe8842c, 0.8);
+      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.68, 1.9, 14), orange, 0, 0.95, 0);
+      arm(THREE, g, orange, -1); arm(THREE, g, orange, 1);
+      boots(THREE, g, std(THREE, 0x7c4a12, 0.9));
+      // A small sun medallion on the chest.
+      put(THREE, g, new THREE.SphereGeometry(0.16, 12, 10), std(THREE, 0xffd76e, 0.35, 0.4), 0, 1.32, 0.56, { sz: 0.45 });
+      headBall(THREE, g, 0xffd76e);
+      faceBall(THREE, g);
+      // Golden rays around the head — every direction but down.
+      var rayM = std(THREE, 0xf0a832, 0.45, 0.35);
+      [Math.PI / 2, Math.PI / 4, 0, -Math.PI / 4, Math.PI, 3 * Math.PI / 4, -3 * Math.PI / 4].forEach(function (a) {
+        put(THREE, g, new THREE.ConeGeometry(0.09, 0.36, 8), rayM,
+          Math.cos(a) * 0.62, 2.22 + Math.sin(a) * 0.62, 0, { rz: a - Math.PI / 2 });
+      });
+      g.userData.mainMat = orange;
+      return g;
+    },
+    star: function (THREE) {
+      var g = new THREE.Group();
+      var violet = std(THREE, 0x7a5fb0, 0.8);
+      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.66, 1.9, 14), violet, 0, 0.95, 0);
+      arm(THREE, g, violet, -1); arm(THREE, g, violet, 1);
+      boots(THREE, g, std(THREE, 0x4a3566, 0.9));
+      put(THREE, g, new THREE.OctahedronGeometry(0.09), std(THREE, 0xffeeb0, 0.35, 0.4), 0, 1.35, 0.57, { sz: 0.4 });
+      // The head is the star itself: a flat five-pointed star with
+      // a face on its front.
+      var shape = new THREE.Shape();
+      for (var i = 0; i < 10; i++) {
+        var r = i % 2 === 0 ? 0.54 : 0.24;
+        var a = Math.PI / 2 + i * Math.PI / 5;
+        var px = Math.cos(a) * r, py = Math.sin(a) * r;
+        if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+      }
+      shape.closePath();
+      put(THREE, g, new THREE.ExtrudeGeometry(shape, { depth: 0.18, bevelEnabled: false }),
+        std(THREE, 0xffdf6e, 0.4, 0.3), 0, 2.22, -0.09);
+      var inkM = std(THREE, 0x241631, 0.45);
+      [-0.13, 0.13].forEach(function (x) {
+        put(THREE, g, new THREE.SphereGeometry(0.045, 8, 8), inkM, x, 2.3, 0.1);
+      });
+      var sm = put(THREE, g, new THREE.TorusGeometry(0.09, 0.016, 8, 16, 2.2), inkM, 0, 2.2, 0.1);
+      sm.rotation.z = Math.PI * 1.5 - 1.1;
+      g.userData.mainMat = violet;
+      return g;
     }
   };
 

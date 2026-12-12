@@ -106,11 +106,21 @@ Storage has two modes, chosen automatically at load:
 
 ## Run your own
 
-It's two static files. Serve `index.html` and `entrance3d.js` from any
+It's a handful of static files. Serve `index.html`, `entrance3d.js`,
+`manifest.webmanifest`, `sw.js` and the `icon-*.png` files from any
 static host (Netlify, GitHub Pages, a plain web server) — no build step,
 no dependencies. (`entrance3d.js` pulls Three.js from a CDN only when a
 visitor taps "Grand Entrance" or starts a performance in 3D view; the
 studio itself works fully offline of it.)
+
+**On the home screen** — Ghost Light is installable: the manifest and
+icons give it a proper home-screen presence (a glowing ghost light on a
+dark stage), and a friendly card on the landing page — "Put Ghost Light
+on your home screen" — walks each phone through its own steps (iPhone:
+Share → Add to Home Screen; Android: the browser's own install prompt).
+The card is dismissible and never nags twice, and the tiny service
+worker exists only to make the studio installable — it caches nothing
+and passes every request through to the network.
 
 To turn on cloud storage:
 

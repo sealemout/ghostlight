@@ -7,6 +7,13 @@
 <meta name="description" content="Ghost Light is a small open-source playwright studio. Record your lines on your phone, invite your cast by private code, and perform together from anywhere. The stage stays lit.">
 <meta name="theme-color" content="#17101f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='26' r='13' fill='%23ffcf6e'/%3E%3Crect x='29' y='40' width='6' height='14' rx='2' fill='%238a6d3b'/%3E%3Crect x='20' y='54' width='24' height='4' rx='2' fill='%238a6d3b'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ghost Light">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   :root{
     --bg:#17101f; --bg2:#221631; --panel:#2a1c3d; --panel2:#33234a;
@@ -269,6 +276,11 @@
   .stagecard .thumb svg{width:100%; height:100%}
   .stagecard .sname{font-weight:800; font-size:14px; display:flex; align-items:center; gap:6px}
   .stagecard .pin{width:10px; height:10px; border-radius:50% 50% 50% 0; background:var(--gold2); transform:rotate(-45deg); display:inline-block; flex:0 0 auto}
+  /* ---------- home-screen install card ---------- */
+  .installcard{display:flex; gap:14px; align-items:flex-start}
+  .installcard img{width:58px; height:58px; border-radius:14px; border:1px solid var(--line); flex:0 0 auto; box-shadow:0 0 18px rgba(255,190,90,.35)}
+  .installcard h2{margin-bottom:4px}
+  .installcard .steps{margin:6px 0 10px}
   footer{color:var(--muted); font-size:12.5px; text-align:center; margin-top:26px; padding:0 10px}
   .hidden{display:none !important}
   @media (prefers-reduced-motion: reduce){
@@ -319,6 +331,25 @@
         <button class="gold" id="btnJoin">Join a scene</button>
       </div>
       <p class="small" id="joinMsg"></p>
+    </div>
+    <div class="card installcard hidden" id="installCard">
+      <img src="icon-192.png" alt="" width="58" height="58">
+      <div class="grow">
+        <h2>Put Ghost Light on your home screen</h2>
+        <p>One tap from the wings: your own stage light, right beside your other
+        apps — no app store, no sign-up. The studio opens full-screen, like it
+        was always yours.</p>
+        <p class="steps hidden" id="installStepsIos">On this iPhone or iPad: tap the
+        <strong>Share</strong> button (the square with an arrow pointing up), scroll
+        down, and tap <strong>Add to Home Screen</strong>. Then tap <strong>Add</strong>.</p>
+        <p class="steps hidden" id="installStepsGeneric">In your browser's menu, choose
+        <strong>Add to Home Screen</strong> (or <strong>Install app</strong>). Ghost Light
+        gets its own icon and opens full-screen.</p>
+        <div class="row">
+          <button class="gold hidden" id="btnInstallApp" type="button">✦ Install Ghost Light</button>
+          <button class="ghost small" id="btnInstallDismiss" type="button">Not now</button>
+        </div>
+      </div>
     </div>
     <div class="card">
       <h2>The scenes</h2>
@@ -2192,9 +2223,82 @@ $("importFile").addEventListener("change", function () {
   this.value = "";
 });
 
+/* ================================================================
+   Home screen — "Put Ghost Light on your home screen."
+   The studio is installable: manifest + icons (see <head>) give it
+   a real home-screen presence. This card is the friendly front
+   door to that: on Android it offers the browser's own install
+   prompt (beforeinstallprompt, captured below); on iPhone/iPad it
+   shows the Share → Add to Home Screen steps (Apple offers no
+   prompt API). It never shows when the studio is already running
+   from the home screen, and dismissing it — or installing — puts
+   it away for good on this device: it never nags twice.
+   ================================================================ */
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  renderInstallCard();
+});
+window.addEventListener("appinstalled", function () {
+  deferredInstallPrompt = null;
+  try { localStorage.setItem("ghostlight:installDismissed", "1"); } catch (e) {}
+  const card = $("installCard");
+  if (card) card.classList.add("hidden");
+  toast("Ghost Light is on your home screen. The stage stays lit. ✦");
+});
+function glIsStandalone() {
+  try {
+    if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+  } catch (e) {}
+  return window.navigator.standalone === true;
+}
+function glIsIos() {
+  const ua = window.navigator.userAgent || "";
+  if (/iphone|ipad|ipod/i.test(ua)) return true;
+  // iPadOS 13+ reports itself as a Mac; touch gives it away.
+  return /macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1;
+}
+function renderInstallCard() {
+  const card = $("installCard");
+  if (!card) return;
+  if (glIsStandalone()) { card.classList.add("hidden"); return; }
+  let dismissed = false;
+  try { dismissed = !!localStorage.getItem("ghostlight:installDismissed"); } catch (e) {}
+  if (dismissed) { card.classList.add("hidden"); return; }
+  const ios = glIsIos();
+  $("installStepsIos").classList.toggle("hidden", !ios);
+  $("installStepsGeneric").classList.toggle("hidden", ios || !!deferredInstallPrompt);
+  $("btnInstallApp").classList.toggle("hidden", !deferredInstallPrompt);
+  card.classList.remove("hidden");
+}
+$("btnInstallApp").addEventListener("click", async function () {
+  if (!deferredInstallPrompt) return;
+  const promptEvent = deferredInstallPrompt;
+  deferredInstallPrompt = null;
+  try {
+    promptEvent.prompt();
+    const choice = await promptEvent.userChoice;
+    if (choice && choice.outcome === "accepted") return; // appinstalled tidies up
+  } catch (e) {}
+  // Declined or unavailable: don't offer the prompt again this visit,
+  // and fall back to the written steps.
+  renderInstallCard();
+});
+$("btnInstallDismiss").addEventListener("click", function () {
+  try { localStorage.setItem("ghostlight:installDismissed", "1"); } catch (e) {}
+  $("installCard").classList.add("hidden");
+});
+
 (async function init() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+  renderInstallCard();
+  // The service worker exists only so the studio is installable; it
+  // caches nothing and passes every fetch through to the network.
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
   try { state.stageView = localStorage.getItem("ghostlight:stageview") === "3d" ? "3d" : "2d"; } catch (e) {}
   renderViewSeg();
   renderScenePick();

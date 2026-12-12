@@ -1,0 +1,5 @@
+# Ghost Light — public watch links (F2)
+# /watch/<token> serves the studio page in read-only watch mode;
+# the token is resolved by the gl_get_public RPCs and the page
+# never sees a production code. Everything else is untouched.
+/watch/*  /index.html  200

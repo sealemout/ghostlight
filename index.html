@@ -324,9 +324,8 @@
      device has started or joined (remembered in localStorage),
      one little poster per production with Watch / Open actions.
      Sharing is a per-production switch, off by default; the
-     public watch page itself is NOT live yet (see the share
-     card copy and supabase/schema.sql — a watch link must use
-     its own token, never the production code). */
+     public watch page at /watch/<token> (F2) — the token is
+     its own credential, never the production code. */
   .libgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; margin-top:10px}
   .libcard{border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:#241636; text-align:left}
   .libcard .poster-top{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px}
@@ -337,6 +336,20 @@
     background:#160d21; border-radius:8px; padding:5px 8px; display:inline-block; margin:4px 0 9px}
   .libcard .libpub{font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#2a1a05;
     background:linear-gradient(180deg, var(--gold), var(--gold2)); padding:3px 9px; border-radius:999px; white-space:nowrap}
+  .sharelink{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:13.5px; letter-spacing:.4px;
+    background:#160d21; border:1px dashed var(--gold2); color:var(--gold);
+    border-radius:12px; padding:10px 12px; overflow-x:auto; white-space:nowrap; margin:8px 0}
+  /* ---------- public watch page (F2) ----------
+     /watch/<token> serves this same page in watch mode: the
+     token (never the production code) resolves through the
+     gl_get_public RPCs to a read-only performance. Everything
+     except the stage, its Play/Stop, and the watch header is
+     hidden — no recording, no joining, no code anywhere. */
+  body.watchmode #production .card:not(#watchCard){display:none !important}
+  body.watchmode #stageMapPanel, body.watchmode #btnEntrance, body.watchmode #btnStageMap,
+  body.watchmode #btnFullscreen, body.watchmode .watchhide{display:none !important}
+  #watchCard{display:none}
+  body.watchmode #watchCard{display:block}
   .sharewarn{border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
     border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0}
   /* The playbill exists only on paper (or in a saved PDF):
@@ -496,6 +509,14 @@
       <p class="small" id="prodMeta"></p>
     </div>
 
+    <div class="card" id="watchCard">
+      <h2 id="watchTitle">🎭 A Ghost Light performance</h2>
+      <p id="watchFlavor"></p>
+      <p class="small" id="watchMeta"></p>
+      <p class="small">You're watching a shared performance — pull up a seat. This page is
+      read-only: the cast's private production stays private, and nothing here can record or join.</p>
+    </div>
+
     <div class="stageframe">
       <div class="stage" id="stage">
         <div class="backdrop" id="backdrop"></div>
@@ -516,9 +537,9 @@
         <button class="gold hidden" id="btnStop">■ Stop</button>
         <button id="btnEntrance">✨ Grand Entrance</button>
         <button id="btnStageMap">🗺 Stage: Grand Theater</button>
-        <label class="switch"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
-        <span class="small" style="font-weight:700">Stage view:</span>
-        <span class="seg" role="group" aria-label="Stage view">
+        <label class="switch watchhide"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
+        <span class="small watchhide" style="font-weight:700">Stage view:</span>
+        <span class="seg watchhide" role="group" aria-label="Stage view">
           <button id="viewBtn2d" class="sel" type="button">2D</button>
           <button id="viewBtn3d" type="button">3D</button>
         </span>
@@ -606,17 +627,20 @@
     <div class="card" id="shareCard">
       <h2>🌍 Share with the world</h2>
       <p class="small">This production is <strong>private by default</strong> — only people with
-      its code or a part invite can open it. This switch is where public sharing will live.</p>
+      its code or a part invite can open it. Flip this switch only when a grown-up has
+      decided this performance may be watched by anyone with its public link.</p>
       <div class="sharewarn"><strong>Read this before switching on:</strong> sharing a
       production publicly means <strong>anyone with the public watch link — anyone at all,
       not just the cast — could watch the performance</strong>. A young star is in this
       show, so only switch this on if a grown-up has thought it through.</div>
       <label class="switch"><input type="checkbox" id="shareToggle"> Share with the world</label>
       <p class="small" id="shareStatus"></p>
-      <p class="small">Public watch links aren't live yet: a watch link must never be the
-      production code itself (that code is also the key that lets people join and record),
-      so watch pages are waiting on their own separate, unguessable link. Your choice here
-      is saved with the production, and no public link has been issued for it.</p>
+      <div class="sharelink hidden" id="shareLink"></div>
+      <div class="row hidden" id="shareLinkRow"><button class="small gold" id="btnCopyShare" type="button">Copy the watch link</button></div>
+      <p class="small">The watch link carries its own separate, unguessable token — never the
+      production code itself (that code is also the key that lets people join and record).
+      Anyone opening the link sees the performance read-only: no recording, no joining,
+      and the production code never appears. Switching this off revokes the link at once.</p>
     </div>
 
     <div class="card" id="playbillCard">
@@ -633,6 +657,16 @@
   <!-- Printable playbill (print only; filled by renderPlaybill) -->
   <section id="playbill" class="playbill" aria-hidden="true"></section>
 
+  <section id="watchOff" class="hidden">
+    <div class="card">
+      <h2>🎭 This link is off</h2>
+      <p>The performance this link pointed to isn't being shared right now — the link may
+      have been switched off by the cast, or it may have a typo in it. Nothing is wrong with
+      your device.</p>
+      <p style="margin-top:10px"><a href="/" style="color:var(--gold); font-weight:700">← Back to Ghost Light</a></p>
+    </div>
+  </section>
+
   <footer>
     Ghost Light is free and open source (MIT). A stage that stays lit for whoever comes next.<br>
     Built with love for Tate, Heidi, and every kid waiting in the wings.
@@ -648,7 +682,9 @@
    works because of row-level-security policies (see
    supabase/schema.sql). Privacy rests on unguessable production
    codes, exactly like the bait map's pins. Never put a service-role
-   key in this file.
+   key in this file. (F2: client reads go through SECURITY
+   DEFINER rpc functions keyed by code/token — see schema.sql —
+   so direct anon table enumeration is being revoked.)
    ================================================================ */
 const GL_CONFIG = {
   supabaseUrl: "https://bffjribxipgixzwcmnxd.supabase.co",
@@ -848,6 +884,9 @@ const state = {
   // Direction ("Direct your show"): the production's cue overrides
   // and where they're stored. null cues = not loaded yet.
   isPublic: false,          // F1: the production's "Share with the world" choice (default off)
+  publicToken: null,        // F2: the watch link's own token while sharing is on (never the code)
+  watchMode: false,         // F2: this page load is a read-only /watch/<token> visit
+  watchToken: null,
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
@@ -890,6 +929,26 @@ function extFor(mime) {
   if (mime.includes("ogg")) return "ogg";
   return "webm";
 }
+/* F2: the public watch token — ~24 chars from a URL-safe alphabet,
+   minted client-side when sharing flips on, cleared when it flips
+   off (which revokes the link). It is never derived from, and never
+   reveals, the production code. */
+const TOKEN_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789abcdefghjkmnpqrstuvwxyz";
+function makePublicToken() {
+  const a = new Uint32Array(24);
+  crypto.getRandomValues(a);
+  let t = "";
+  for (let i = 0; i < 24; i++) t += TOKEN_CHARS[a[i] % TOKEN_CHARS.length];
+  return t;
+}
+function uuidFolder() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+}
 function todayStamp() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, "0");
@@ -909,11 +968,23 @@ const Cloud = {
     if (json) h["Content-Type"] = "application/json";
     return h;
   },
+  /* F2: all client READS of gl_productions / gl_takes / gl_cues go
+     through the SECURITY DEFINER rpc functions (keyed by the exact
+     production code or the public watch token), so direct anon
+     table enumeration can be revoked without breaking the site.
+     Writes stay as table/storage operations. */
+  async rpc(fn, args) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/rpc/" + fn, {
+      method: "POST", headers: this.headers(true), body: JSON.stringify(args || {})
+    });
+    if (!r.ok) throw new Error("rpc " + fn + " failed: " + r.status);
+    const rows = await r.json();
+    return Array.isArray(rows) ? rows : (rows ? [rows] : []);
+  },
   async probe() {
     try {
-      const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?select=code&limit=1",
-        { headers: this.headers(false) });
-      return r.ok;
+      const rows = await this.rpc("gl_get_production", { p_code: "GL1-PROBE00" });
+      return Array.isArray(rows);
     } catch (e) { return false; }
   },
   async createProduction(code) {
@@ -924,38 +995,39 @@ const Cloud = {
     });
     if (!r.ok && r.status !== 409) throw new Error("create production failed: " + r.status);
   },
+  async _productionRow(code) {
+    const rows = await this.rpc("gl_get_production", { p_code: code });
+    return rows.length ? rows[0] : null;
+  },
   async productionExists(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
-      encodeURIComponent(code) + "&select=code", { headers: this.headers(false) });
-    if (!r.ok) return false;
-    const rows = await r.json();
-    return rows.length > 0;
+    try { return !!(await this._productionRow(code)); } catch (e) { return false; }
   },
   async getSceneId(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
-      encodeURIComponent(code) + "&select=scene_id", { headers: this.headers(false) });
-    if (!r.ok) return null;
-    const rows = await r.json();
-    return rows.length ? rows[0].scene_id : null;
+    const row = await this._productionRow(code);
+    return row ? (row.scene_id || null) : null;
   },
-  async getPublic(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
-      encodeURIComponent(code) + "&select=is_public", { headers: this.headers(false) });
-    if (!r.ok) return false;
-    const rows = await r.json();
-    return rows.length ? !!rows[0].is_public : false;
+  async getShare(code) {
+    const row = await this._productionRow(code);
+    if (!row) return { isPublic: false, publicToken: null };
+    return { isPublic: !!row.is_public, publicToken: row.public_token || null };
   },
-  async setPublic(code, val) {
+  async getPublic(code) { return (await this.getShare(code)).isPublic; },
+  async setShare(code, val, token) {
     const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
       encodeURIComponent(code), {
       method: "PATCH",
       headers: Object.assign(this.headers(true), { Prefer: "return=minimal" }),
-      body: JSON.stringify({ is_public: !!val })
+      body: JSON.stringify(val ? { is_public: true, public_token: token } : { is_public: false, public_token: null })
     });
     if (!r.ok) throw new Error("share setting failed: " + r.status);
   },
+  async setPublic(code, val) { return this.setShare(code, val, val ? makePublicToken() : null); },
   async saveTake(code, part, idx, blob) {
-    const path = code + "/" + part + "-" + idx + "." + extFor(blob.type);
+    // F2: new uploads live under a random-uuid folder, never the
+    // production code — a bucket listing must reveal nothing. The
+    // exact path is stored on the take row, so older takes filed
+    // under their code keep working untouched.
+    const path = uuidFolder() + "/" + part + "-" + idx + "." + extFor(blob.type);
     const up = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path, {
       method: "POST",
       headers: Object.assign(this.headers(false), { "Content-Type": blob.type || "audio/webm", "x-upsert": "true" }),
@@ -970,12 +1042,7 @@ const Cloud = {
     });
     if (!row.ok) throw new Error("take row failed: " + row.status);
   },
-  async loadTakes(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes?production_code=eq." +
-      encodeURIComponent(code) + "&select=part,line_index,storage_path&order=line_index.asc",
-      { headers: this.headers(false) });
-    if (!r.ok) throw new Error("load takes failed: " + r.status);
-    const rows = await r.json();
+  async _downloadTakes(rows) {
     const out = {};
     for (const row of rows) {
       const dl = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + row.storage_path,
@@ -986,6 +1053,22 @@ const Cloud = {
       }
     }
     return out;
+  },
+  async loadTakes(code) {
+    const rows = await this.rpc("gl_get_takes", { p_code: code });
+    return this._downloadTakes(rows);
+  },
+  /* The watch page's only two reads: keyed by the public token.
+     The client reads only scene_id / part / line_index /
+     storage_path from the rows and never displays, stores, or
+     uses the production code. */
+  async loadPublic(token) {
+    const rows = await this.rpc("gl_get_public", { p_token: token });
+    return rows.length ? rows[0] : null;
+  },
+  async loadPublicTakes(token) {
+    const rows = await this.rpc("gl_get_public_takes", { p_token: token });
+    return this._downloadTakes(rows);
   },
   async deleteTake(code, part, idx, path) {
     await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes?production_code=eq." + encodeURIComponent(code) +
@@ -1015,14 +1098,40 @@ const Local = {
     const doc = this._read(code);
     return doc ? (doc.scene_id || null) : null;
   },
-  async getPublic(code) {
+  async getShare(code) {
     const doc = this._read(code);
-    return doc ? !!doc.is_public : false;
+    if (!doc) return { isPublic: false, publicToken: null };
+    return { isPublic: !!doc.is_public, publicToken: doc.public_token || null };
   },
-  async setPublic(code, val) {
+  async getPublic(code) { return (await this.getShare(code)).isPublic; },
+  async setShare(code, val, token) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
     doc.is_public = !!val;
+    doc.public_token = val ? (token || null) : null;
     this._write(code, doc);
+  },
+  async setPublic(code, val) { return this.setShare(code, val, val ? makePublicToken() : null); },
+  /* Rehearsal-mode watch lookup: this device's own docs only. */
+  async loadPublic(token) {
+    if (!token) return null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(this.PREFIX) !== 0 || k.indexOf("ghostlight:cues:") === 0) continue;
+      const doc = this._read(k.slice(this.PREFIX.length));
+      if (doc && doc.is_public && doc.public_token === token) return { scene_id: doc.scene_id || "oz-scarecrow" };
+    }
+    return null;
+  },
+  async loadPublicTakes(token) {
+    const pub = await this.loadPublic(token);
+    if (!pub) return {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(this.PREFIX) !== 0) continue;
+      const doc = this._read(k.slice(this.PREFIX.length));
+      if (doc && doc.is_public && doc.public_token === token) return this.loadTakes(doc.code);
+    }
+    return {};
   },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
@@ -1135,10 +1244,7 @@ function clearCue(i, part) {
 
 const CueCloud = {
   async load(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_cues?production_code=eq." +
-      encodeURIComponent(code) + "&select=cues", { headers: Cloud.headers(false) });
-    if (!r.ok) throw new Error("cues load failed: " + r.status);
-    const rows = await r.json();
+    const rows = await Cloud.rpc("gl_get_cues", { p_code: code });
     return rows.length ? rows[0].cues : null;
   },
   async save(code, doc) {
@@ -1727,12 +1833,13 @@ function copyText(text, msg) {
    { code, sceneId, date, lines, isPublic } — the code, the scene,
    when it was last opened, and how many lines are recorded.
    Nothing about the library leaves the device.
-   Sharing: state.isPublic mirrors the production's is_public
-   flag (cloud table / local doc). The public watch PAGE is
-   deliberately not built yet: its link must carry its own
-   unguessable token, never the production code (which is also
-   the join/record key), and direct anon enumeration of the
-   tables must be closed first — see supabase/schema.sql.
+   Sharing (F2): state.isPublic / state.publicToken mirror the
+   production's is_public / public_token (cloud table / local
+   doc). The public watch page at /watch/<token> resolves ONLY
+   through the gl_get_public RPCs — it never sees the production
+   code — and switching sharing off clears the token, revoking
+   the link. All client table reads go through the SECURITY
+   DEFINER rpc functions (see supabase/schema.sql).
    ================================================================ */
 const LIB_KEY = "ghostlight:library";
 function libraryRead() {
@@ -1801,23 +1908,38 @@ function renderLibrary() {
     });
   });
 }
+function watchLink() {
+  return state.publicToken ? location.origin + "/watch/" + state.publicToken : "";
+}
 function renderShare() {
   const t = $("shareToggle"), s = $("shareStatus");
   if (!t || !s) return;
   t.checked = !!state.isPublic;
-  s.textContent = state.isPublic
-    ? "Sharing is ON for this production, and the choice is saved. Public watch links aren't live yet, so no link has been issued — when they arrive, this production's link will appear here, and switching this off will revoke it."
-    : "Sharing is off. This production is private — only people with its code or an invite can open it.";
+  const linkBox = $("shareLink"), linkRow = $("shareLinkRow");
+  if (state.isPublic && state.publicToken) {
+    s.textContent = "Sharing is ON. Anyone with this watch link can watch the performance, read-only — the link is its own token, not the production code, and switching sharing off revokes it at once.";
+    if (linkBox) { linkBox.textContent = watchLink(); linkBox.classList.remove("hidden"); }
+    if (linkRow) linkRow.classList.remove("hidden");
+  } else {
+    s.textContent = state.isPublic
+      ? "Sharing is ON for this production, and the choice is saved."
+      : "Sharing is off. This production is private — only people with its code or an invite can open it.";
+    if (linkBox) { linkBox.textContent = ""; linkBox.classList.add("hidden"); }
+    if (linkRow) linkRow.classList.add("hidden");
+  }
 }
 async function setShare(val) {
   if (!state.production) return;
   const code = state.production.code;
   try {
-    await Store().setPublic(code, val);
+    const token = val ? (state.publicToken || makePublicToken()) : null;
+    if (Store().setShare) await Store().setShare(code, val, token);
+    else await Store().setPublic(code, val);
     state.isPublic = !!val;
+    state.publicToken = val ? token : null;
     libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
-    toast(val ? "Sharing switched on (saved). No public link has been issued yet."
-              : "Sharing switched off (saved). This production is private.");
+    toast(val ? "Sharing switched on. Your public watch link is in the Share card below."
+              : "Sharing switched off. The watch link no longer works.");
   } catch (e) {
     toast("Couldn't save the sharing choice. " + e.message, true);
   }
@@ -1852,7 +1974,10 @@ async function openProduction(code, preselectPart) {
   state.dirLine = 0;
   state.dirPart = SCENE.lines[0].part;
   await loadCues(code);
-  try { state.isPublic = !!(await Store().getPublic(code)); } catch (e) { state.isPublic = false; }
+  try {
+    const sh = Store().getShare ? await Store().getShare(code) : { isPublic: !!(await Store().getPublic(code)), publicToken: null };
+    state.isPublic = !!sh.isPublic; state.publicToken = sh.publicToken || null;
+  } catch (e) { state.isPublic = false; state.publicToken = null; }
   renderAll();
   renderShare();
   libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
@@ -2755,6 +2880,7 @@ $("dirResetAll").addEventListener("click", function () {
 $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
 $("shareToggle").addEventListener("change", function () { setShare(this.checked); });
+$("btnCopyShare").addEventListener("click", function () { if (watchLink()) copyText(watchLink(), "Watch link copied — anyone with it can watch, read-only."); });
 $("btnImport").addEventListener("click", function () { $("importFile").click(); });
 $("importFile").addEventListener("change", function () {
   if (this.files && this.files[0]) importPerformance(this.files[0]);
@@ -2828,6 +2954,52 @@ $("btnInstallDismiss").addEventListener("click", function () {
   $("installCard").classList.add("hidden");
 });
 
+/* ---------------- The public watch page (F2) ----------------
+   /watch/<token> is rewritten to this page by Netlify (see
+   _redirects). The token is the ONLY credential here: the two
+   gl_get_public RPCs resolve it to a scene + its takes, and the
+   production code is never requested, shown, or stored. The
+   performance plays on the Flat stage with house blocking. */
+function watchTokenFromPath() {
+  const m = location.pathname.match(/^\/watch\/([A-Za-z0-9_-]{8,80})\/?$/);
+  return m ? m[1] : null;
+}
+async function initWatch(token) {
+  state.watchMode = true;
+  state.watchToken = token;
+  document.body.classList.add("watchmode");
+  document.title = "Ghost Light — a shared performance";
+  $("landing").classList.add("hidden");
+  const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());
+  state.mode = cloud ? "cloud" : "local";
+  const badge = $("modeBadge");
+  badge.textContent = cloud ? "☁ shared performance" : "shared performance";
+  badge.className = "modebadge cloud";
+  let pub = null, takes = {};
+  try {
+    pub = await Store().loadPublic(token);
+    if (pub) takes = await Store().loadPublicTakes(token);
+  } catch (e) { pub = null; }
+  if (!pub) {
+    $("production").classList.add("hidden");
+    $("watchOff").classList.remove("hidden");
+    return;
+  }
+  setScene(pub.scene_id || "oz-scarecrow");
+  state.takes = takes;
+  state.cues = emptyCueDoc();
+  state.stage = "grand";
+  state.stageView = "2d";
+  renderViewSeg();
+  $("production").classList.remove("hidden");
+  $("watchTitle").textContent = "🎭 “" + SCENE.title + "”";
+  $("watchFlavor").textContent = sceneFlavor(SCENE);
+  const n = Object.keys(takes).length;
+  $("watchMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
+  renderStage();
+  window.scrollTo(0, 0);
+}
+
 (async function init() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
@@ -2855,6 +3027,8 @@ $("btnInstallDismiss").addEventListener("click", function () {
     badge.className = "modebadge local";
     $("localBanner").classList.remove("hidden");
   }
+  const wtoken = watchTokenFromPath();
+  if (wtoken) { await initWatch(wtoken); return; }
   const last = localStorage.getItem("ghostlight:last");
   if (last) {
     if (state.mode === "cloud" && !(await Cloud.productionExists(last))) {

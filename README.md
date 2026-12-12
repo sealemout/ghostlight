@@ -55,16 +55,19 @@ poster on the shelf has two doors back in: **Watch**, which opens
 the production and goes straight to the performance, and **Open**,
 which returns to rehearsing it.
 
-**Share with the world (choice saved; watch links not live yet)** —
-every production carries a sharing switch, **off by default**, with
-plain wording about what public sharing would mean: anyone with a
-public watch link — anyone at all — could watch the performance.
-The choice is saved with the production (the `is_public` flag).
-Public watch links themselves are deliberately **not** live yet, and
-no link is issued: a watch link must carry its own unguessable
-token, never the production code (that code is also the key that
-lets people join and record), and the tables' direct anonymous
-enumeration must be closed first. See the warning block in
+**Share with the world** — every production carries a sharing
+switch, **off by default**, with plain wording about what public
+sharing means: anyone with the public watch link — anyone at all —
+can watch the performance. Flipping the switch mints the link's own
+unguessable token (never the production code — that code is also
+the key that lets people join and record) and the production can be
+watched, read-only, at `/watch/<token>`: no recording, no joining,
+and the production code never appears on the watch page. Flipping
+the switch off clears the token and revokes the link at once. All
+client reads of the cloud tables go through SECURITY DEFINER rpc
+functions keyed by code or token, and new recordings are filed
+under random-uuid folders, so neither the tables nor a bucket
+listing can be enumerated into other people's productions. See
 `supabase/schema.sql`.
 
 **The stages** (chosen per production from the Theater Map; pure
@@ -153,7 +156,7 @@ Storage has two modes, chosen automatically at load:
 
 ## Run your own
 
-It's a handful of static files. Serve `index.html`, `entrance3d.js`,
+It's a handful of static files. Serve `index.html`, `entrance3d.js`, `_redirects`,
 `manifest.webmanifest`, `sw.js` and the `icon-*.png` files from any
 static host (Netlify, GitHub Pages, a plain web server) — no build step,
 no dependencies. (`entrance3d.js` pulls Three.js from a CDN only when a

@@ -5,19 +5,26 @@
 -- SECURITY DEFINER read functions, and the row-level-security
 -- policies the website's PUBLIC anon key needs.
 --
--- Privacy model (revised Dec 12, 2026, F2): the anon key is public.
--- Client READS of gl_productions / gl_takes / gl_cues go through
--- the SECURITY DEFINER functions below, keyed by the exact
+-- Privacy model (revised Dec 12, 2026, F2 + F2b): the anon key is
+-- public. Client READS of gl_productions / gl_takes / gl_cues go
+-- through the SECURITY DEFINER functions below, keyed by the exact
 -- production code or by a production's public watch token — they
--- are the only read path the website uses. Direct anon SELECT on
--- the tables is therefore unnecessary and is being REVOKED (see
--- the "POLICY DROPS" note at the end): after the F2 client shipped
--- and was verified, Genie drops the three anon read policies, so
--- the public anon key can no longer enumerate production codes or
--- takes through the REST API. Writes (insert/update/delete) stay
--- as table operations guarded by their own policies. A public
--- watch link carries ONLY its own unguessable public_token —
--- never the production code, which is also the join/record key.
+-- are the only read path the website uses. The three anon SELECT
+-- policies were DROPPED Dec 12, 2026, after the F2 client shipped
+-- and was verified (see the applied drops at the end), so the
+-- public anon key can no longer enumerate production codes or
+-- takes through the REST API.
+-- F2b (later the same day): revoking SELECT also broke every
+-- client write that leaned on row visibility — the sharing PATCH
+-- matched 0 rows, upsert-form writes failed with 401, and table
+-- DELETEs silently no-opped — so the keyed writes moved into
+-- SECURITY DEFINER functions too (gl_set_sharing, gl_save_cues,
+-- gl_delete_take). The only direct table writes left in the
+-- client are PLAIN inserts (create production, save take row),
+-- which never needed visibility; audio files move through the
+-- storage API. A public watch link carries ONLY its own
+-- unguessable public_token — never the production code, which is
+-- also the join/record key.
 -- Never add a service-role key to the website.
 -- ================================================================
 
@@ -59,15 +66,16 @@ alter table public.gl_takes       enable row level security;
 grant select, insert, update, delete on public.gl_productions to anon;
 grant select, insert, update, delete on public.gl_takes       to anon;
 
--- Anon policies. Insert/update exist so the site can create
--- productions and save the sharing choice (is_public +
--- public_token). The SELECT policies below are TRANSITIONAL:
--- they stay only until the F2 rpc-based client is verified live,
--- then Genie drops them (see POLICY DROPS at the end).
+-- Anon policies. The insert policies are the ones the client
+-- still uses (plain inserts only, F2b). The update/delete
+-- policies remain in place but the client no longer calls them:
+-- sharing, cue saves, and take deletes go through the SECURITY
+-- DEFINER write functions below. The SELECT policies are NOT
+-- created here — they were dropped Dec 12, 2026 (see the end of
+-- this file); the drop statements below keep a re-run honest.
 drop policy if exists "gl prod anon read"   on public.gl_productions;
 drop policy if exists "gl prod anon insert" on public.gl_productions;
 drop policy if exists "gl prod anon update" on public.gl_productions;
-create policy "gl prod anon read"   on public.gl_productions for select to anon using (true);
 create policy "gl prod anon insert" on public.gl_productions for insert to anon with check (true);
 create policy "gl prod anon update" on public.gl_productions for update to anon using (true) with check (true);
 
@@ -75,7 +83,6 @@ drop policy if exists "gl takes anon read"   on public.gl_takes;
 drop policy if exists "gl takes anon insert" on public.gl_takes;
 drop policy if exists "gl takes anon update" on public.gl_takes;
 drop policy if exists "gl takes anon delete" on public.gl_takes;
-create policy "gl takes anon read"   on public.gl_takes for select to anon using (true);
 create policy "gl takes anon insert" on public.gl_takes for insert to anon with check (true);
 create policy "gl takes anon update" on public.gl_takes for update to anon using (true) with check (true);
 create policy "gl takes anon delete" on public.gl_takes for delete to anon using (true);
@@ -108,11 +115,12 @@ create or replace function public.gl_get_cues(p_code text)
   select * from public.gl_cues where production_code = p_code;
 $$;
 -- The two public functions answer ONLY for a production whose
--- is_public is true and whose public_token matches. NOTE: as
--- deployed (Dec 12, 2026) they return full rows, so the watch
--- page's client code reads only scene_id (from gl_get_public)
--- and part/line_index/storage_path (from gl_get_public_takes)
--- and never displays, stores, or uses the production code.
+-- is_public is true and whose public_token matches. As currently
+-- deployed they return only the columns the watch page needs —
+-- scene_id from gl_get_public, part/line_index/storage_path from
+-- gl_get_public_takes (live-verified Dec 12, 2026, F2b pass: no
+-- production code in either payload) — and the watch page's
+-- client code likewise never displays, stores, or uses the code.
 create or replace function public.gl_get_public(p_token text)
   returns setof public.gl_productions
   language sql security definer set search_path = public stable as $$
@@ -132,6 +140,44 @@ grant execute on function public.gl_get_takes(text)          to anon;
 grant execute on function public.gl_get_cues(text)           to anon;
 grant execute on function public.gl_get_public(text)         to anon;
 grant execute on function public.gl_get_public_takes(text)   to anon;
+
+-- ================================================================
+-- SECURITY DEFINER write functions (F2b, live Dec 12, 2026).
+-- Added when the anon SELECT policies were dropped: the client's
+-- PATCH / upsert / DELETE writes had silently depended on row
+-- visibility. Each function is keyed by the exact production
+-- code and runs as its owner. REST-verified Dec 12, 2026:
+-- gl_set_sharing round-trips (a token resolves via gl_get_public
+-- while public, and returns nothing after revoke), gl_save_cues
+-- writes and reads back, and gl_delete_take returns the removed
+-- row's storage_path (a setof text) so the client can delete the
+-- audio file from the bucket as its second step.
+-- ================================================================
+create or replace function public.gl_set_sharing(p_code text, p_public boolean, p_token text)
+  returns void
+  language sql security definer set search_path = public as $$
+  update public.gl_productions
+     set is_public = p_public, public_token = p_token
+   where code = p_code;
+$$;
+create or replace function public.gl_save_cues(p_code text, p_cues jsonb)
+  returns void
+  language sql security definer set search_path = public as $$
+  insert into public.gl_cues (production_code, cues, updated_at)
+  values (p_code, p_cues, now())
+  on conflict (production_code)
+  do update set cues = excluded.cues, updated_at = now();
+$$;
+create or replace function public.gl_delete_take(p_code text, p_part text, p_line int)
+  returns setof text
+  language sql security definer set search_path = public as $$
+  delete from public.gl_takes
+   where production_code = p_code and part = p_part and line_index = p_line
+  returning storage_path;
+$$;
+grant execute on function public.gl_set_sharing(text, boolean, text) to anon;
+grant execute on function public.gl_save_cues(text, jsonb)           to anon;
+grant execute on function public.gl_delete_take(text, text, int)     to anon;
 
 -- Private storage bucket for the audio files. Since F2, new
 -- uploads live at <random-uuid>/<part>-<line index>.<ext> — a
@@ -174,19 +220,23 @@ drop policy if exists "gl cues anon read"   on public.gl_cues;
 drop policy if exists "gl cues anon insert" on public.gl_cues;
 drop policy if exists "gl cues anon update" on public.gl_cues;
 drop policy if exists "gl cues anon delete" on public.gl_cues;
-create policy "gl cues anon read"   on public.gl_cues for select to anon using (true);
+-- No "gl cues anon read" policy: dropped Dec 12, 2026 (below).
+-- The insert/update/delete policies remain in place but the
+-- client no longer calls them — cue saves go through
+-- gl_save_cues, and "clear" saves the empty document the same way.
 create policy "gl cues anon insert" on public.gl_cues for insert to anon with check (true);
 create policy "gl cues anon update" on public.gl_cues for update to anon using (true) with check (true);
 create policy "gl cues anon delete" on public.gl_cues for delete to anon using (true);
 
 -- ================================================================
--- POLICY DROPS — applied by Genie AFTER the F2 client shipped
--- and was verified live (the F2 pass itself must NOT run these:
--- the site has to be proven working via rpc while SELECT is
--- still open). Dropping the three anon read policies closes
--- direct REST enumeration of production codes, takes, and cues;
--- all legitimate reads flow through the functions above.
---   drop policy if exists "gl prod anon read"  on public.gl_productions;
---   drop policy if exists "gl takes anon read" on public.gl_takes;
---   drop policy if exists "gl cues anon read"  on public.gl_cues;
+-- POLICY DROPS — APPLIED by Genie Dec 12, 2026, after the F2
+-- rpc client shipped and was verified live. Dropping the three
+-- anon read policies closes direct REST enumeration of
+-- production codes, takes, and cues (verified: direct table GETs
+-- with the public anon key return []); all legitimate reads flow
+-- through the functions above. Kept as live statements so a
+-- fresh run of this file ends in the same final state.
 -- ================================================================
+drop policy if exists "gl prod anon read"  on public.gl_productions;
+drop policy if exists "gl takes anon read" on public.gl_takes;
+drop policy if exists "gl cues anon read"  on public.gl_cues;

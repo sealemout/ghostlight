@@ -972,14 +972,25 @@ const Cloud = {
      through the SECURITY DEFINER rpc functions (keyed by the exact
      production code or the public watch token), so direct anon
      table enumeration can be revoked without breaking the site.
-     Writes stay as table/storage operations. */
+     F2b: once anon SELECT was revoked (Dec 12, 2026), every write
+     that leaned on row visibility broke too — the sharing PATCH
+     silently matched 0 rows, upsert-form writes (the cues save,
+     and the Prefer-resolution inserts) failed outright, and table
+     DELETEs silently no-opped. The keyed writes therefore go
+     through rpc functions as well (gl_set_sharing, gl_save_cues,
+     gl_delete_take), and the remaining table writes are PLAIN
+     inserts only: no upserts, no PATCH, no DELETE. Audio files
+     still move through the storage API directly. */
   async rpc(fn, args) {
     const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/rpc/" + fn, {
       method: "POST", headers: this.headers(true), body: JSON.stringify(args || {})
     });
     if (!r.ok) throw new Error("rpc " + fn + " failed: " + r.status);
-    const rows = await r.json();
-    return Array.isArray(rows) ? rows : (rows ? [rows] : []);
+    // Void functions answer 204 with no body at all.
+    const text = await r.text();
+    if (!text) return [];
+    const rows = JSON.parse(text);
+    return Array.isArray(rows) ? rows : (rows != null ? [rows] : []);
   },
   async probe() {
     try {
@@ -988,9 +999,13 @@ const Cloud = {
     } catch (e) { return false; }
   },
   async createProduction(code) {
+    // A PLAIN insert (F2b): the old ignore-duplicates upsert form
+    // needs row visibility that anon no longer has. Codes are
+    // random, so a 409 collision is not expected — and if one ever
+    // happens, the production simply already exists.
     const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions", {
       method: "POST",
-      headers: Object.assign(this.headers(true), { Prefer: "resolution=ignore-duplicates" }),
+      headers: this.headers(true),
       body: JSON.stringify({ code: code, scene_id: SCENE.id })
     });
     if (!r.ok && r.status !== 409) throw new Error("create production failed: " + r.status);
@@ -1013,15 +1028,30 @@ const Cloud = {
   },
   async getPublic(code) { return (await this.getShare(code)).isPublic; },
   async setShare(code, val, token) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
-      encodeURIComponent(code), {
-      method: "PATCH",
-      headers: Object.assign(this.headers(true), { Prefer: "return=minimal" }),
-      body: JSON.stringify(val ? { is_public: true, public_token: token } : { is_public: false, public_token: null })
+    // F2b: a table PATCH silently matches 0 rows now that anon
+    // SELECT is revoked — the keyed SECURITY DEFINER function is
+    // the only write path that lands. Turning sharing off clears
+    // the token in the same call, so the link is revoked at once.
+    await this.rpc("gl_set_sharing", {
+      p_code: code, p_public: !!val, p_token: val ? (token || null) : null
     });
-    if (!r.ok) throw new Error("share setting failed: " + r.status);
   },
   async setPublic(code, val) { return this.setShare(code, val, val ? makePublicToken() : null); },
+  async _insertTakeRow(code, part, idx, path) {
+    const row = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes", {
+      method: "POST",
+      headers: this.headers(true),
+      body: JSON.stringify({ production_code: code, part: part, line_index: idx, storage_path: path })
+    });
+    return row.status;
+  },
+  async _deleteStorage(path) {
+    if (!path) return;
+    try {
+      await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path,
+        { method: "DELETE", headers: this.headers(false) });
+    } catch (e) { /* an orphaned file is untidy, never fatal */ }
+  },
   async saveTake(code, part, idx, blob) {
     // F2: new uploads live under a random-uuid folder, never the
     // production code — a bucket listing must reveal nothing. The
@@ -1034,13 +1064,21 @@ const Cloud = {
       body: blob
     });
     if (!up.ok) throw new Error("audio upload failed: " + up.status);
-    const row = await fetch(GL_CONFIG.supabaseUrl +
-      "/rest/v1/gl_takes?on_conflict=production_code,part,line_index", {
-      method: "POST",
-      headers: Object.assign(this.headers(true), { Prefer: "resolution=merge-duplicates" }),
-      body: JSON.stringify({ production_code: code, part: part, line_index: idx, storage_path: path })
-    });
-    if (!row.ok) throw new Error("take row failed: " + row.status);
+    // F2b: a PLAIN insert (the old merge-duplicates upsert needs
+    // row visibility anon no longer has). Re-recording a line
+    // collides with the old row (409): clear that row through
+    // gl_delete_take — which hands back the old audio's path, so
+    // it can be removed too — then insert the new row.
+    let status = await this._insertTakeRow(code, part, idx, path);
+    if (status === 409) {
+      const oldPaths = await this.rpc("gl_delete_take", { p_code: code, p_part: part, p_line: idx });
+      for (const p of oldPaths) { if (typeof p === "string" && p !== path) await this._deleteStorage(p); }
+      status = await this._insertTakeRow(code, part, idx, path);
+    }
+    if (status !== 201 && status !== 200) {
+      await this._deleteStorage(path);
+      throw new Error("take row failed: " + status);
+    }
   },
   async _downloadTakes(rows) {
     const out = {};
@@ -1071,13 +1109,18 @@ const Cloud = {
     return this._downloadTakes(rows);
   },
   async deleteTake(code, part, idx, path) {
-    await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes?production_code=eq." + encodeURIComponent(code) +
-      "&part=eq." + encodeURIComponent(part) + "&line_index=eq." + idx,
-      { method: "DELETE", headers: this.headers(false) });
-    if (path) {
-      await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path,
-        { method: "DELETE", headers: this.headers(false) });
-    }
+    // F2b: a table DELETE silently no-ops without row visibility.
+    // gl_delete_take removes the row as its owner and returns the
+    // take's storage_path, so the audio file goes with it. (The
+    // path argument is only a fallback for a row the function
+    // somehow didn't know about.)
+    let paths = [];
+    try {
+      const rows = await this.rpc("gl_delete_take", { p_code: code, p_part: part, p_line: idx });
+      paths = rows.filter(function (p) { return typeof p === "string" && p; });
+    } catch (e) { /* fall through to the fallback path, if any */ }
+    if (!paths.length && path) paths = [path];
+    for (const p of paths) await this._deleteStorage(p);
   }
 };
 
@@ -1248,17 +1291,17 @@ const CueCloud = {
     return rows.length ? rows[0].cues : null;
   },
   async save(code, doc) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_cues?on_conflict=production_code", {
-      method: "POST",
-      headers: Object.assign(Cloud.headers(true), { Prefer: "resolution=merge-duplicates" }),
-      body: JSON.stringify({ production_code: code, cues: doc, updated_at: new Date().toISOString() })
-    });
-    if (!r.ok) throw new Error("cues save failed: " + r.status);
+    // F2b: the old upsert POST fails without row visibility (401);
+    // gl_save_cues writes the document as its owner, insert or
+    // update, keyed by the production code.
+    await Cloud.rpc("gl_save_cues", { p_code: code, p_cues: doc });
   },
   async clear(code) {
-    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_cues?production_code=eq." +
-      encodeURIComponent(code), { method: "DELETE", headers: Cloud.headers(false) });
-    if (!r.ok) throw new Error("cues clear failed: " + r.status);
+    // F2b: a table DELETE silently no-ops without row visibility,
+    // and there is no delete-cues function — but saving the empty
+    // document is exactly "house blocking restored": loadCues
+    // sanitizes it straight back to the house defaults.
+    await Cloud.rpc("gl_save_cues", { p_code: code, p_cues: emptyCueDoc() });
   }
 };
 const CueLocal = {

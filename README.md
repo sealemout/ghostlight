@@ -65,10 +65,12 @@ watched, read-only, at `/watch/<token>`: no recording, no joining,
 and the production code never appears on the watch page. Flipping
 the switch off clears the token and revokes the link at once. All
 client reads of the cloud tables go through SECURITY DEFINER rpc
-functions keyed by code or token, and new recordings are filed
-under random-uuid folders, so neither the tables nor a bucket
-listing can be enumerated into other people's productions. See
-`supabase/schema.sql`.
+functions keyed by code or token — and so do the keyed writes
+(flipping this switch, saving the director's cues, deleting a
+take), because direct anonymous reads of the tables are switched
+off entirely: the tables cannot be enumerated into other people's
+productions. New recordings are filed under random-uuid folders,
+so a bucket listing can't either. See `supabase/schema.sql`.
 
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,

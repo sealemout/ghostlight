@@ -479,6 +479,26 @@
     border:1px solid var(--line); background:#1d1229; color:var(--ink);
   }
   .castname input::placeholder{color:#8d7ba8}
+  /* ---------- the call sheet ----------
+     The stage manager's clipboard for a production: one row
+     per part with only what the board truly knows — the part,
+     its "Played by" name when one is in lights, its invite
+     code, and how many of its lines are recorded. A part with
+     nothing recorded yet reads "still open"; the board never
+     guesses about anyone beyond that. The "Lines by" date is
+     a plain date field, shown here and never sent. */
+  .cs-head,.cs-row{display:flex; flex-wrap:wrap; gap:3px 16px; align-items:baseline;
+    padding:8px 2px; border-bottom:1px dotted var(--line)}
+  .cs-head{font-size:11px; font-weight:800; letter-spacing:1.4px; text-transform:uppercase;
+    color:var(--muted); border-bottom:1px solid var(--line); padding-bottom:5px}
+  .cs-head span,.cs-row span{flex:1 1 110px; min-width:0; overflow-wrap:anywhere}
+  .cs-row .cs-part{font-weight:800}
+  .cs-row .cs-invite{font-family:ui-monospace, Menlo, monospace; font-size:12px; letter-spacing:.5px; color:var(--gold)}
+  .cs-row .cs-lines{font-weight:700}
+  .cs-date{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:14px}
+  .cs-date label{font-size:12px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted)}
+  .cs-date input[type="date"]{font:inherit; padding:8px 10px; border-radius:9px; font-size:14px;
+    border:1px solid var(--line); background:#1d1229; color:var(--ink); color-scheme:dark}
   .libcard .libstarring{font-size:12.5px; color:var(--gold); margin:2px 0 3px; overflow-wrap:anywhere}
   .sharewarn{border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
     border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0}
@@ -971,6 +991,26 @@
       and their part is waiting for them. Type a name under “Played by” and it goes up in
       lights — on the marquee, in the playbill, and in the credits when the cast bows.</p>
       <div class="castgrid" id="castGrid"></div>
+    </div>
+
+    <div class="card" id="callSheetCard">
+      <h2>📋 The call sheet</h2>
+      <p class="small">The stage manager's clipboard for this production. It shows only
+      what the board truly knows: each part, who is playing it when a name is in lights,
+      the part's invite code, and how many of its lines are recorded. A part with
+      nothing recorded yet is still open — the board never guesses about anyone
+      beyond that.</p>
+      <div class="cs-head" aria-hidden="true"><span>Part</span><span>Played by</span><span>Invite code</span><span>Lines recorded</span></div>
+      <div id="callSheetRows"></div>
+      <div class="cs-date">
+        <label for="linesByInput">Lines by</label>
+        <input type="date" id="linesByInput">
+        <button class="small ghost" id="btnClearLinesBy" type="button">Take the date off the board</button>
+      </div>
+      <p class="small" id="linesByText"></p>
+      <p class="small">The stage manager pins the date here so the company can see it
+      when they visit the call sheet. Ghost Light doesn't send reminders — the date
+      is shown, never sent.</p>
     </div>
 
     <div class="card">
@@ -2008,8 +2048,100 @@ function setCastName(part, raw) {
   // steal the keyboard's focus mid-word).
   renderMarquee();
   renderPlaybill();
+  renderCallSheet();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
 }
+
+/* ---------------- The call sheet ----------------
+   The stage manager's clipboard view of a production: one row
+   per part showing ONLY what is actually known — the part's
+   name, its "Played by" name when one is set (M1), its invite
+   code, and how many of its lines have takes recorded, counted
+   from the real take data. Ghost Light keeps no record of who
+   has opened a part, so the board never speaks for anyone
+   beyond the take count: the column is labeled "Lines
+   recorded," and a part with zero takes reads "still open."
+   The one extra thing the
+   board holds is a "Lines by" date the director pins here —
+   a plain YYYY-MM-DD string stored inside this same cues
+   payload (no schema change). It is shown on the call sheet
+   and never sent anywhere: there is no reminder channel, and
+   the copy says so plainly. House voice throughout — call
+   sheet, stage manager, "lines by." */
+function cleanLinesBy(v) {
+  const s = String(v == null ? "" : v).trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return "";
+  return s;
+}
+function linesBy() {
+  if (!state.cues) return "";
+  return cleanLinesBy(state.cues.linesBy);
+}
+function formatLinesBy(v) {
+  const c = cleanLinesBy(v);
+  if (!c) return "";
+  const p = c.split("-");
+  const dt = new Date(+p[0], +p[1] - 1, +p[2]);
+  return dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+function setLinesBy(raw) {
+  if (!state.cues) state.cues = emptyCueDoc();
+  const v = cleanLinesBy(raw);
+  if (v) state.cues.linesBy = v; else delete state.cues.linesBy;
+  saveCues();
+  renderCallSheet();
+}
+function renderCallSheet() {
+  const box = $("callSheetRows");
+  if (!box) return;
+  if (!state.production) { box.innerHTML = ""; return; }
+  box.innerHTML = "";
+  PART_ORDER.forEach(function (part) {
+    const done = linesRecordedFor(part), total = linesTotalFor(part);
+    const invite = "PS1-" + part.toUpperCase() + "-" + state.production.code.slice(4);
+    const row = document.createElement("div");
+    row.className = "cs-row";
+    row.setAttribute("data-callsheet-part", part);
+    const pEl = document.createElement("span");
+    pEl.className = "cs-part"; pEl.style.color = PARTS[part].color;
+    pEl.textContent = PARTS[part].name;
+    const byEl = document.createElement("span");
+    byEl.className = "cs-by"; byEl.setAttribute("data-cs-by", part);
+    const nm = castName(part);
+    byEl.textContent = nm ? "Played by " + nm : "—";
+    const invEl = document.createElement("span");
+    invEl.className = "cs-invite"; invEl.setAttribute("data-cs-invite", part);
+    invEl.textContent = invite;
+    const lnEl = document.createElement("span");
+    lnEl.className = "cs-lines"; lnEl.setAttribute("data-cs-lines", part);
+    lnEl.textContent = done > 0 ? done + " of " + total + " lines recorded" : "still open";
+    row.appendChild(pEl); row.appendChild(byEl); row.appendChild(invEl); row.appendChild(lnEl);
+    box.appendChild(row);
+  });
+  const lb = linesBy();
+  const inp = $("linesByInput");
+  if (inp && inp.value !== lb) inp.value = lb;
+  const txt = $("linesByText");
+  if (txt) txt.textContent = lb
+    ? "Lines by " + formatLinesBy(lb) + " — it's on the board for the whole company."
+    : "No date on the board yet. The stage manager can pin a “Lines by” date above.";
+}
+window.__glCallSheet = function () {
+  const rows = {};
+  PART_ORDER.forEach(function (part) {
+    rows[part] = {
+      playedBy: castName(part),
+      invite: state.production ? "PS1-" + part.toUpperCase() + "-" + state.production.code.slice(4) : "",
+      done: linesRecordedFor(part), total: linesTotalFor(part)
+    };
+  });
+  return { linesBy: linesBy(), rows: rows };
+};
 
 /* ---------------- The Gazette rave (A3) ----------------
    The saved review lives inside this same cues payload as a
@@ -2048,6 +2180,8 @@ function sanitizeCueDoc(doc) {
     });
     if (Object.keys(cast).length) out.cast = cast;
   }
+  const lb = cleanLinesBy(doc.linesBy);
+  if (lb) out.linesBy = lb;
   if (!doc.lines || typeof doc.lines !== "object") return out;
   Object.keys(doc.lines).forEach(function (k) {
     const i = parseInt(k, 10);
@@ -2170,10 +2304,12 @@ async function resetAllCues() {
   // too: a review of a past night is a keepsake, not blocking.
   const keepCast = state.cues && state.cues.cast ? state.cues.cast : null;
   const keepGazette = state.cues && state.cues.gazette ? state.cues.gazette : null;
+  const keepLinesBy = state.cues ? cleanLinesBy(state.cues.linesBy) : "";
   state.cues = emptyCueDoc();
   if (keepCast) state.cues.cast = keepCast;
   if (keepGazette) state.cues.gazette = keepGazette;
-  const keepAny = keepCast || keepGazette;
+  if (keepLinesBy) state.cues.linesBy = keepLinesBy;
+  const keepAny = keepCast || keepGazette || keepLinesBy;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -2736,7 +2872,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -4361,7 +4497,7 @@ async function toggleRecord(idx, btn) {
     } catch (e) {
       toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
     }
-    renderCast(); renderScript(); renderPlaybill();
+    renderCast(); renderScript(); renderPlaybill(); renderCallSheet();
     if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   };
   recorder.start();
@@ -4381,7 +4517,7 @@ async function deleteTake(idx) {
   const line = SCENE.lines[idx];
   try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
   delete state.takes[takeKey(line.part, idx)];
-  renderCast(); renderScript(); renderPlaybill();
+  renderCast(); renderScript(); renderPlaybill(); renderCallSheet();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast("Take deleted for line " + (idx + 1) + ".");
 }
@@ -5185,10 +5321,10 @@ async function importPerformance(file) {
   let cuesCame = false;
   if (data.cues && typeof data.cues === "object") {
     state.cues = sanitizeCueDoc(data.cues);
-    cuesCame = hasCustomCues() || hasCastNames();
+    cuesCame = hasCustomCues() || hasCastNames() || !!linesBy();
     saveCues();
   }
-  renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee();
+  renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast(added ? "Imported " + added + " line" + (added === 1 ? "" : "s") + " into this production." +
                (cuesCame ? " Its direction came along too." : "")
@@ -5370,6 +5506,8 @@ $("dirResetAll").addEventListener("click", function () {
 });
 $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
+$("linesByInput").addEventListener("change", function () { setLinesBy(this.value); });
+$("btnClearLinesBy").addEventListener("click", function () { setLinesBy(""); toast("The date is off the board."); });
 $("shareToggle").addEventListener("change", function () { setShare(this.checked); });
 $("btnCopyShare").addEventListener("click", function () { if (watchLink()) copyText(watchLink(), "Watch link copied — anyone with it can watch, read-only."); });
 $("mentorToggle").addEventListener("change", function () { setMentorInvite(this.checked); });

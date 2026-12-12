@@ -109,6 +109,18 @@ with their real names, and library posters carry a Starring line
 when names exist. Leave a name blank and the part name stands in
 its place, exactly as before.
 
+**The call sheet** — every production keeps a stage manager's
+clipboard: one row per part showing only what the board truly
+knows — the part, its "Played by" name when one is in lights, its
+invite code, and how many of its lines are recorded (the column
+is labeled **Lines recorded**, counted from the real takes). A
+part with nothing recorded yet reads **still open**; the board
+never speaks for anyone beyond the take count. The stage manager
+can also pin a **Lines by** date — a plain date field saved with
+the production (inside the same cues payload — no extra storage).
+The date is shown on the call sheet for the company to see and
+never sent anywhere: Ghost Light doesn't send reminders.
+
 **Share with the world** — every production carries a sharing
 switch, **off by default**, with plain wording about what public
 sharing means: anyone with the public watch link — anyone at all —

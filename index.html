@@ -497,6 +497,36 @@
     .playbill .pb-date{font-size:13.5px; color:#444; margin-top:12px}
     .playbill .pb-foot{font-size:12px; color:#666; margin-top:18px; font-style:italic}
   }
+
+  /* ---------- audience reactions (F5) ----------
+     On public watch pages and playbill playback, the audience
+     can applaud: five friendly buttons with live counts. A tap
+     bursts the emoji upward; bouquets are special — at the
+     Bravo finale they arc onto the stage and land at the cast's
+     feet, and the cast's own finale replays the pile their
+     audience has built. This audience only brings love: there
+     are no heckle mechanics anywhere in the building. */
+  .reactionbar{
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+    background:#1d1229; border-top:1px solid var(--line); padding:12px;
+  }
+  .reactionbar .rx-label{font-size:13.5px; font-weight:700; color:var(--muted); margin-right:2px}
+  .rxbtn{position:relative; font-size:19px; padding:8px 13px; border-radius:999px}
+  .rxbtn .rxcount{font-size:13px; font-weight:800; color:var(--gold); margin-left:5px}
+  .rxbtn:disabled{opacity:.45}
+  .rxburst{position:absolute; left:50%; top:-4px; font-size:19px; pointer-events:none;
+    animation:rxBurst .9s ease-out forwards; z-index:6}
+  @keyframes rxBurst{0%{transform:translate(-50%,0) scale(.7); opacity:0}25%{opacity:1}100%{transform:translate(-50%,-44px) scale(1.25); opacity:0}}
+  .bouquets{position:absolute; left:0; right:0; bottom:30px; height:60px; pointer-events:none; z-index:6}
+  .bouquet{position:absolute; bottom:0; font-size:22px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  .bouquet.arc{animation:bouquetArc 1.1s ease-in forwards}
+  @keyframes bouquetArc{
+    0%{transform:translateY(-190px) rotate(-24deg); opacity:0}
+    18%{opacity:1}
+    70%{transform:translateY(-26px) rotate(9deg)}
+    100%{transform:translateY(0) rotate(0deg); opacity:1}}
+  .libcard .libapplause{font-size:12.5px; color:var(--gold); margin:2px 0 3px; overflow-wrap:anywhere}
+  .audline{font-size:15px; margin:4px 0}
   .mappanel{
     border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin:14px 0;
     background:
@@ -532,6 +562,8 @@
     .marquee::before, .marquee::after{animation:none !important}
     .credits .cr-roll{animation:none !important}
     .titlecard{transition:none !important}
+    .rxburst{display:none !important}
+    .bouquet.arc{animation:none !important}
   }
 </style>
 </head>
@@ -699,6 +731,7 @@
         <div class="footlights" id="footlights"></div>
         <div class="spotlight" id="spotlight"></div>
         <div class="motes" id="motes"></div>
+        <div class="bouquets" id="bouquetPile"></div>
         <div class="curtain left" id="curtainL"></div>
         <div class="curtain right" id="curtainR"></div>
         <div class="valance" id="valance"></div>
@@ -725,6 +758,9 @@
         </span>
         <button id="btnFullscreen" type="button" aria-pressed="false">⛶ Full screen</button>
       </div>
+    </div>
+    <div class="reactionbar hidden" id="reactionBar">
+      <span class="rx-label">Applaud the cast:</span>
     </div>
     <div class="mappanel hidden" id="stageMapPanel">
       <h2>🗺 The Theater Map</h2>
@@ -866,6 +902,16 @@
       with everyone in the production.</p>
       <div id="mentorNotesList"></div>
       <p class="small" id="mentorNotesEmpty">No mentor notes yet. When your mentor leaves one, it will be waiting here.</p>
+    </div>
+
+    <div class="card" id="audienceCard">
+      <h2>🎉 Your audience</h2>
+      <p class="small">Love from the house: everything your audience has sent from the
+      public watch page and your public playbill shelf, added up. Bouquets land at the
+      cast's feet at the bows — watch for the pile in your next performance.</p>
+      <div id="audienceTotals"></div>
+      <p class="small" id="audienceEmpty">No audience love yet. When someone watches a shared
+      performance and applauds, it will be waiting here.</p>
     </div>
 
     <div class="card" id="playbillCard">
@@ -1130,6 +1176,10 @@ const state = {
   playbillToken: null,
   playbillTitle: "",        // F3: the shelf's title, on a public playbill visit
   playbillItems: [],        // F3: the shelf rows (codes are lookup keys only, never shown)
+  reactions: {},            // F5: { kind: count } for the production being viewed/watched
+  reactionContext: null,    // F5: { type: "watch" } | { type: "playbill", code } | { type: "cast", code }
+  playbillPlaying: false,   // F5/F3: a playbill performance is on stage right now
+  bouquetShown: 0,          // F5: bouquets currently lying at the cast's feet
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
@@ -1422,6 +1472,33 @@ const Cloud = {
   async deleteFeedback(code, id) {
     await this.rpc("gl_delete_feedback", { p_code: code, p_id: id });
   },
+  /* F5: audience reactions. Counts live in gl_reaction_counts,
+     keyed by production; there are NO anon table policies on it
+     (a direct read returns []), so every read and tap goes
+     through the SECURITY DEFINER functions Genie added and
+     REST-verified Dec 12, 2026: gl_react (keyed by the public
+     watch token), gl_react_playbill (keyed by playbill token +
+     the shelved production's code — membership is the
+     authorization), and the three matching read functions.
+     Kinds are a fixed whitelist server-side too; a bogus token
+     or kind answers null. */
+  async reactPublic(token, kind) {
+    const r = await this.rpc("gl_react", { p_token: token, p_kind: kind });
+    return r.length && typeof r[0] === "number" ? r[0] : null;
+  },
+  async getReactionsPublic(token) {
+    return this.rpc("gl_get_reactions_public", { p_token: token });
+  },
+  async reactPlaybill(pb, code, kind) {
+    const r = await this.rpc("gl_react_playbill", { p_playbill: pb, p_code: code, p_kind: kind });
+    return r.length && typeof r[0] === "number" ? r[0] : null;
+  },
+  async getReactionsPlaybill(pb, code) {
+    return this.rpc("gl_get_reactions_playbill", { p_playbill: pb, p_code: code });
+  },
+  async getReactions(code) {
+    return this.rpc("gl_get_reactions", { p_code: code });
+  },
   async deleteTake(code, part, idx, path) {
     // F2b: a table DELETE silently no-ops without row visibility.
     // gl_delete_take removes the row as its owner and returns the
@@ -1601,6 +1678,51 @@ const Local = {
       doc.feedback = doc.feedback.filter(function (n) { return String(n.id) !== String(id); });
       this._write(code, doc);
     }
+  },
+  /* F5: rehearsal-mode reactions mirror the cloud shape in the
+     production's own local doc (doc.reactions = { kind: count }):
+     a watch/playbill page on this device applauds this device's
+     productions, and the cast reads the same totals back. */
+  _reactTo(doc, kind) {
+    if (!doc || REACTION_KINDS.indexOf(kind) < 0) return null;
+    if (!doc.reactions || typeof doc.reactions !== "object") doc.reactions = {};
+    doc.reactions[kind] = (Number(doc.reactions[kind]) || 0) + 1;
+    this._write(doc.code, doc);
+    return doc.reactions[kind];
+  },
+  _reactionRows(doc) {
+    if (!doc || !doc.reactions) return [];
+    return Object.keys(doc.reactions).filter(function (k) { return doc.reactions[k] > 0; })
+      .map(function (k) { return { kind: k, count: doc.reactions[k] }; });
+  },
+  _docByPublicToken(token) {
+    if (!token) return null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(this.PREFIX) !== 0 || k.indexOf("ghostlight:cues:") === 0) continue;
+      const doc = this._read(k.slice(this.PREFIX.length));
+      if (doc && doc.code && doc.is_public && doc.public_token === token) return doc;
+    }
+    return null;
+  },
+  async reactPublic(token, kind) {
+    return this._reactTo(this._docByPublicToken(token), kind);
+  },
+  async getReactionsPublic(token) {
+    return this._reactionRows(this._docByPublicToken(token));
+  },
+  async reactPlaybill(pb, code, kind) {
+    const doc = this._pbDoc();
+    if (!doc || doc.token !== pb || !Array.isArray(doc.codes) || doc.codes.indexOf(code) < 0) return null;
+    return this._reactTo(this._read(code), kind);
+  },
+  async getReactionsPlaybill(pb, code) {
+    const doc = this._pbDoc();
+    if (!doc || doc.token !== pb || !Array.isArray(doc.codes) || doc.codes.indexOf(code) < 0) return [];
+    return this._reactionRows(this._read(code));
+  },
+  async getReactions(code) {
+    return this._reactionRows(this._read(code));
   },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
@@ -2449,6 +2571,7 @@ function renderLibrary() {
       "<strong>“" + sc.title + "”</strong>" +
       '<div class="libstarring" data-lib-starring></div>' +
       '<div class="libmeta">' + done + " of " + total + " lines recorded" + (when ? " · " + when : "") + "</div>" +
+      '<div class="libapplause" data-lib-applause></div>' +
       '<span class="libcode">' + entry.code + "</span>" +
       (entry.isPublic ? ' <span class="libpub">Sharing on</span>' : "") +
       '<div class="row">' +
@@ -2468,8 +2591,11 @@ function renderLibrary() {
         return cleanCastName(castMap[p]) || sc.parts[p].name;
       }).join(" · ");
     } else if (starEl) starEl.remove();
+    const appEl = div.querySelector("[data-lib-applause]");
+    if (appEl) fillApplauseLine(appEl, entry.reactions || {});
     shelf.appendChild(div);
   });
+  refreshLibraryReactions();
   shelf.querySelectorAll("[data-lib-open]").forEach(function (b) {
     b.addEventListener("click", function () { openProduction(b.getAttribute("data-lib-open")); });
   });
@@ -2631,6 +2757,235 @@ async function deleteMentorNote(id) {
   renderMentorNotes();
   toast("Note deleted.");
 }
+
+
+/* ================================================================
+   Audience reactions (F5)
+   Viewers on the public watch page and on playbill playback can
+   applaud the cast: five buttons (clap, heart, star, laugh,
+   bouquet) with live counts, backed by gl_reaction_counts through
+   the keyed reaction functions (see Cloud/Local above). A tap is
+   friendly, not fortified: a soft per-device cap (~99 per kind
+   per production, remembered in localStorage) and a short
+   cooldown are all that stand between a fan and the button.
+   Bouquets are special: at the Bravo finale on a watch/playbill
+   page, the accumulated bouquets arc onto the stage and land at
+   the actors' feet — and the cast's own performance-mode finale
+   replays their pile the same way. Stretch, taken because it
+   came free: a fresh clap during a watch-page Bravo finale
+   swells the applause once more. This audience only brings
+   love — there is no heckle button anywhere in the building.
+   ================================================================ */
+const REACTIONS = [
+  { kind: "clap",    emoji: "👏", label: "claps" },
+  { kind: "heart",   emoji: "❤️", label: "hearts" },
+  { kind: "star",    emoji: "⭐", label: "stars" },
+  { kind: "laugh",   emoji: "😂", label: "laughs" },
+  { kind: "bouquet", emoji: "💐", label: "bouquets" }
+];
+const REACTION_KINDS = REACTIONS.map(function (r) { return r.kind; });
+const REACTION_CAP = 99, REACTION_COOLDOWN_MS = 400;
+const reactionCooldowns = {};
+let lastFinaleSwell = 0;
+function reactionDef(kind) { return REACTIONS.find(function (r) { return r.kind === kind; }) || REACTIONS[0]; }
+function reactionsFromRows(rows) {
+  const out = {};
+  (Array.isArray(rows) ? rows : []).forEach(function (r) {
+    if (r && REACTION_KINDS.indexOf(r.kind) >= 0) out[r.kind] = Number(r.count) || 0;
+  });
+  return out;
+}
+function reactionCount(kind) { return Number(state.reactions[kind]) || 0; }
+function reactionScopeKey() {
+  const c = state.reactionContext;
+  if (!c) return "";
+  if (c.type === "watch") return "watch:" + state.watchToken;
+  if (c.type === "playbill") return "playbill:" + state.playbillToken + ":" + c.code;
+  return "";
+}
+function reactionUsedMap() {
+  try { return JSON.parse(localStorage.getItem("ghostlight:reacted:" + reactionScopeKey()) || "{}") || {}; }
+  catch (e) { return {}; }
+}
+function reactionUsed(kind) { return Number(reactionUsedMap()[kind]) || 0; }
+function bumpReactionUsed(kind) {
+  try {
+    const m = reactionUsedMap(); m[kind] = reactionUsed(kind) + 1;
+    localStorage.setItem("ghostlight:reacted:" + reactionScopeKey(), JSON.stringify(m));
+  } catch (e) {}
+}
+async function loadReactions() {
+  const c = state.reactionContext;
+  if (!c) { state.reactions = {}; return; }
+  try {
+    let rows = [];
+    if (c.type === "watch") rows = await Store().getReactionsPublic(state.watchToken);
+    else if (c.type === "playbill") rows = await Store().getReactionsPlaybill(state.playbillToken, c.code);
+    else if (c.type === "cast") rows = await Store().getReactions(c.code);
+    state.reactions = reactionsFromRows(rows);
+  } catch (e) { state.reactions = {}; }
+  renderReactionBar();
+  renderAudience();
+  if (c.type === "cast") syncLibraryReactions(c.code);
+}
+function reactionBarVisible() {
+  return state.watchMode || (state.playbillMode && state.playbillPlaying);
+}
+function renderReactionBar() {
+  const bar = $("reactionBar");
+  if (!bar) return;
+  if (!reactionBarVisible()) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  bar.innerHTML = "";
+  const label = document.createElement("span");
+  label.className = "rx-label";
+  label.textContent = "Applaud the cast:";
+  bar.appendChild(label);
+  REACTIONS.forEach(function (r) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "rxbtn";
+    b.setAttribute("data-react", r.kind);
+    b.setAttribute("aria-label", "Send a " + r.kind);
+    b.appendChild(document.createTextNode(r.emoji));
+    const cnt = document.createElement("span");
+    cnt.className = "rxcount";
+    cnt.setAttribute("data-rxcount", r.kind);
+    cnt.textContent = String(reactionCount(r.kind));
+    b.appendChild(cnt);
+    if (reactionUsed(r.kind) >= REACTION_CAP) b.disabled = true;
+    b.addEventListener("click", function () { sendReaction(r.kind, b); });
+    bar.appendChild(b);
+  });
+}
+function renderAudience() {
+  const box = $("audienceTotals"), empty = $("audienceEmpty");
+  if (!box) return;
+  box.innerHTML = "";
+  let any = false;
+  REACTIONS.forEach(function (r) {
+    const n = reactionCount(r.kind);
+    if (!n) return;
+    any = true;
+    const line = document.createElement("p");
+    line.className = "audline";
+    line.setAttribute("data-aud-kind", r.kind);
+    line.textContent = r.emoji + " " + n + " " + r.label;
+    box.appendChild(line);
+  });
+  if (empty) empty.textContent = any ? "" :
+    "No audience love yet. When someone watches a shared performance and applauds, it will be waiting here.";
+}
+function burstEmoji(btn, emoji) {
+  if (!btn || prefersReducedMotion()) return;
+  const s = document.createElement("span");
+  s.className = "rxburst";
+  s.textContent = emoji;
+  btn.appendChild(s);
+  setTimeout(function () { s.remove(); }, 950);
+}
+async function sendReaction(kind, btn) {
+  const c = state.reactionContext;
+  if (!c || (c.type !== "watch" && c.type !== "playbill")) return;
+  const now = Date.now();
+  if (reactionCooldowns[kind] && now - reactionCooldowns[kind] < REACTION_COOLDOWN_MS) return;
+  if (reactionUsed(kind) >= REACTION_CAP) { if (btn) btn.disabled = true; toast("That's a whole bouquet of love already — thank you!", true); return; }
+  reactionCooldowns[kind] = now;
+  let n = null;
+  try {
+    n = c.type === "watch"
+      ? await Store().reactPublic(state.watchToken, kind)
+      : await Store().reactPlaybill(state.playbillToken, c.code, kind);
+  } catch (e) { n = null; }
+  if (typeof n !== "number") { toast("That one didn't reach the stage — the link may be off.", true); return; }
+  bumpReactionUsed(kind);
+  state.reactions[kind] = n;
+  renderReactionBar();
+  burstEmoji(document.querySelector('[data-react="' + kind + '"]'), reactionDef(kind).emoji);
+  if (kind === "bouquet" && state.playing && state.playPhase === "finale") renderBouquetPile(n, true);
+  // Stretch: a fresh clap while the bows are on swells the room.
+  if (kind === "clap" && state.playing && state.playPhase === "finale" && now - lastFinaleSwell > 4000) {
+    lastFinaleSwell = now;
+    applause();
+  }
+}
+function renderBouquetPile(total, animateNew) {
+  const box = $("bouquetPile");
+  if (!box) return;
+  const show = Math.min(Math.max(Number(total) || 0, 0), 14);
+  box.innerHTML = "";
+  for (let i = 0; i < show; i++) {
+    const b = document.createElement("span");
+    b.className = "bouquet" + (animateNew && i === show - 1 ? " arc" : "");
+    b.textContent = "💐";
+    b.style.left = (8 + (show === 1 ? 42 : (i * 84 / Math.max(show - 1, 1)))) + "%";
+    box.appendChild(b);
+  }
+  state.bouquetShown = show;
+}
+function showFinaleBouquets() {
+  // The pile is the audience's accumulated bouquets, replayed at
+  // the bows — on watch/playbill pages and in the cast's own
+  // performance alike (their context carries the same totals).
+  if (!state.reactionContext) return;
+  const n = reactionCount("bouquet");
+  if (n > 0) renderBouquetPile(n, true);
+}
+function clearBouquetPile() {
+  const box = $("bouquetPile");
+  if (box) box.innerHTML = "";
+  state.bouquetShown = 0;
+}
+/* The library poster remembers a production's reaction totals
+   (refreshed when the production opens and by the shelf sweep
+   below), so its applause line is there even between visits. */
+function syncLibraryReactions(code) {
+  const list = libraryRead();
+  let changed = false;
+  list.forEach(function (e) {
+    if (e.code !== code) return;
+    const snap = {};
+    REACTION_KINDS.forEach(function (k) { if (reactionCount(k)) snap[k] = reactionCount(k); });
+    if (JSON.stringify(e.reactions || {}) !== JSON.stringify(snap)) { e.reactions = snap; changed = true; }
+  });
+  if (changed) libraryWrite(list);
+}
+let libraryReactionSweep = false;
+async function refreshLibraryReactions() {
+  if (libraryReactionSweep || state.mode !== "cloud") return;
+  const list = libraryRead();
+  if (!list.length) return;
+  libraryReactionSweep = true;
+  try {
+    for (const e of list) {
+      let rows = [];
+      try { rows = await Cloud.getReactions(e.code); } catch (err) { continue; }
+      const map = reactionsFromRows(rows);
+      const snap = {};
+      REACTION_KINDS.forEach(function (k) { if (map[k]) snap[k] = map[k]; });
+      if (JSON.stringify(e.reactions || {}) !== JSON.stringify(snap)) {
+        e.reactions = snap;
+        const el = document.querySelector('[data-lib-code="' + e.code + '"] [data-lib-applause]');
+        if (el) fillApplauseLine(el, snap);
+      }
+    }
+    libraryWrite(libraryRead().map(function (cur) {
+      const upd = list.find(function (e) { return e.code === cur.code; });
+      return upd ? Object.assign({}, cur, { reactions: upd.reactions }) : cur;
+    }));
+  } finally { libraryReactionSweep = false; }
+}
+function fillApplauseLine(el, reactions) {
+  const parts = [];
+  REACTIONS.forEach(function (r) {
+    const n = reactions && reactions[r.kind] ? Number(reactions[r.kind]) : 0;
+    if (n) parts.push(r.emoji + " " + n);
+  });
+  if (!parts.length) { el.remove(); return false; }
+  el.textContent = "Audience: " + parts.join(" · ");
+  return true;
+}
+window.__glReactions = function () { return Object.assign({}, state.reactions); };
 
 /* ================================================================
    Public playbills (F3) — the device side.
@@ -2805,6 +3160,11 @@ async function openProduction(code, preselectPart) {
   renderShare();
   renderMentorShare();
   renderMentorNotes();
+  state.reactionContext = { type: "cast", code: code };
+  state.reactions = {};
+  renderReactionBar();
+  renderAudience();
+  loadReactions();
   libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
   window.scrollTo(0, 0);
 }
@@ -3229,6 +3589,7 @@ function clearStageFx() {
   hideTitleCard();
   hideCredits();
   clearBravoMotes();
+  clearBouquetPile();
   if (state.view3d) { state.view3d.clearSpeaking(); state.view3d.showBravo(false); }
   setCaption("");
 }
@@ -3532,6 +3893,7 @@ async function playScene(preView) {
       $("bravo").classList.add("on");
       showCredits();
       showBravoMotes();
+      showFinaleBouquets();
       applause();
       await wait(3000);
     }
@@ -4001,7 +4363,11 @@ async function initWatch(token) {
   $("watchFlavor").textContent = sceneFlavor(SCENE);
   const n = Object.keys(takes).length;
   $("watchMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
+  state.reactionContext = { type: "watch" };
+  state.reactions = {};
   renderStage();
+  renderReactionBar();
+  loadReactions();
   window.scrollTo(0, 0);
 }
 
@@ -4206,12 +4572,21 @@ async function playFromPlaybill(code) {
   $("pbPlayFlavor").textContent = sceneFlavor(SCENE);
   const n = Object.keys(takes).length;
   $("pbPlayMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · from “" + state.playbillTitle + "” · Grand Theater";
+  state.playbillPlaying = true;
+  state.reactionContext = { type: "playbill", code: code };
+  state.reactions = {};
   renderStage();
+  renderReactionBar();
+  loadReactions();
   window.scrollTo(0, 0);
   playScene();
 }
 function backToPlaybillShelf() {
   stopScene(true);
+  state.playbillPlaying = false;
+  state.reactionContext = null;
+  state.reactions = {};
+  renderReactionBar();
   state.takes = {};
   $("production").classList.add("hidden");
   document.body.classList.remove("pb-playing");

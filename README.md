@@ -125,6 +125,23 @@ the feedback functions are SECURITY DEFINER rpc functions (see
 `supabase/schema.sql`); the feedback table has no direct anonymous
 access at all, and the mentor page never sees a production code.
 
+**Audience reactions** — viewers on a public watch page and on
+playbill playback can applaud the cast: five buttons (👏 ❤️ ⭐ 😂 💐)
+under the stage, with live counts. A tap is friendly, not
+fortified — a soft per-device cap (99 per kind per production) and
+a short cooldown — and the counts live server-side in
+`gl_reaction_counts`, reached only through the keyed reaction
+functions (`gl_react` by watch token, `gl_react_playbill` by shelf
+membership, and the matching read functions; a bogus token or
+kind is refused, and the table itself has no direct anonymous
+access). Bouquets are special: at the Bravo finale they arc onto
+the stage and land at the cast's feet, the pile grows with the
+count, and the cast's own performance finale replays the pile
+their audience has built. Inside the production, a **Your
+audience** card shows the totals, and library posters carry a
+small applause line when counts exist. This audience only brings
+love — there are no heckle mechanics anywhere.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, and Seaside Boardwalk. The scenery

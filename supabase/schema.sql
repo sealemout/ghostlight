@@ -435,3 +435,47 @@ grant execute on function public.gl_delete_feedback(text, bigint)          to an
 drop policy if exists "gl prod anon read"  on public.gl_productions;
 drop policy if exists "gl takes anon read" on public.gl_takes;
 drop policy if exists "gl cues anon read"  on public.gl_cues;
+
+-- ================================================================
+-- Audience reactions (F5, live Dec 12, 2026).
+-- Counts live in gl_reaction_counts (production_code + kind ->
+-- count), with NO anon table policies at all (a direct table
+-- read returns []), so reactions can neither be enumerated nor
+-- reached except through the SECURITY DEFINER functions below.
+-- Genie added the table and the five functions Dec 12, 2026 and
+-- REST-verified them; this pass re-verified them live before
+-- building: gl_react with a live public token returns the new
+-- count (a bouquet react returns 1), a bogus token or a bogus
+-- kind returns null, gl_react_playbill answers only while the
+-- production sits on that playbill's shelf, and the three read
+-- functions (gl_get_reactions by production code,
+-- gl_get_reactions_public by watch token,
+-- gl_get_reactions_playbill by playbill token + code) read the
+-- same totals back both ways. Kinds are a fixed whitelist in
+-- the functions: clap, heart, star, laugh, bouquet. (The A4
+-- mood kinds mood1..mood5 were widened into the same whitelist
+-- by Genie the same morning for a later pass.)
+-- ================================================================
+create table if not exists public.gl_reaction_counts (
+  production_code text not null references public.gl_productions(code) on delete cascade,
+  kind            text not null,
+  count           int  not null default 0,
+  primary key (production_code, kind)
+);
+alter table public.gl_reaction_counts enable row level security;
+-- No anon policies on gl_reaction_counts, on purpose: functions only.
+
+-- Function shapes as live-verified (exact definitions are in the
+-- live project): gl_react(p_token text, p_kind text) returns the
+-- new count for the production whose public watch token matches
+-- (and which is public), or null; gl_react_playbill(p_playbill
+-- text, p_code text, p_kind text) does the same keyed by shelf
+-- membership; gl_get_reactions(p_code text),
+-- gl_get_reactions_public(p_token text), and
+-- gl_get_reactions_playbill(p_playbill text, p_code text)
+-- return (kind, count) rows.
+grant execute on function public.gl_react(text, text)                    to anon;
+grant execute on function public.gl_react_playbill(text, text, text)     to anon;
+grant execute on function public.gl_get_reactions(text)                  to anon;
+grant execute on function public.gl_get_reactions_public(text)           to anon;
+grant execute on function public.gl_get_reactions_playbill(text, text)   to anon;

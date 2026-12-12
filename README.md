@@ -146,6 +146,19 @@ payload as the blocking — no extra storage. They are labeled
 mentor's notes live in their separate **Notes from your
 mentor** card and are a different thing.
 
+**The sync badge** — every production states its storage
+plainly, at a glance, on the production screen and on its
+library poster: **☁ Saved with the theater** when its lines
+live in the cloud for the whole cast to hear, **📱 On this
+phone only** in rehearsal mode, **⏳ Saving with the
+theater…** while a take is on its way, and **⚠ Not yet saved
+with the theater** when a take hasn't reached the cloud. A
+take that fails to save is never thrown away — it stays on
+the phone, still plays there, and the badge offers a **Try
+saving again** button; leaving a production with unsaved
+lines asks first, so nobody loses work without understanding
+why.
+
 **Share with the world** — every production carries a sharing
 switch, **off by default**, with plain wording about what public
 sharing means: anyone with the public watch link — anyone at all —

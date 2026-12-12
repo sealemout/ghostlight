@@ -43,6 +43,31 @@
   }
   .modebadge.cloud{color:#0e2410; background:var(--ok); border-color:var(--ok)}
   .modebadge.local{color:#2a1a05; background:var(--gold); border-color:var(--gold)}
+  /* ---------- the sync badge (sync badge pass) ----------
+     Every production states its storage plainly, at a glance:
+     saved with the theater (cloud), on this phone only (local
+     rehearsal mode), saving… while a take is on its way, and
+     not yet saved when a take hasn't reached the theater. The
+     same badge rides on the production's library poster, so
+     nobody loses work without understanding why. */
+  .syncrow{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px}
+  .syncbadge{display:inline-flex; align-items:center; gap:8px; font-size:13.5px; font-weight:800;
+    letter-spacing:.3px; padding:6px 12px; border-radius:999px; border:1px solid var(--line); color:var(--muted)}
+  .syncbadge .syncdot{width:10px; height:10px; border-radius:50%; background:var(--muted); flex:0 0 auto}
+  .syncbadge.sync-cloud{color:#0e2410; background:var(--ok); border-color:var(--ok)}
+  .syncbadge.sync-cloud .syncdot{background:#0e2410}
+  .syncbadge.sync-local{color:#2a1a05; background:var(--gold); border-color:var(--gold)}
+  .syncbadge.sync-local .syncdot{background:#2a1a05}
+  .syncbadge.sync-saving{color:#ffe1a1; background:#3a2a10; border-color:var(--gold2)}
+  .syncbadge.sync-saving .syncdot{background:var(--gold); animation:syncPulse 1s ease-in-out infinite}
+  @keyframes syncPulse{50%{opacity:.35}}
+  .syncbadge.sync-unsaved{color:#ffd7d7; background:#3d1420; border-color:var(--bad)}
+  .syncbadge.sync-unsaved .syncdot{background:var(--bad)}
+  .libcard .libsync{font-size:12.5px; font-weight:700; margin:2px 0 3px}
+  .libcard .libsync.sync-cloud{color:var(--ok)}
+  .libcard .libsync.sync-local{color:var(--gold)}
+  .libcard .libsync.sync-saving{color:#ffe1a1}
+  .libcard .libsync.sync-unsaved{color:var(--bad)}
   .banner{
     border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
     border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0;
@@ -691,6 +716,7 @@
     .titlecard{transition:none !important}
     .rxburst{display:none !important}
     .bouquet.arc{animation:none !important}
+    .syncbadge.sync-saving .syncdot{animation:none !important}
     .meter-needle{transition:none !important}
     .mood-face{transition:none !important}
     .mood-face.morph{animation:none !important}
@@ -832,6 +858,11 @@
         <button class="small ghost" id="btnLeave">Leave production</button>
       </div>
       <p class="small" id="prodMeta"></p>
+      <div class="syncrow">
+        <span class="syncbadge sync-local" id="syncBadge" data-sync-state="local"><span class="syncdot"></span><span id="syncBadgeText">On this phone only</span></span>
+        <button class="small gold hidden" id="btnSyncRetry" type="button">Try saving again</button>
+      </div>
+      <p class="small" id="syncNote"></p>
     </div>
 
     <div class="card" id="watchCard">
@@ -1459,7 +1490,15 @@ const state = {
   rehearsalMode: "full",
   rehearsalPart: null,
   rehearsalPartner: null,
-  rehearsalPlayed: []       // P2: { line, part, audible, at } for the running show
+  rehearsalPlayed: [],      // P2: { line, part, audible, at } for the running show
+  // The sync badge: how many take saves are in flight right
+  // now, and which takes haven't reached their storage yet.
+  // A take that fails to save is KEPT in state.takes (it plays
+  // on this phone) and listed here, so the badge can say plainly
+  // that it is not yet saved — nobody loses work silently.
+  syncPending: 0,           // take saves/deletes in flight
+  syncUnsaved: {},          // takeKey -> { blob, url, mimeType } kept on this phone only
+  syncDeletes: []           // [{ part, idx }] deletions that haven't landed yet
 };
 const $ = (id) => document.getElementById(id);
 const takeKey = (part, idx) => part + ":" + idx;
@@ -2022,6 +2061,123 @@ const Local = {
   }
 };
 const Store = () => (state.mode === "cloud" ? Cloud : Local);
+
+/* ================================================================
+   The sync badge — every production states its storage plainly.
+   Three steady states in house language, derived from the
+   cloud/local mode and the take-upload state:
+     "cloud"   — Saved with the theater: lines live in the cloud,
+                 and castmates with the code can hear them.
+     "local"   — On this phone only: rehearsal mode; nothing has
+                 left this device.
+     "saving"  — Saving with the theater…: a take is in flight.
+     "unsaved" — Not yet saved with the theater: a take (or a
+                 deletion) hasn't reached the theater. The take
+                 itself is kept in state.takes on this phone, so
+                 it still plays here; the badge, its note, and a
+                 "Try saving again" button say exactly that, in
+                 the production card and on the library poster.
+   No schema change: this is all read off the mode plus the
+   in-flight / failed saves this client already knows about.
+   ================================================================ */
+function syncUnsavedCount() {
+  return Object.keys(state.syncUnsaved).length + state.syncDeletes.length;
+}
+function syncStateName() {
+  if (state.mode === "cloud" && state.syncPending > 0) return "saving";
+  if (state.mode === "cloud" && syncUnsavedCount() > 0) return "unsaved";
+  if (state.mode !== "cloud" && syncUnsavedCount() > 0) return "unsaved";
+  return state.mode === "cloud" ? "cloud" : "local";
+}
+function syncLabel(st) {
+  if (st === "cloud") return "☁ Saved with the theater";
+  if (st === "saving") return "⏳ Saving with the theater…";
+  if (st === "unsaved") return state.mode === "cloud" ? "⚠ Not yet saved with the theater" : "⚠ Not yet saved on this phone";
+  return "📱 On this phone only";
+}
+function syncNoteText(st) {
+  const n = syncUnsavedCount();
+  if (st === "cloud") return "Every line recorded here is saved with the theater — castmates with the code can open this production from their own phones and hear them.";
+  if (st === "saving") return "A line is on its way to the theater right now — give it a moment before you close the page.";
+  if (st === "unsaved") return n + (n === 1 ? " line hasn't" : " lines haven't") + (state.mode === "cloud"
+    ? " reached the theater yet. It is kept on this phone — you can hear it here, but castmates can't hear it yet. Keep this page open and tap “Try saving again”."
+    : " been saved on this phone yet. It is being held in this page for now — keep the page open and tap “Try saving again”.");
+  return "This production lives on this phone only (rehearsal mode). Castmates on other phones can't open it, and its lines stay here — export a performance file from the Share card to keep them safe.";
+}
+function renderSync() {
+  const st = syncStateName();
+  const badge = $("syncBadge"), txt = $("syncBadgeText"), note = $("syncNote"), retry = $("btnSyncRetry");
+  if (badge) {
+    badge.className = "syncbadge sync-" + st;
+    badge.setAttribute("data-sync-state", st);
+  }
+  if (txt) txt.textContent = syncLabel(st);
+  if (note) note.textContent = syncNoteText(st);
+  if (retry) retry.classList.toggle("hidden", st !== "unsaved");
+  // The library poster for THIS production carries the same
+  // badge: stamp the entry, and let the shelf re-render (it is
+  // on the landing page, hidden while a production is open).
+  if (state.production && state.production.code) {
+    const list = libraryRead();
+    for (const e of list) {
+      if (e.code === state.production.code && e.sync !== st) { e.sync = st; libraryWrite(list); }
+    }
+    renderLibrary();
+  }
+}
+function syncTakeStart() { state.syncPending++; renderSync(); }
+function syncTakeSaved(key) {
+  state.syncPending = Math.max(0, state.syncPending - 1);
+  if (key) delete state.syncUnsaved[key];
+  renderSync();
+}
+function syncTakeFailed(key, take) {
+  state.syncPending = Math.max(0, state.syncPending - 1);
+  if (key && take) state.syncUnsaved[key] = take;
+  renderSync();
+}
+async function retrySync() {
+  if (!state.production) return;
+  const code = state.production.code;
+  const keys = Object.keys(state.syncUnsaved);
+  for (const key of keys) {
+    const take = state.syncUnsaved[key];
+    if (!take || !take.blob) { delete state.syncUnsaved[key]; continue; }
+    const parts = key.split(":");
+    const part = parts[0], idx = parseInt(parts[1], 10);
+    state.syncPending++; renderSync();
+    try {
+      await Store().saveTake(code, part, idx, take.blob);
+      delete state.syncUnsaved[key];
+    } catch (e) { /* still unsaved — the badge keeps saying so */ }
+    state.syncPending = Math.max(0, state.syncPending - 1);
+  }
+  const dels = state.syncDeletes.slice();
+  state.syncDeletes = [];
+  for (const d of dels) {
+    state.syncPending++; renderSync();
+    try { await Store().deleteTake(code, d.part, d.idx); }
+    catch (e) { state.syncDeletes.push(d); }
+    state.syncPending = Math.max(0, state.syncPending - 1);
+  }
+  renderSync();
+  if (state.production) libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
+  toast(syncUnsavedCount() === 0
+    ? "Saved — everything has reached " + (state.mode === "cloud" ? "the theater." : "this phone.")
+    : "Still not saved — the badge at the top of the production says which lines are waiting.", syncUnsavedCount() !== 0);
+}
+window.__glSync = function () {
+  return {
+    mode: state.mode,
+    state: syncStateName(),
+    pending: state.syncPending,
+    unsaved: Object.keys(state.syncUnsaved),
+    deletes: state.syncDeletes.map(function (d) { return d.part + ":" + d.idx; }),
+    badge: ($("syncBadgeText") ? $("syncBadgeText").textContent : ""),
+    note: ($("syncNote") ? $("syncNote").textContent : ""),
+    library: libraryRead().map(function (e) { return { code: e.code, sync: e.sync || null }; })
+  };
+};
 
 /* ================================================================
    Direction — "Direct your show."
@@ -3098,6 +3254,7 @@ function libraryRemember(code, sceneId, recorded) {
   if (typeof recorded === "number") entry.lines = recorded;
   if (state.production && state.production.code === code) {
     entry.isPublic = !!state.isPublic;
+    entry.sync = syncStateName();
     // M1: the shelf poster carries the production's starring
     // line, so the device remembers its cast names alongside.
     if (state.cues && state.cues.cast && Object.keys(state.cues.cast).length) entry.cast = Object.assign({}, state.cues.cast);
@@ -3132,6 +3289,7 @@ function renderLibrary() {
       "<strong>“" + sc.title + "”</strong>" +
       '<div class="libstarring" data-lib-starring></div>' +
       '<div class="libmeta">' + done + " of " + total + " lines recorded" + (when ? " · " + when : "") + "</div>" +
+      '<div class="libsync" data-lib-sync></div>' +
       '<div class="libapplause" data-lib-applause></div>' +
       '<span class="libcode">' + entry.code + "</span>" +
       (entry.isPublic ? ' <span class="libpub">Sharing on</span>' : "") +
@@ -3152,6 +3310,16 @@ function renderLibrary() {
         return cleanCastName(castMap[p]) || sc.parts[p].name;
       }).join(" · ");
     } else if (starEl) starEl.remove();
+    // The sync badge, on the poster too: the entry's stamped
+    // state when it has one (the current production stamps it
+    // live), otherwise the mode this device is in right now.
+    const syncEl = div.querySelector("[data-lib-sync]");
+    if (syncEl) {
+      const st = entry.sync || (state.mode === "cloud" ? "cloud" : "local");
+      syncEl.className = "libsync sync-" + st;
+      syncEl.setAttribute("data-sync-state", st);
+      syncEl.textContent = syncLabel(st);
+    }
     const appEl = div.querySelector("[data-lib-applause]");
     if (appEl) fillApplauseLine(appEl, entry.reactions || {});
     shelf.appendChild(div);
@@ -4577,11 +4745,10 @@ async function openProduction(code, preselectPart) {
   let savedStage = null;
   try { savedStage = localStorage.getItem("ghostlight:stage:" + code); } catch (e) {}
   state.stage = STAGES[savedStage] ? savedStage : "grand";
+  state.syncPending = 0; state.syncUnsaved = {}; state.syncDeletes = [];
   $("prodCode").textContent = code;
   $("scriptTitle").textContent = "The script — “" + SCENE.title + "”";
-  $("prodMeta").textContent = "Scene: “" + SCENE.title + "”. " + (state.mode === "cloud"
-    ? "Saved to the cloud — castmates with the code can open this production from their own phones."
-    : "Saved on this device only (rehearsal mode).");
+  $("prodMeta").textContent = "Scene: “" + SCENE.title + "”. The badge below says where this production's lines are saved.";
   $("landing").classList.add("hidden");
   $("production").classList.remove("hidden");
   try {
@@ -4600,6 +4767,7 @@ async function openProduction(code, preselectPart) {
   try { state.mentorToken = Store().getMentor ? await Store().getMentor(code) : null; }
   catch (e) { state.mentorToken = null; }
   renderAll();
+  renderSync();
   renderShare();
   renderMentorShare();
   renderMentorNotes();
@@ -4672,12 +4840,22 @@ async function toggleRecord(idx, btn) {
     const line = SCENE.lines[recLine];
     if (recBtn) { recBtn.classList.remove("recording"); recBtn.textContent = "● Record"; }
     if (blob.size < 800) { toast("That take was too short to keep — try again.", true); return; }
+    const key = takeKey(line.part, recLine);
+    const take = { blob: blob, url: URL.createObjectURL(blob), mimeType: type };
+    syncTakeStart();
     try {
       await Store().saveTake(state.production.code, line.part, recLine, blob);
-      state.takes[takeKey(line.part, recLine)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: type };
+      state.takes[key] = take;
+      syncTakeSaved(key);
       toast("Line " + (recLine + 1) + " saved for the " + PARTS[line.part].name + ".");
     } catch (e) {
-      toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
+      // The take is NOT thrown away: it stays on this phone and
+      // still plays here, and the sync badge says plainly that it
+      // hasn't reached the theater yet, with a way to retry.
+      state.takes[key] = take;
+      syncTakeFailed(key, take);
+      toast("Line " + (recLine + 1) + " couldn't be saved " + (state.mode === "cloud" ? "with the theater" : "on this phone") +
+        " (" + e.message + "). It's kept on this phone for now — the badge at the top of the production shows it as not yet saved, with a “Try saving again” button.", true, 7000);
     }
     renderCast(); renderScript(); renderPlaybill(); renderCallSheet(); renderRehearsal();
     if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
@@ -4810,8 +4988,20 @@ function playTake(idx) {
 }
 async function deleteTake(idx) {
   const line = SCENE.lines[idx];
-  try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
+  syncTakeStart();
+  try {
+    await Store().deleteTake(state.production.code, line.part, idx);
+    state.syncPending = Math.max(0, state.syncPending - 1);
+  } catch (e) {
+    // The deletion hasn't landed where the take is saved: the
+    // badge says the production is not yet saved, and the retry
+    // button carries this deletion with it.
+    state.syncPending = Math.max(0, state.syncPending - 1);
+    state.syncDeletes.push({ part: line.part, idx: idx });
+  }
   delete state.takes[takeKey(line.part, idx)];
+  delete state.syncUnsaved[takeKey(line.part, idx)];
+  renderSync();
   renderCast(); renderScript(); renderPlaybill(); renderCallSheet(); renderRehearsal();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast("Take deleted for line " + (idx + 1) + ".");
@@ -5627,12 +5817,22 @@ async function importPerformance(file) {
   let added = 0;
   for (const t of data.takes) {
     if (!PARTS[t.part] || typeof t.lineIndex !== "number" || !SCENE.lines[t.lineIndex]) continue;
+    const key = takeKey(t.part, t.lineIndex);
     try {
       const blob = await dataURLToBlob(t.audio);
-      await Store().saveTake(state.production.code, t.part, t.lineIndex, blob);
-      state.takes[takeKey(t.part, t.lineIndex)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: t.mimeType || blob.type };
+      const take = { blob: blob, url: URL.createObjectURL(blob), mimeType: t.mimeType || blob.type };
+      syncTakeStart();
+      try {
+        await Store().saveTake(state.production.code, t.part, t.lineIndex, blob);
+        syncTakeSaved(key);
+      } catch (e) {
+        // Kept on this phone and marked not yet saved, like a
+        // take recorded here — the sync badge tells the story.
+        syncTakeFailed(key, take);
+      }
+      state.takes[key] = take;
       added++;
-    } catch (e) { /* skip bad takes */ }
+    } catch (e) { /* skip takes whose audio can't be read at all */ }
   }
   // Version 2 files carry the production's direction too; v1
   // files (no cues field) simply leave this production's
@@ -5704,9 +5904,17 @@ $("btnNew").addEventListener("click", newProduction);
 $("btnJoin").addEventListener("click", joinProduction);
 $("joinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") joinProduction(); });
 $("btnCopyProd").addEventListener("click", function () { copyText(state.production.code, "Production code copied."); });
+$("btnSyncRetry").addEventListener("click", function () { retrySync(); });
 $("btnLeave").addEventListener("click", function () {
+  // Not-yet-saved takes live only in this page's memory: leaving
+  // would lose them, so say so plainly before it happens.
+  if (syncUnsavedCount() > 0) {
+    const ok = window.confirm(syncUnsavedCount() + " line(s) in this production haven't been saved yet — they're only on this phone, in this page. Leaving now will lose them. Leave anyway?");
+    if (!ok) return;
+  }
   stopScene(true);
   state.production = null; state.takes = {};
+  state.syncPending = 0; state.syncUnsaved = {}; state.syncDeletes = [];
   state.cues = null; state.dirLine = 0; state.dirPart = null;
   localStorage.removeItem("ghostlight:last");
   $("stageMapPanel").classList.add("hidden");

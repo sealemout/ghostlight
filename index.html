@@ -301,6 +301,27 @@
   select.rhsel{font:inherit; padding:7px 9px; border-radius:9px; font-size:13.5px;
     background:#160d21; color:var(--ink, #f3ead8); border:1px solid var(--line)}
   .rh-note{color:var(--muted); font-size:12.5px}
+  /* Choose-your-own-adventure (C1): the choice bar under the stage
+     and the segment headers in the rehearsal script. Big friendly
+     buttons — the room decides together. */
+  .choicebar{
+    background:#241636; border:1px solid var(--gold); border-top:0;
+    padding:14px 12px; text-align:center;
+  }
+  .choicebar .cb-kicker{font-size:12px; letter-spacing:2.5px; text-transform:uppercase; color:var(--gold); font-weight:800}
+  .choicebar .cb-prompt{font-family:Georgia, serif; font-size:19px; margin:6px 0 12px}
+  .choicebar .cb-btns{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+  .choicebar .cb-btns button{font-size:16.5px; padding:13px 20px; border-radius:14px}
+  .branchother{
+    background:#1d1229; border:1px solid var(--line); border-top:0;
+    padding:12px; text-align:center;
+  }
+  .seghead{
+    margin:16px 0 4px; padding:8px 12px; border-radius:10px;
+    background:#31204e; border:1px dashed rgba(255,207,110,.45);
+    font-weight:800; font-size:14.5px;
+  }
+  .seghead .segvia{display:block; font-weight:600; font-size:12.5px; color:var(--muted); margin-top:2px}
   /* ---------- cast & script ---------- */
   .castgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
   .partcard{border:1px solid var(--line); border-radius:14px; padding:10px; background:#241636}
@@ -959,6 +980,15 @@
         <button id="btnFullscreen" type="button" aria-pressed="false">⛶ Full screen</button>
       </div>
     </div>
+    <div class="choicebar hidden" id="choiceBar" role="group" aria-label="Choose what happens next">
+      <div class="cb-kicker">✦ The story pauses — you choose ✦</div>
+      <div class="cb-prompt" id="choicePrompt"></div>
+      <div class="cb-btns" id="choiceBtns"></div>
+    </div>
+    <div class="branchother hidden" id="branchOther">
+      <span class="small" id="branchOtherText"></span><br>
+      <button class="gold" id="btnBranchOther" type="button" style="margin-top:8px">↩ See the other way</button>
+    </div>
     <div class="reactionbar hidden" id="reactionBar">
       <span class="rx-label">Applaud the cast:</span>
     </div>
@@ -1413,6 +1443,82 @@ const SCENES = {
       { part: "star", text: "Then it's settled! Group twinkle on three. One… two… three!" },
       { part: "sun",  text: "Same time tomorrow, Moon. You keep the night, I'll keep the day — and we'll wave at dusk, right in the middle." }
     ]
+  },
+  "owl-chimney": {
+    id: "owl-chimney",
+    title: "The Owl in the Chimney",
+    label: "One act · The Owl in the Chimney",
+    act: "One act",
+    flavor: "A choose-your-own-adventure: an owl in the chimney, a rat looking for shelter — and the room decides what happens.",
+    blurb: "A choose-your-own-adventure — an owl is roosting in a chimney and a roof rat (a neighbor, not a villain) is looking for shelter. Three choices, two endings. Five parts, twenty-four lines across every path.",
+    branching: true,
+    parts: {
+      owl:     { name: "The Owl",     color: "#c9a86a", costume: "soft feathers, big round eyes & a very serious hoot" },
+      rat:     { name: "The Rat",     color: "#b9c2cc", costume: "a gray coat, pink ears & a long, polite tail" },
+      kid:     { name: "The Kid",     color: "#7ec8ff", costume: "pajamas, slippers & a flashlight" },
+      grownup: { name: "The Grown-up", color: "#ff9ff3", costume: "a warm sweater & a cooler head" },
+      builder: { name: "The Builder", color: "#ffb347", costume: "a hard hat, a tool belt & a gentle way of working" }
+    },
+    order: ["owl", "rat", "kid", "grownup", "builder"],
+    segments: [
+      { id: "start",  label: "Night noises" },
+      { id: "look",   label: "Up the ladder" },
+      { id: "hush",   label: "Leave it till morning" },
+      { id: "roof",   label: "The hole in the roof" },
+      { id: "poison", label: "The poison question" },
+      { id: "traps",  label: "The trap question" },
+      { id: "seal",   label: "Seal it — and a one-way door" },
+      { id: "wait",   label: "Waiting at dusk" },
+      { id: "rush",   label: "The rush" },
+      { id: "wild",   label: "Ending · The Wild Sky", ending: "The Wild Sky" },
+      { id: "quiet",  label: "Ending · The Quiet Sky", ending: "The Quiet Sky" }
+    ],
+    startSegment: "start",
+    next: { look: "roof", hush: "roof", poison: "quiet", traps: "seal", wait: "wild", rush: "quiet" },
+    choices: [
+      { id: "first-noise", after: "start", prompt: "Something is hooting in the chimney. What should the family do?",
+        options: [
+          { label: "Climb up and look — gently", next: "look" },
+          { label: "Leave it alone till morning", next: "hush" }
+        ] },
+      { id: "rat-choice", after: "roof", prompt: "The hole let everyone in. What should the builder do about the rat?",
+        options: [
+          { label: "Put poison out", next: "poison" },
+          { label: "Set traps outside", next: "traps" },
+          { label: "Seal it — with a one-way door", next: "seal" }
+        ] },
+      { id: "owl-choice", after: "seal", prompt: "The owl is still in the chimney. How should she come out?",
+        options: [
+          { label: "Wait and watch at dusk", next: "wait" },
+          { label: "Rush and shoo her out now", next: "rush" }
+        ] }
+    ],
+    lines: [
+      { part: "kid",     segment: "start", text: "Did you hear that? Up in the chimney — something's moving around up there." },
+      { part: "grownup", segment: "start", text: "I hear it too. Scratching… and a little hoot. Nobody panic — and nobody poke the fireplace." },
+      { part: "owl",     segment: "start", text: "Hoo. Excuse me. I did not mean to be a mystery. The chimney was warm, and the night was cold." },
+      { part: "kid",     segment: "start", text: "It's an owl! A real owl, in our chimney! What do we do?" },
+      { part: "builder", segment: "look", text: "Easy does it. I'm the builder — I look first, and I look gently. Flashlight, ladder, no reaching in." },
+      { part: "owl",     segment: "look", text: "A light! Oh — a kind face. Most people shout. You are the first roof I have ever liked." },
+      { part: "rat",     segment: "look", text: "Evening, all. I'm the rat from next door. I only came up to see what the fuss was — it's cold out here too." },
+      { part: "grownup", segment: "hush", text: "Then we leave the chimney alone tonight. Whatever's up there is scared enough without an audience." },
+      { part: "rat",     segment: "hush", text: "Evening, all. I'm the rat from next door. I heard the quiet and came to see — it's cold out here too." },
+      { part: "builder", segment: "roof", text: "Here's the story, plain as day: the chimney cap is gone and the flashing is open. That is how the owl got in — and how a rat could." },
+      { part: "kid",     segment: "roof", text: "So the hole is the problem. Not the owl. Not the rat. The hole." },
+      { part: "grownup", segment: "poison", text: "Poison? Out here, where the owl hunts? If the rat eats it, and the owl eats the rat… no. I won't trade one life for another." },
+      { part: "kid",     segment: "poison", text: "But we did leave it out last winter, before we knew. Is that why the nights went so quiet?" },
+      { part: "builder", segment: "traps", text: "Traps out here in the open? No. Outdoors they would catch whoever wandered by, and they would never close that hole. I don't trap outside — I fix buildings." },
+      { part: "rat",     segment: "traps", text: "Thank you. A trap is a door that only closes once. I would rather have a door that lets me leave." },
+      { part: "builder", segment: "seal", text: "We seal every gap but one, and on that one goes a one-way door. Out is easy. Back in is impossible. Nobody gets hurt — everybody just finds their own way home." },
+      { part: "rat",     segment: "seal", text: "Then I shall take the hollow log by the fence, thank you kindly. Dry, draft-free, and entirely mine. I choose it myself — that is the difference." },
+      { part: "owl",     segment: "seal", text: "And I shall watch from the oak while you work. Careful with my chimney, builder. I was only borrowing it." },
+      { part: "kid",     segment: "wait", text: "We wait. Chairs in the garden, cocoa going cold, eyes on the chimney. Leaving should be her idea." },
+      { part: "grownup", segment: "rush", text: "We rushed — brooms, banging, the whole silly parade. She burst out in a panic of feathers, and was gone before we could even say sorry." },
+      { part: "owl",     segment: "wild", text: "Here I go! Out at dusk, on my own wings, to my own oak. The sky is mine again, and it is loud with living things." },
+      { part: "kid",     segment: "wild", text: "The house is sealed, the rat chose the log, and the owl chose the sky. Nobody was poisoned. Nobody was trapped. The night just… works." },
+      { part: "owl",     segment: "quiet", text: "Hoo… (far away, and very faint)" },
+      { part: "kid",     segment: "quiet", text: "The house is quiet now. Too quiet. Next time, we seal the holes and let everybody choose their own way out. Next time, the sky stays wild." }
+    ]
   }
 };
 let SCENE = SCENES["oz-scarecrow"];
@@ -1424,6 +1530,93 @@ function setScene(id) {
   PARTS = SCENE.parts;
   PART_ORDER = SCENE.order;
 }
+
+/* ---------------- Branching (C1) ----------------
+   A branching scene carries segments + choices on its scene
+   definition; every line names its segment. Linear scenes have
+   neither field and play exactly as they always have. Playback
+   walks the segment graph: play a segment's lines, then either
+   follow its plain `next`, pause at its choice for the room to
+   decide, or end (an ending segment). The cast records EVERY
+   segment, so both branches of every choice exist. */
+function sceneBranches(sc) {
+  sc = sc || SCENE;
+  if (!sc || !Array.isArray(sc.segments) || !Array.isArray(sc.choices) || !sc.startSegment) return null;
+  return { segments: sc.segments, choices: sc.choices, start: sc.startSegment, next: sc.next || {} };
+}
+function segmentLines(segId) {
+  const out = [];
+  SCENE.lines.forEach(function (l, i) { if (l.segment === segId) out.push(i); });
+  return out;
+}
+function segmentMeta(segId) {
+  const b = sceneBranches(); if (!b) return null;
+  return b.segments.find(function (s) { return s.id === segId; }) || null;
+}
+function choiceAfter(segId) {
+  const b = sceneBranches(); if (!b) return null;
+  return b.choices.find(function (c) { return c.after === segId; }) || null;
+}
+function reachableEndings(fromSeg, seen) {
+  // The ending titles reachable from a segment (graph walk,
+  // cycle-safe) — used to aim "see the other way" at the road
+  // that really leads to the other ending.
+  const out = [];
+  const b = sceneBranches(); if (!b || !fromSeg) return out;
+  seen = seen || {};
+  if (seen[fromSeg]) return out;
+  seen[fromSeg] = true;
+  const meta = segmentMeta(fromSeg);
+  if (meta && meta.ending) { out.push(meta.ending); return out; }
+  const ch = choiceAfter(fromSeg);
+  if (ch) {
+    ch.options.forEach(function (o) {
+      reachableEndings(o.next, seen).forEach(function (e) { if (!out.includes(e)) out.push(e); });
+    });
+  } else if (b.next[fromSeg]) {
+    reachableEndings(b.next[fromSeg], seen).forEach(function (e) { if (!out.includes(e)) out.push(e); });
+  }
+  return out;
+}
+function showChoiceBar(choice) {
+  const bar = $("choiceBar"); if (!bar) return;
+  state.pendingChoice = choice;
+  $("choicePrompt").textContent = choice.prompt;
+  const box = $("choiceBtns");
+  box.innerHTML = "";
+  choice.options.forEach(function (o) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "lime";
+    b.setAttribute("data-choice-next", o.next);
+    b.textContent = o.label;
+    b.addEventListener("click", function () { chooseBranch(o.next); });
+    box.appendChild(b);
+  });
+  bar.classList.remove("hidden");
+}
+function hideChoiceBar() {
+  const bar = $("choiceBar"); if (bar) bar.classList.add("hidden");
+  state.pendingChoice = null;
+}
+function chooseBranch(nextSeg) {
+  if (!state.pendingChoice) return;
+  state.branchPick = nextSeg;
+  hideChoiceBar();
+}
+window.__glChoice = function () {
+  const b = sceneBranches();
+  return {
+    branching: !!b,
+    segments: b ? b.segments.map(function (s) { return s.id; }) : [],
+    choices: state.branchChoices.map(function (c) { return { choice: c.choice, picked: c.picked, next: c.next }; }),
+    playedSegments: state.branchSegments.slice(),
+    pending: state.pendingChoice ? state.pendingChoice.id : null,
+    pendingOptions: state.pendingChoice ? state.pendingChoice.options.map(function (o) { return o.next; }) : [],
+    ending: state.branchEnding,
+    otherWay: state.lastBranch ? { segment: state.lastBranch.segment, alt: state.lastBranch.alt, altLabel: state.lastBranch.altLabel } : null
+  };
+};
 
 /* ---------------- The stages ---------------- */
 const STAGES = {
@@ -1450,8 +1643,14 @@ const state = {
   playToken: 0,
   // Playback position, kept current so a 3D view that opens
   // mid-performance can be synced to the exact beat it joins.
-  playPhase: null,          // null | "ceremony" | "lines" | "finale"
+  playPhase: null,          // null | "ceremony" | "lines" | "choice" | "finale"
   playIndex: -1,            // the line currently performing
+  branchChoices: [],        // C1: the choices this performance has made [{ choice, picked, next }]
+  branchSegments: [],       // C1: the segments this performance has visited, in order
+  branchEnding: null,       // C1: the ending title this performance reached, if any
+  pendingChoice: null,      // C1: the choice currently waiting for the room's pick
+  branchPick: null,         // C1: the segment the room just picked (consumed by playScene)
+  lastBranch: null,         // C1: { segment, choice, picked, alt, altLabel, ending } for "see the other way"
   perfMode: false,          // Performance Mode of the running show
   curtainOpen: true,
   currentCaption: "",
@@ -2814,6 +3013,58 @@ function actorSVG(part) {
       '<path d="M46 72 l1.1 2.7 2.7 1.1 -2.7 1.1 -1.1 2.7 -1.1 -2.7 -2.7 -1.1 2.7 -1.1z" fill="#ffeeb0"/>' +
       '<path d="M41 106 L39 134 M59 106 L61 134" stroke="#4a3566" stroke-width="9" stroke-linecap="round"/>' +
       '<path d="M32 136 h13 M55 136 h13" stroke="#ffdf6e" stroke-width="5" stroke-linecap="round"/></svg>';
+    case "owl": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Owl">' +
+      '<path d="M34 16 L30 2 L44 10 Z M66 16 L70 2 L56 10 Z" fill="#7a5a34"/>' +
+      '<ellipse cx="50" cy="86" rx="27" ry="52" fill="#8a6538"/>' +
+      '<ellipse cx="50" cy="96" rx="17" ry="34" fill="#e8d3a8"/>' +
+      '<circle cx="50" cy="30" r="19" fill="#a97e50"/>' +
+      '<circle cx="43" cy="29" r="8.5" fill="#fdf6e0"/><circle cx="57" cy="29" r="8.5" fill="#fdf6e0"/>' +
+      '<circle cx="43" cy="29" r="4" fill="#241631"/><circle cx="57" cy="29" r="4" fill="#241631"/>' +
+      '<circle cx="44.4" cy="27.6" r="1.3" fill="#ffffff"/><circle cx="58.4" cy="27.6" r="1.3" fill="#ffffff"/>' +
+      '<path d="M46 37 L54 37 L50 42 Z" fill="#f0a832"/>' +
+      '<path d="M24 62 q-12 22 -4 44 M76 62 q12 22 4 44" stroke="#7a5a34" stroke-width="9" fill="none" stroke-linecap="round"/>' +
+      '<path d="M38 136 h10 M52 136 h10" stroke="#f0a832" stroke-width="4" stroke-linecap="round"/></svg>';
+    case "rat": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Rat">' +
+      '<path d="M66 118 q26 6 22 26 q-2 10 -14 10" stroke="#d98a9a" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="50" cy="92" rx="21" ry="42" fill="#8d99a6"/>' +
+      '<ellipse cx="50" cy="100" rx="12" ry="28" fill="#c7d0da"/>' +
+      '<circle cx="37" cy="16" r="8" fill="#8d99a6"/><circle cx="37" cy="16" r="4.5" fill="#f2b8c6"/>' +
+      '<circle cx="63" cy="16" r="8" fill="#8d99a6"/><circle cx="63" cy="16" r="4.5" fill="#f2b8c6"/>' +
+      '<ellipse cx="50" cy="30" rx="15" ry="14" fill="#aeb9c4"/>' +
+      '<circle cx="45" cy="27" r="2" fill="#241631"/><circle cx="55" cy="27" r="2" fill="#241631"/>' +
+      '<ellipse cx="50" cy="35" rx="3.4" ry="2.4" fill="#d96a84"/>' +
+      '<path d="M50 37.5 Q50 40 46.8 40.6 M50 37.5 Q50 40 53.2 40.6" stroke="#241631" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M38 33 H24 M39 37 L26 41 M62 33 H76 M61 37 L74 41" stroke="#e8eef4" stroke-width="1.3" stroke-linecap="round"/>' +
+      '<path d="M31 74 L16 92 M69 74 L84 92" stroke="#8d99a6" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M40 132 h12 M52 132 h12" stroke="#5f6b78" stroke-width="5" stroke-linecap="round"/></svg>';
+    case "kid": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Kid">' +
+      '<path d="M33 20 Q50 2 67 20 L67 24 L33 24 Z" fill="#b03047"/>' +
+      '<rect x="28" y="22" width="44" height="6" rx="3" fill="#8e2434"/>' + common.head +
+      '<path d="M37 44 L63 44 L68 104 L32 104 Z" fill="#3f7fbf"/>' +
+      '<path d="M50 44 v60" stroke="#2e5f8f" stroke-width="3"/>' +
+      '<path d="M35 52 L17 78 M65 52 L83 66" stroke="#3f7fbf" stroke-width="9" stroke-linecap="round"/>' +
+      '<rect x="80" y="56" width="7" height="14" rx="2" fill="#ffcf6e" transform="rotate(24 83 63)"/>' +
+      '<path d="M84 52 l10 -6" stroke="#ffe9a8" stroke-width="5" stroke-linecap="round" opacity=".8"/>' +
+      '<path d="M40 104 L38 132 M60 104 L62 132" stroke="#4a3566" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M30 134 h14 M56 134 h14" stroke="#fdf6e0" stroke-width="5" stroke-linecap="round"/></svg>';
+    case "grownup": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Grown-up">' +
+      '<path d="M35 20 Q50 4 65 20 L65 40 Q59 30 50 30 Q41 30 35 40 Z" fill="#3a2a1a"/>' + common.head +
+      '<path d="M35 44 L65 44 L71 112 L29 112 Z" fill="#b03068"/>' +
+      '<path d="M42 44 L50 56 L58 44" stroke="#8e2450" stroke-width="3" fill="none"/>' +
+      '<path d="M33 54 L15 82 M67 54 L85 82" stroke="#b03068" stroke-width="10" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="76" r="3" fill="#ffcf6e"/><circle cx="50" cy="90" r="3" fill="#ffcf6e"/>' +
+      '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#3c2450" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "builder": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Builder">' +
+      '<path d="M31 22 a19 15 0 0 1 38 0 Z" fill="#f0a832"/>' +
+      '<rect x="26" y="20" width="48" height="6" rx="3" fill="#d98a1f"/>' + common.head +
+      '<path d="M35 44 L65 44 L70 112 L30 112 Z" fill="#e07840"/>' +
+      '<path d="M42 44 L42 112 M58 44 L58 112" stroke="#ffcf6e" stroke-width="4"/>' +
+      '<rect x="30" y="86" width="40" height="10" fill="#6b4a2f"/>' +
+      '<rect x="36" y="88" width="7" height="6" fill="#9aa7b4"/><rect x="57" y="88" width="7" height="6" fill="#9aa7b4"/>' +
+      '<path d="M33 54 L15 80 M67 54 L84 68" stroke="#e07840" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M84 68 l8 -8" stroke="#8a6d3b" stroke-width="4" stroke-linecap="round"/><rect x="88" y="52" width="9" height="7" rx="1.5" fill="#9aa7b4" transform="rotate(40 92 55)"/>' +
+      '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#4a3a5e" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M29 142 h15 M57 142 h15" stroke="#3a2a1a" stroke-width="6" stroke-linecap="round"/></svg>';
   }
   return "";
 }
@@ -3176,7 +3427,39 @@ function renderScript() {
   list.innerHTML = "";
   const sceneNote = sceneDirNote();
   if (sceneNote) list.appendChild(buildDirNoteEl("scene", -1, sceneNote));
+  // C1: in a branching play the rehearsal list groups the lines
+  // by segment, with the choice that leads into each segment
+  // named on its header — the cast records every segment, so
+  // both branches of every choice exist.
+  const branches = sceneBranches();
+  const viaLabel = {};
+  if (branches) {
+    branches.choices.forEach(function (c) {
+      c.options.forEach(function (o) { viaLabel[o.next] = "If the room chooses “" + o.label + "”"; });
+    });
+    Object.keys(branches.next).forEach(function (from) {
+      if (!viaLabel[branches.next[from]]) viaLabel[branches.next[from]] = "The story continues…";
+    });
+  }
+  let lastSegment = null;
   SCENE.lines.forEach(function (line, i) {
+    if (branches && line.segment && line.segment !== lastSegment) {
+      lastSegment = line.segment;
+      const meta = segmentMeta(line.segment);
+      const h = document.createElement("div");
+      h.className = "seghead";
+      h.setAttribute("data-segment", line.segment);
+      const t = document.createElement("span");
+      t.textContent = (meta && meta.ending ? "🌙 " : "🎬 ") + (meta ? meta.label : line.segment);
+      h.appendChild(t);
+      if (viaLabel[line.segment] && line.segment !== branches.start) {
+        const v = document.createElement("span");
+        v.className = "segvia";
+        v.textContent = viaLabel[line.segment];
+        h.appendChild(v);
+      }
+      list.appendChild(h);
+    }
     const has = !!state.takes[takeKey(line.part, i)];
     const div = document.createElement("div");
     div.className = "line" + (line.part === state.myPart ? " mine" : "");
@@ -4543,6 +4826,21 @@ async function importShelfFile(file) {
     toast("That file has no playable lines — nothing was added.", true);
     return;
   }
+  // C1: a branching performance file carries its story structure.
+  // A malformed branches field refuses the file kindly; a file
+  // with no branches field (every v1/v2 file before C1) imports
+  // exactly as before — playback uses the scene's own structure.
+  let fileBranches = null;
+  if (data.branches != null) {
+    const b = data.branches;
+    if (!b || typeof b !== "object" || !Array.isArray(b.segments) || !Array.isArray(b.choices) ||
+        typeof b.start !== "string" || !Array.isArray(b.lineSegments)) {
+      impShelfMsg("That performance file's story choices couldn't be read, so nothing was added.");
+      toast("That file's story choices couldn't be read — nothing was added.", true);
+      return;
+    }
+    fileBranches = b;
+  }
   const stage = STAGES[data.stage] ? data.stage : (STAGES[data.stageId] ? data.stageId : null);
   const date = (typeof data.exportedAt === "string" && data.exportedAt) || new Date().toISOString();
   // The file's cast names (M1 data rides in v2 cues) — cleaned
@@ -4561,6 +4859,7 @@ async function importShelfFile(file) {
   const record = {
     id: id, sceneId: sc.id, stage: stage, date: date,
     cues: (data.cues && typeof data.cues === "object") ? data.cues : null,
+    branches: fileBranches,
     takes: validTakes
   };
   try { await impDbPut(record); }
@@ -5524,7 +5823,7 @@ function chooseView(v) {
   else detachView3D();
 }
 
-async function playScene(preView) {
+async function playScene(preView, branchOpts) {
   if (state.playing) return;
   const recorded = SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
   if (!recorded) {
@@ -5534,6 +5833,29 @@ async function playScene(preView) {
   }
   primeAudio();
   state.playing = true;
+  // C1: build tonight's walk through the story. A linear scene's
+  // plan is every line in order, exactly as always. A branching
+  // scene's plan grows as the room chooses: it starts as the
+  // opening segment's lines and each choice (or plain `next`)
+  // appends the next segment. branchOpts (from "see the other
+  // way") can start mid-story and force one choice.
+  const branches = sceneBranches();
+  const plan = [];
+  let planSegment = null;
+  if (branches) {
+    planSegment = (branchOpts && branchOpts.startSegment && segmentMeta(branchOpts.startSegment))
+      ? branchOpts.startSegment : branches.start;
+    segmentLines(planSegment).forEach(function (ix) { plan.push(ix); });
+  } else {
+    SCENE.lines.forEach(function (l, i) { plan.push(i); });
+  }
+  const forcedChoices = (branchOpts && branchOpts.force) || {};
+  state.branchChoices = [];
+  state.branchSegments = branches ? [planSegment] : [];
+  state.branchEnding = null;
+  state.lastBranch = null;
+  hideChoiceBar();
+  const bo = $("branchOther"); if (bo) bo.classList.add("hidden");
   state.rehearsalPlayed = []; // P2: this show's line-by-line audibility log
   state.lastGazette = null; // A3: tonight's rave is filed fresh at the bows
   const gc = $("gazetteCard"); if (gc) gc.classList.add("hidden");
@@ -5588,8 +5910,9 @@ async function playScene(preView) {
     await wait(perf ? 2000 : 1400); if (!alive()) return;
     hideTitleCard();
     state.playPhase = "lines";
-    for (let i = 0; i < SCENE.lines.length; i++) {
+    for (let pi = 0; pi < plan.length; pi++) {
       if (!alive()) return;
+      const i = plan[pi];
       const line = SCENE.lines[i];
       state.playIndex = i;
       PART_ORDER.forEach(function (p) {
@@ -5602,7 +5925,7 @@ async function playScene(preView) {
         // 3D director's camera can hold a two-shot or time its
         // drift. (Notification only — line order is untouched.)
         if (state.view3d.setUpNext) {
-          const nx = i + 1 < SCENE.lines.length ? PART_ORDER.indexOf(SCENE.lines[i + 1].part) : -1;
+          const nx = pi + 1 < plan.length ? PART_ORDER.indexOf(SCENE.lines[plan[pi + 1]].part) : -1;
           try { state.view3d.setUpNext(nx); } catch (e) {}
         }
         state.view3d.setSpeaking(PART_ORDER.indexOf(line.part));
@@ -5635,8 +5958,68 @@ async function playScene(preView) {
         }, 820);
         await wait(1400);
       }
+      // C1: at a segment's end, walk the story graph — pause for
+      // the room's choice, follow a plain `next`, or arrive at
+      // an ending. Linear scenes never enter here.
+      if (branches && pi === plan.length - 1) {
+        const meta = segmentMeta(planSegment);
+        if (meta && meta.ending) {
+          state.branchEnding = meta.ending;
+        } else {
+          const choice = choiceAfter(planSegment);
+          let nextSeg = null;
+          if (choice) {
+            const forced = forcedChoices[choice.id];
+            const forcedOpt = forced ? choice.options.find(function (o) { return o.next === forced; }) : null;
+            if (forcedOpt) {
+              nextSeg = forcedOpt.next;
+              state.branchChoices.push({ choice: choice.id, picked: forcedOpt.label, next: nextSeg, segment: planSegment, auto: true });
+            } else {
+              state.playPhase = "choice";
+              setCaption('<span class="who">The story pauses…</span> ' + choice.prompt);
+              if (state.view3d && state.view3d.setCaption) {
+                try { state.view3d.setCaption("The story pauses — " + choice.prompt); } catch (e) {}
+              }
+              state.branchPick = null;
+              showChoiceBar(choice);
+              while (alive() && !state.branchPick) { await wait(120); }
+              hideChoiceBar();
+              if (!alive()) return;
+              nextSeg = state.branchPick;
+              state.branchPick = null;
+              const pickedOpt = choice.options.find(function (o) { return o.next === nextSeg; });
+              state.branchChoices.push({ choice: choice.id, picked: pickedOpt ? pickedOpt.label : nextSeg, next: nextSeg, segment: planSegment, auto: false });
+              state.playPhase = "lines";
+            }
+          } else if (branches.next[planSegment]) {
+            nextSeg = branches.next[planSegment];
+          }
+          if (nextSeg && segmentMeta(nextSeg)) {
+            planSegment = nextSeg;
+            state.branchSegments.push(nextSeg);
+            segmentLines(nextSeg).forEach(function (ix) { plan.push(ix); });
+          }
+        }
+      }
     }
     if (!alive()) return;
+    // C1: remember the road not taken at the LAST choice, so the
+    // house can offer "see the other way" after the bows — a
+    // replay from that choice, aimed at the other ending.
+    if (branches && state.branchChoices.length) {
+      const last = state.branchChoices[state.branchChoices.length - 1];
+      const chDef = branches.choices.find(function (c) { return c.id === last.choice; });
+      if (chDef) {
+        const otherEnding = state.branchEnding === "The Wild Sky" ? "The Quiet Sky"
+          : state.branchEnding === "The Quiet Sky" ? "The Wild Sky" : null;
+        let alt = null;
+        if (otherEnding) {
+          alt = chDef.options.find(function (o) { return o.next !== last.next && reachableEndings(o.next).includes(otherEnding); }) || null;
+        }
+        if (!alt) alt = chDef.options.find(function (o) { return o.next !== last.next; }) || null;
+        if (alt) state.lastBranch = { segment: last.segment, choice: last.choice, picked: last.next, alt: alt.next, altLabel: alt.label, ending: state.branchEnding };
+      }
+    }
     if (perf) {
       state.playPhase = "finale";
       PART_ORDER.forEach(function (p) {
@@ -5711,6 +6094,19 @@ function stopScene(finished) {
   state.perfMode = false;
   document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
   detachView3D();
+  hideChoiceBar();
+  // C1: a finished branching performance offers the other road.
+  const bo = $("branchOther");
+  if (bo) {
+    if (finished && state.lastBranch) {
+      $("branchOtherText").textContent = "That was “" + (state.lastBranch.ending || "one ending") +
+        ".” Every story in this theater has another way it could go.";
+      $("btnBranchOther").textContent = "↩ See the other way — “" + state.lastBranch.altLabel + "”";
+      bo.classList.remove("hidden");
+    } else if (!finished) {
+      bo.classList.add("hidden");
+    }
+  }
   if (!finished) $("playMsg").textContent = "Stopped.";
 }
 
@@ -5790,6 +6186,21 @@ async function exportPerformance() {
     exportedAt: new Date().toISOString(), takes: takes,
     cues: state.cues || emptyCueDoc()
   };
+  // C1: a branching play's structure rides in the file, so an
+  // imported performance keeps its choices and endings. Older
+  // v1/v2 files simply have no branches field — imports accept
+  // them exactly as before.
+  const br = sceneBranches();
+  if (br) {
+    file.branches = {
+      start: br.start, next: br.next,
+      segments: br.segments.map(function (s) { return { id: s.id, label: s.label, ending: s.ending || null }; }),
+      choices: br.choices.map(function (c) {
+        return { id: c.id, after: c.after, prompt: c.prompt, options: c.options.map(function (o) { return { label: o.label, next: o.next }; }) };
+      }),
+      lineSegments: SCENE.lines.map(function (l) { return l.segment || null; })
+    };
+  }
   const name = "ghostlight-performance-" + todayStamp() + ".json";
   const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
   const a = document.createElement("a");
@@ -5923,6 +6334,14 @@ $("btnLeave").addEventListener("click", function () {
   renderLibrary();
 });
 $("btnPlay").addEventListener("click", function () { playScene(); });
+$("btnBranchOther").addEventListener("click", function () {
+  // C1: replay from the last choice, taking the other road.
+  const lb = state.lastBranch;
+  if (!lb || state.playing) return;
+  const force = {};
+  force[lb.choice] = lb.alt;
+  playScene(null, { startSegment: lb.segment, force: force });
+});
 // A1: the House sounds preference lives on this device, default
 // on; switching it off mid-murmur silences the house at once.
 try { if (localStorage.getItem("ghostlight:houseSounds") === "0") $("houseToggle").checked = false; } catch (e) {}

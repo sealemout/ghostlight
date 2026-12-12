@@ -451,6 +451,119 @@
       sm.rotation.z = Math.PI * 1.5 - 1.1;
       g.userData.mainMat = violet;
       return g;
+    },
+    owl: function (THREE) {
+      var g = new THREE.Group();
+      var brown = std(THREE, 0x8a6538, 0.9);
+      var cream = std(THREE, 0xe8d3a8, 0.9);
+      put(THREE, g, new THREE.SphereGeometry(0.62, 16, 14), brown, 0, 1.05, 0, { sy: 1.45 });
+      put(THREE, g, new THREE.SphereGeometry(0.42, 14, 12), cream, 0, 0.95, 0.3, { sy: 1.3, sz: 0.55 });
+      // Wings at the sides.
+      put(THREE, g, new THREE.SphereGeometry(0.4, 12, 10), brown, -0.62, 1.15, 0, { sy: 1.5, sz: 0.45, rz: 0.25 });
+      put(THREE, g, new THREE.SphereGeometry(0.4, 12, 10), brown, 0.62, 1.15, 0, { sy: 1.5, sz: 0.45, rz: -0.25 });
+      put(THREE, g, new THREE.SphereGeometry(0.46, 16, 14), std(THREE, 0xa97e50, 0.9), 0, 2.2, 0);
+      // Ear tufts.
+      put(THREE, g, new THREE.ConeGeometry(0.11, 0.34, 8), brown, -0.3, 2.62, 0, { rz: 0.35 });
+      put(THREE, g, new THREE.ConeGeometry(0.11, 0.34, 8), brown, 0.3, 2.62, 0, { rz: -0.35 });
+      // The great round eyes: pale discs, ink eyes, a glint.
+      var pale = std(THREE, 0xfdf6e0, 0.55);
+      [-0.17, 0.17].forEach(function (x) {
+        put(THREE, g, new THREE.SphereGeometry(0.13, 10, 8), pale, x, 2.26, 0.36, { sz: 0.4 });
+        put(THREE, g, new THREE.SphereGeometry(0.062, 8, 8), std(THREE, 0x241631, 0.4), x, 2.26, 0.42);
+        put(THREE, g, new THREE.SphereGeometry(0.02, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), x + 0.025, 2.31, 0.46);
+      });
+      // A small gold beak.
+      put(THREE, g, new THREE.ConeGeometry(0.07, 0.16, 8), std(THREE, 0xf0a832, 0.55), 0, 2.1, 0.44, { rx: Math.PI / 2 });
+      // Feet.
+      put(THREE, g, new THREE.BoxGeometry(0.22, 0.08, 0.34), std(THREE, 0xf0a832, 0.7), -0.2, 0.04, 0.06);
+      put(THREE, g, new THREE.BoxGeometry(0.22, 0.08, 0.34), std(THREE, 0xf0a832, 0.7), 0.2, 0.04, 0.06);
+      g.userData.mainMat = brown;
+      return g;
+    },
+    rat: function (THREE) {
+      var g = new THREE.Group();
+      var gray = std(THREE, 0x8d99a6, 0.85);
+      var light = std(THREE, 0xc7d0da, 0.85);
+      var pink = std(THREE, 0xf2b8c6, 0.7);
+      put(THREE, g, new THREE.CylinderGeometry(0.5, 0.64, 1.8, 14), gray, 0, 0.9, 0);
+      put(THREE, g, new THREE.SphereGeometry(0.4, 14, 12), light, 0, 0.92, 0.3, { sy: 1.25, sz: 0.5 });
+      arm(THREE, g, gray, -1); arm(THREE, g, gray, 1);
+      boots(THREE, g, std(THREE, 0x5f6b78, 0.9));
+      // The long tail, curling away behind.
+      var tailM = std(THREE, 0xd98a9a, 0.65);
+      put(THREE, g, new THREE.CylinderGeometry(0.05, 0.035, 0.9, 8), tailM, -0.62, 0.42, -0.42, { rz: 0.9, rx: -0.5 });
+      put(THREE, g, new THREE.CylinderGeometry(0.035, 0.02, 0.7, 8), tailM, -1.02, 0.14, -0.62, { rz: 1.35, rx: -0.3 });
+      // Round ears with pink middles.
+      [-0.3, 0.3].forEach(function (x) {
+        put(THREE, g, new THREE.SphereGeometry(0.15, 10, 8), gray, x, 2.56, -0.02, { sz: 0.5 });
+        put(THREE, g, new THREE.SphereGeometry(0.085, 8, 8), pink, x, 2.56, 0.04, { sz: 0.4 });
+      });
+      headBall(THREE, g, 0xaeb9c4);
+      faceBall(THREE, g, { smile: false });
+      // A pink nose on a friendly muzzle, and whiskers.
+      put(THREE, g, new THREE.SphereGeometry(0.16, 10, 8), light, 0, 2.1, 0.34, { sx: 1.25, sy: 0.75, sz: 0.8 });
+      put(THREE, g, new THREE.SphereGeometry(0.055, 8, 8), std(THREE, 0xd96a84, 0.55), 0, 2.16, 0.47, { sx: 1.3, sy: 0.8 });
+      var whisk = std(THREE, 0xe8eef4, 0.5);
+      [-1, 1].forEach(function (s) {
+        put(THREE, g, new THREE.CylinderGeometry(0.008, 0.008, 0.34, 4), whisk, s * 0.3, 2.12, 0.42, { rz: Math.PI / 2.15 * s, rx: -0.25 });
+      });
+      g.userData.mainMat = gray;
+      return g;
+    },
+    kid: function (THREE) {
+      var g = new THREE.Group();
+      var blue = std(THREE, 0x3f7fbf, 0.8);
+      // A shorter company member: the body sits lower and the
+      // head rides at 1.85 instead of 2.22.
+      put(THREE, g, new THREE.CylinderGeometry(0.46, 0.58, 1.45, 14), blue, 0, 0.73, 0);
+      arm(THREE, g, blue, -1, 0.5); arm(THREE, g, blue, 1, 0.5);
+      boots(THREE, g, std(THREE, 0xfdf6e0, 0.7));
+      put(THREE, g, new THREE.SphereGeometry(0.4, 16, 14), std(THREE, SKIN, 0.6), 0, 1.82, 0);
+      faceBall(THREE, g, { y: 1.82, r: 0.4 });
+      // A red cap, worn with confidence.
+      put(THREE, g, new THREE.SphereGeometry(0.41, 16, 10), std(THREE, 0xb03047, 0.8), 0, 1.94, -0.02, { sy: 0.62 });
+      put(THREE, g, new THREE.BoxGeometry(0.44, 0.05, 0.3), std(THREE, 0x8e2434, 0.8), 0, 1.98, 0.42);
+      // A flashlight in the right hand.
+      put(THREE, g, new THREE.CylinderGeometry(0.05, 0.06, 0.24, 8), std(THREE, 0xffcf6e, 0.35, 0.5), 1.0, 0.95, 0.15, { rz: 0.7, rx: -0.5 });
+      g.userData.mainMat = blue;
+      return g;
+    },
+    grownup: function (THREE) {
+      var g = new THREE.Group();
+      var berry = std(THREE, 0xb03068, 0.85);
+      put(THREE, g, new THREE.CylinderGeometry(0.52, 0.68, 1.9, 14), berry, 0, 0.95, 0);
+      arm(THREE, g, berry, -1); arm(THREE, g, berry, 1);
+      boots(THREE, g, std(THREE, 0x3c2450, 0.9));
+      var gold = std(THREE, 0xffcf6e, 0.3, 0.55);
+      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), gold, 0, 1.28, 0.56);
+      put(THREE, g, new THREE.SphereGeometry(0.05, 8, 8), gold, 0, 1.06, 0.6);
+      put(THREE, g, new THREE.SphereGeometry(0.46, 16, 12), std(THREE, 0x3a2a1a, 0.9), 0, 2.27, -0.07, { sy: 0.95 });
+      headBall(THREE, g).position.z = 0.04;
+      faceBall(THREE, g, { z: 0.04 });
+      g.userData.mainMat = berry;
+      return g;
+    },
+    builder: function (THREE) {
+      var g = new THREE.Group();
+      var vest = std(THREE, 0xe07840, 0.8);
+      put(THREE, g, new THREE.CylinderGeometry(0.53, 0.67, 1.9, 14), vest, 0, 0.95, 0);
+      // High-vis stripes down the vest.
+      var stripe = std(THREE, 0xffcf6e, 0.4, 0.3);
+      put(THREE, g, new THREE.BoxGeometry(0.07, 1.7, 0.03), stripe, -0.2, 0.98, 0.56);
+      put(THREE, g, new THREE.BoxGeometry(0.07, 1.7, 0.03), stripe, 0.2, 0.98, 0.56);
+      arm(THREE, g, vest, -1); arm(THREE, g, vest, 1);
+      boots(THREE, g, std(THREE, 0x3a2a1a, 0.9));
+      // The tool belt, with two honest tools.
+      put(THREE, g, new THREE.TorusGeometry(0.56, 0.07, 8, 18), std(THREE, 0x6b4a2f, 0.85), 0, 0.72, 0, { rx: Math.PI / 2 });
+      put(THREE, g, new THREE.CylinderGeometry(0.035, 0.035, 0.34, 6), std(THREE, 0x8a6d3b, 0.85), 0.42, 0.52, 0.42, { rz: 0.25 });
+      put(THREE, g, new THREE.BoxGeometry(0.16, 0.09, 0.04), std(THREE, 0x9aa7b4, 0.35, 0.6), 0.5, 0.68, 0.42, { rz: 0.6 });
+      headBall(THREE, g);
+      faceBall(THREE, g);
+      // The hard hat: a dome and a brim.
+      put(THREE, g, new THREE.SphereGeometry(0.47, 16, 10), std(THREE, 0xf0a832, 0.45), 0, 2.34, 0, { sy: 0.62 });
+      put(THREE, g, new THREE.CylinderGeometry(0.56, 0.56, 0.05, 18), std(THREE, 0xd98a1f, 0.5), 0, 2.32, 0);
+      g.userData.mainMat = vest;
+      return g;
     }
   };
 

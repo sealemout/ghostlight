@@ -365,6 +365,26 @@
   body.playbillmode #marquee{display:none !important}
   #playbillPlayCard{display:none}
   body.playbillmode #playbillPlayCard{display:block}
+  /* ---------- imported performances (F6) ----------
+     Performance files a grown-up saved from a production can
+     live on this device's own shelf: grouped posters per play,
+     a version list per poster, and read-only playback with the
+     full performance treatment. The files never leave the
+     phone — the shelf list is localStorage metadata and the
+     performances themselves sit in this device's IndexedDB. */
+  body.importmode #production .card:not(#importPlayCard){display:none !important}
+  body.importmode #stageMapPanel, body.importmode #btnEntrance, body.importmode #btnStageMap,
+  body.importmode #btnFullscreen, body.importmode .watchhide{display:none !important}
+  body.importmode #marquee{display:none !important}
+  #importPlayCard{display:none}
+  body.importmode #importPlayCard{display:block}
+  .libcard .libfilebadge{font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#1d2a05;
+    background:linear-gradient(180deg, #cdf06a, var(--lime)); padding:3px 9px; border-radius:999px; white-space:nowrap}
+  .impversions{margin-top:10px; border-top:1px dashed var(--line); padding-top:8px}
+  .impversion{display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:7px 0; border-top:1px dotted var(--line)}
+  .impversion:first-child{border-top:0}
+  .impversion .vmeta{font-size:13px; color:var(--muted)}
+  .impversion .vstarring{font-size:12.5px; color:var(--gold); width:100%; overflow-wrap:anywhere}
   /* ---------- mentor links (F4) ----------
      A third sharing tier: /mentor/<token> serves this page in
      mentor mode. The mentor watches read-only (the watch page's
@@ -723,6 +743,20 @@
         </div>
       </div>
     </div>
+    <div class="card" id="importedCard">
+      <h2>📂 From performance files — on this phone</h2>
+      <p class="small">A performance file is a keepsake a cast saved from a production
+      (the <strong>Export my performance</strong> button inside a show). Add one here and it
+      lives on this playbill shelf, on this phone only — nothing is uploaded, and no
+      production code is involved. Save the same play twice and both versions stay:
+      tap the poster's <strong>Versions</strong> button and pick the night you want.</p>
+      <div class="row">
+        <button class="gold" id="btnAddPerfFile" type="button">Add a performance file</button>
+        <input type="file" id="importShelfFile" accept=".json,application/json" class="hidden">
+      </div>
+      <p class="small" id="importShelfMsg"></p>
+      <div class="libgrid" id="importedShelf"></div>
+    </div>
     <div class="card installcard hidden" id="installCard">
       <img src="icon-192.png" alt="" width="58" height="58">
       <div class="grow">
@@ -780,6 +814,16 @@
       page is read-only: the cast's private production stays private, and nothing here
       can record or join.</p>
       <div class="row"><button class="small" id="btnBackToShelf" type="button">← Back to the playbill</button></div>
+    </div>
+
+    <div class="card" id="importPlayCard">
+      <h2 id="impPlayTitle">🎭 A Ghost Light performance</h2>
+      <p id="impPlayFlavor"></p>
+      <p class="small" id="impPlayMeta"></p>
+      <p class="small">You're watching a performance from a file kept on this phone — pull
+      up a seat. This is read-only: nothing here can record or join, and the file never
+      leaves this device.</p>
+      <div class="row"><button class="small" id="btnBackToImports" type="button">← Back to your playbill</button></div>
     </div>
 
     <div class="card" id="mentorCard">
@@ -1312,6 +1356,8 @@ const state = {
   reactions: {},            // F5: { kind: count } for the production being viewed/watched
   reactionContext: null,    // F5: { type: "watch" } | { type: "playbill", code } | { type: "cast", code }
   playbillPlaying: false,   // F5/F3: a playbill performance is on stage right now
+  importMode: false,        // F6: this page load is playing an imported performance file
+  importPlaying: false,     // F6: an imported performance is on stage right now
   bouquetShown: 0,          // F5: bouquets currently lying at the cast's feet
   meterLevel: 0,            // A2: the applause-o-meter's needle, 0..100
   meterPeak: 0,             // A2: the loudest this room has gotten tonight, 0..100
@@ -3866,8 +3912,343 @@ async function refreshMyPlaybill() {
   renderMyPlaybill();
 }
 
+/* ================================================================
+   Imported performances on the shelf (F6)
+   Paul's ask (Dec 12, 2026): the exported test files he and
+   Racquel made should live in the playbill, playable right
+   there. "Add a performance file" (on the landing page, beside
+   the library) accepts Ghost Light export files — v2 files
+   carry the cues payload (direction + the M1 cast names); v1
+   files are the same shape without cues, and play with house
+   blocking. An accepted file becomes a shelf entry of its own:
+   a poster with the play's title, the stage when the file
+   knows it, the date, a Starring line from the file's cast
+   names when present, and the badge "From a file · on this
+   phone". Several files of the same play group under one
+   poster; the poster opens a list of versions (date, starring
+   line, lines recorded) and each version plays — importing a
+   second file NEVER overwrites the first. Playback is
+   read-only with the full performance treatment (curtain,
+   hush, Bravo): no production code is involved and nothing
+   is uploaded.
+   Storage is device-local only, settled here: the shelf list
+   (id, scene, stage, date, line count, cast names) is
+   localStorage metadata; the performances themselves — the
+   audio, as the data URLs the export file already carries —
+   live in this device's IndexedDB (database
+   "ghostlight-imports"), which is built for payloads this
+   size. No cloud, no schema change. A file over
+   IMP_MAX_BYTES, a file that isn't a Ghost Light performance,
+   a file for an unknown scene, and a file with no playable
+   lines are all refused kindly, with nothing half-added: the
+   IndexedDB record is written first and the shelf entry only
+   appears once the record is safely stored.
+   ================================================================ */
+const IMP_META_KEY = "ghostlight:imports";
+const IMP_DB_NAME = "ghostlight-imports";
+const IMP_MAX_BYTES = 25 * 1024 * 1024;
+const impExpanded = {}; // sceneId -> true while its version list is open
+function impMetaRead() {
+  try {
+    const list = JSON.parse(localStorage.getItem(IMP_META_KEY) || "[]");
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (e) { return e && typeof e.id === "string" && e.id && SCENES[e.sceneId]; });
+  } catch (e) { return []; }
+}
+function impMetaWrite(list) {
+  try { localStorage.setItem(IMP_META_KEY, JSON.stringify(list.slice(0, 60))); } catch (e) {}
+}
+function impDbOpen() {
+  return new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error("this browser has no IndexedDB")); return; }
+    const req = indexedDB.open(IMP_DB_NAME, 1);
+    req.onupgradeneeded = function () {
+      if (!req.result.objectStoreNames.contains("performances")) req.result.createObjectStore("performances", { keyPath: "id" });
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error || new Error("IndexedDB open failed")); };
+  });
+}
+async function impDbPut(record) {
+  const db = await impDbOpen();
+  return new Promise(function (resolve, reject) {
+    const tx = db.transaction("performances", "readwrite");
+    tx.objectStore("performances").put(record);
+    tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(); };
+    tx.onerror = function () { try { db.close(); } catch (e) {} reject(tx.error || new Error("IndexedDB write failed")); };
+    tx.onabort = function () { try { db.close(); } catch (e) {} reject(tx.error || new Error("IndexedDB write aborted")); };
+  });
+}
+async function impDbGet(id) {
+  const db = await impDbOpen();
+  return new Promise(function (resolve, reject) {
+    const req = db.transaction("performances", "readonly").objectStore("performances").get(id);
+    req.onsuccess = function () { try { db.close(); } catch (e) {} resolve(req.result || null); };
+    req.onerror = function () { try { db.close(); } catch (e) {} reject(req.error || new Error("IndexedDB read failed")); };
+  });
+}
+async function impDbDelete(id) {
+  const db = await impDbOpen();
+  return new Promise(function (resolve, reject) {
+    const tx = db.transaction("performances", "readwrite");
+    tx.objectStore("performances").delete(id);
+    tx.oncomplete = function () { try { db.close(); } catch (e) {} resolve(); };
+    tx.onerror = function () { try { db.close(); } catch (e) {} reject(tx.error || new Error("IndexedDB delete failed")); };
+    tx.onabort = function () { try { db.close(); } catch (e) {} reject(tx.error || new Error("IndexedDB delete aborted")); };
+  });
+}
+function impDateText(iso) {
+  try {
+    const d = new Date(iso);
+    if (!isNaN(d)) return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  } catch (e) {}
+  return "";
+}
+function impStarringText(meta, sc) {
+  const castMap = meta && meta.cast && typeof meta.cast === "object" ? meta.cast : null;
+  if (!castMap) return "";
+  const partIds = Object.keys(sc.parts);
+  const anyName = partIds.some(function (p) { return !!cleanCastName(castMap[p]); });
+  if (!anyName) return "";
+  return "Starring " + partIds.map(function (p) {
+    return cleanCastName(castMap[p]) || sc.parts[p].name;
+  }).join(" · ");
+}
+function impShelfMsg(text) {
+  const el = $("importShelfMsg");
+  if (el) el.textContent = text || "";
+}
+async function importShelfFile(file) {
+  if (!file) return;
+  if (file.size && file.size > IMP_MAX_BYTES) {
+    impShelfMsg("That file is too large to keep on this phone (over 25 MB), so nothing was added. A performance recorded on a phone is usually far smaller — try exporting it again.");
+    toast("That file is too large to keep on this phone — nothing was added.", true);
+    return;
+  }
+  let data;
+  try { data = JSON.parse(await file.text()); }
+  catch (e) {
+    impShelfMsg("That file couldn't be read as a Ghost Light performance, so nothing was added.");
+    toast("That file couldn't be read as a Ghost Light performance — nothing was added.", true);
+    return;
+  }
+  if (!data || data.app !== "ghostlight" || !Array.isArray(data.takes) ||
+      (data.kind && data.kind !== "performance")) {
+    impShelfMsg("That isn't a Ghost Light performance file, so nothing was added. Performance files are the ones a production saves with “Export my performance.”");
+    toast("That isn't a Ghost Light performance file — nothing was added.", true);
+    return;
+  }
+  const sc = SCENES[data.scene];
+  if (!sc) {
+    impShelfMsg("That performance is from a play this studio doesn't know (“" + String(data.scene || "unknown") + "”), so nothing was added.");
+    toast("That performance is from a play this studio doesn't know — nothing was added.", true);
+    return;
+  }
+  const validTakes = [];
+  data.takes.forEach(function (t) {
+    if (!t || !sc.parts[t.part]) return;
+    const li = Number(t.lineIndex);
+    if (!Number.isInteger(li) || li < 0 || li >= sc.lines.length) return;
+    if (typeof t.audio !== "string" || t.audio.indexOf("data:") !== 0) return;
+    validTakes.push({ part: t.part, lineIndex: li, mimeType: typeof t.mimeType === "string" ? t.mimeType : "audio/webm", audio: t.audio });
+  });
+  if (!validTakes.length) {
+    impShelfMsg("That file has no playable lines in it, so nothing was added.");
+    toast("That file has no playable lines — nothing was added.", true);
+    return;
+  }
+  const stage = STAGES[data.stage] ? data.stage : (STAGES[data.stageId] ? data.stageId : null);
+  const date = (typeof data.exportedAt === "string" && data.exportedAt) || new Date().toISOString();
+  // The file's cast names (M1 data rides in v2 cues) — cleaned
+  // here against the file's own scene, never rendered as markup.
+  let cast = null;
+  if (data.cues && typeof data.cues === "object" && data.cues.cast && typeof data.cues.cast === "object") {
+    const cm = {};
+    Object.keys(data.cues.cast).forEach(function (part) {
+      if (!sc.parts[part]) return;
+      const n = cleanCastName(data.cues.cast[part]);
+      if (n) cm[part] = n;
+    });
+    if (Object.keys(cm).length) cast = cm;
+  }
+  const id = uuidFolder();
+  const record = {
+    id: id, sceneId: sc.id, stage: stage, date: date,
+    cues: (data.cues && typeof data.cues === "object") ? data.cues : null,
+    takes: validTakes
+  };
+  try { await impDbPut(record); }
+  catch (e) {
+    impShelfMsg("This phone couldn't store that performance (its storage may be full), so nothing was added.");
+    toast("This phone couldn't store that performance — nothing was added.", true);
+    return;
+  }
+  const list = impMetaRead();
+  list.unshift({ id: id, sceneId: sc.id, stage: stage, date: date, lines: validTakes.length, cast: cast });
+  impMetaWrite(list);
+  impExpanded[sc.id] = true;
+  renderImportedShelf();
+  impShelfMsg("Added “" + sc.title + "” to your shelf — " + validTakes.length + " of " + sc.lines.length + " lines recorded. It lives on this phone only.");
+  toast("Performance added to your shelf — it lives on this phone only.");
+}
+function renderImportedShelf() {
+  const card = $("importedCard"), shelf = $("importedShelf");
+  if (!card || !shelf) return;
+  const list = impMetaRead();
+  shelf.innerHTML = "";
+  if (!list.length) {
+    const empty = document.createElement("p");
+    empty.className = "small";
+    empty.textContent = "No performance files on the shelf yet. Add one above and it will be waiting here, playable any time.";
+    shelf.appendChild(empty);
+    return;
+  }
+  // Group by play: one poster per scene, versions newest first.
+  const groups = [], byScene = {};
+  list.forEach(function (e) {
+    if (!byScene[e.sceneId]) { byScene[e.sceneId] = []; groups.push(e.sceneId); }
+    byScene[e.sceneId].push(e);
+  });
+  groups.forEach(function (sceneId) {
+    const versions = byScene[sceneId].slice().sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
+    const sc = SCENES[sceneId];
+    const latest = versions[0];
+    const div = document.createElement("div");
+    div.className = "libcard";
+    div.setAttribute("data-import-scene", sceneId);
+    let metaLine = versions.length + (versions.length === 1 ? " version" : " versions");
+    const when = impDateText(latest.date);
+    if (when) metaLine += " · latest " + when;
+    if (latest.stage && STAGES[latest.stage]) metaLine += " · " + STAGES[latest.stage].name;
+    div.innerHTML =
+      '<div class="poster-top"><span class="actbadge">' + sceneAct(sc) + "</span>" +
+      '<span class="postermeta">' + sceneMeta(sc) + "</span></div>" +
+      "<strong>“" + sc.title + "”</strong>" +
+      '<div class="libstarring" data-imp-starring></div>' +
+      '<div class="libmeta">' + metaLine + "</div>" +
+      '<div style="margin:4px 0 9px"><span class="libfilebadge">From a file · on this phone</span></div>' +
+      '<div class="row">' +
+      '<button class="gold small" type="button" data-imp-play="' + latest.id + '">▶ Play</button>' +
+      '<button class="small" type="button" data-imp-versions="' + sceneId + '">' +
+      (impExpanded[sceneId] ? "Hide versions" : "Versions (" + versions.length + ")") + "</button>" +
+      "</div>" +
+      '<div class="impversions" data-imp-version-list></div>';
+    const starEl = div.querySelector("[data-imp-starring]");
+    const starText = impStarringText(latest, sc);
+    if (starText) starEl.textContent = starText; else if (starEl) starEl.remove();
+    const listBox = div.querySelector("[data-imp-version-list]");
+    if (impExpanded[sceneId]) {
+      versions.forEach(function (v) {
+        const row = document.createElement("div");
+        row.className = "impversion";
+        row.setAttribute("data-import-version", v.id);
+        const vWhen = impDateText(v.date);
+        const vStage = v.stage && STAGES[v.stage] ? " · " + STAGES[v.stage].name : "";
+        row.innerHTML =
+          '<span class="vmeta">' + (vWhen || "Undated") + " · " + v.lines + " of " + sc.lines.length + " lines recorded" + vStage + "</span>" +
+          '<span class="grow"></span>' +
+          '<button class="gold small" type="button" data-imp-play="' + v.id + '">▶ Play this version</button>' +
+          '<button class="small ghost" type="button" data-imp-remove="' + v.id + '">Remove</button>';
+        const vStar = impStarringText(v, sc);
+        if (vStar) {
+          const s = document.createElement("span");
+          s.className = "vstarring";
+          s.textContent = vStar;
+          row.insertBefore(s, row.firstChild);
+        }
+        listBox.appendChild(row);
+      });
+    }
+    shelf.appendChild(div);
+  });
+  shelf.querySelectorAll("[data-imp-versions]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const sid = b.getAttribute("data-imp-versions");
+      impExpanded[sid] = !impExpanded[sid];
+      renderImportedShelf();
+    });
+  });
+  shelf.querySelectorAll("[data-imp-play]").forEach(function (b) {
+    b.addEventListener("click", function () { playImported(b.getAttribute("data-imp-play")); });
+  });
+  shelf.querySelectorAll("[data-imp-remove]").forEach(function (b) {
+    b.addEventListener("click", function () { removeImported(b.getAttribute("data-imp-remove")); });
+  });
+}
+async function removeImported(id) {
+  try { await impDbDelete(id); } catch (e) { /* the shelf entry goes either way */ }
+  impMetaWrite(impMetaRead().filter(function (e) { return e.id !== id; }));
+  renderImportedShelf();
+  toast("That version is off the shelf. The file itself is wherever you first saved it.");
+}
+async function playImported(id) {
+  let rec = null;
+  try { rec = await impDbGet(id); } catch (e) { rec = null; }
+  if (!rec || !SCENES[rec.sceneId] || !Array.isArray(rec.takes) || !rec.takes.length) {
+    toast("That performance file isn't on this phone anymore — its shelf entry may be out of date.", true);
+    return;
+  }
+  setScene(rec.sceneId);
+  state.takes = {};
+  for (const t of rec.takes) {
+    try {
+      const blob = await dataURLToBlob(t.audio);
+      state.takes[takeKey(t.part, t.lineIndex)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: t.mimeType || blob.type };
+    } catch (e) { /* skip a take that won't decode */ }
+  }
+  if (!Object.keys(state.takes).length) {
+    toast("That performance's lines couldn't be played back on this phone.", true);
+    return;
+  }
+  state.cues = rec.cues ? sanitizeCueDoc(rec.cues) : emptyCueDoc();
+  state.stage = STAGES[rec.stage] ? rec.stage : "grand";
+  state.stageView = "2d";
+  renderViewSeg();
+  state.production = null;
+  state.importMode = true;
+  state.importPlaying = true;
+  document.body.classList.add("importmode");
+  $("landing").classList.add("hidden");
+  $("production").classList.remove("hidden");
+  $("impPlayTitle").textContent = "🎭 “" + SCENE.title + "”";
+  $("impPlayFlavor").textContent = sceneFlavor(SCENE);
+  const n = Object.keys(state.takes).length;
+  const when = impDateText(rec.date);
+  $("impPlayMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · " +
+    STAGES[state.stage].name + " · From a file · on this phone" + (when ? " · " + when : "");
+  state.reactionContext = null;
+  state.reactions = {};
+  state.meterLevel = 0; state.meterPeak = 0; state.meterPeakBows = false;
+  state.lastGazette = null;
+  renderStage();
+  renderReactionBar();
+  window.scrollTo(0, 0);
+  playScene();
+}
+function backToImports() {
+  stopScene(true);
+  state.importMode = false;
+  state.importPlaying = false;
+  document.body.classList.remove("importmode");
+  state.takes = {};
+  state.cues = null;
+  $("production").classList.add("hidden");
+  $("landing").classList.remove("hidden");
+  renderLibrary();
+  renderImportedShelf();
+  window.scrollTo(0, 0);
+}
+window.__glImports = function () {
+  return impMetaRead().map(function (e) {
+    return { id: e.id, sceneId: e.sceneId, stage: e.stage || null, date: e.date || null, lines: e.lines || 0, cast: e.cast || null };
+  });
+};
+
 /* ---------------- Production flow ---------------- */
 async function openProduction(code, preselectPart) {
+  // Opening a real production ends any imported-file playback dress.
+  state.importMode = false; state.importPlaying = false;
+  document.body.classList.remove("importmode");
   // A production is tied to its scene: resolve it before rendering anything.
   let sceneId = null;
   try { sceneId = await Store().getSceneId(code); } catch (e) { /* fall through to default */ }
@@ -4760,6 +5141,7 @@ async function exportPerformance() {
   const file = {
     app: "ghostlight", version: 2, kind: "performance",
     production: state.production.code, scene: SCENE.id,
+    stage: state.stage,
     exportedAt: new Date().toISOString(), takes: takes,
     cues: state.cues || emptyCueDoc()
   };
@@ -5003,6 +5385,12 @@ $("importFile").addEventListener("change", function () {
   if (this.files && this.files[0]) importPerformance(this.files[0]);
   this.value = "";
 });
+$("btnAddPerfFile").addEventListener("click", function () { $("importShelfFile").click(); });
+$("importShelfFile").addEventListener("change", function () {
+  if (this.files && this.files[0]) importShelfFile(this.files[0]);
+  this.value = "";
+});
+$("btnBackToImports").addEventListener("click", backToImports);
 
 /* ================================================================
    Home screen — "Put Ghost Light on your home screen."
@@ -5360,6 +5748,7 @@ function backToPlaybillShelf() {
   renderScenePick();
   renderProgram();
   renderLibrary();
+  renderImportedShelf();
   renderStage();
   renderStageMap();
   const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());

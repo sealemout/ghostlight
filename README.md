@@ -55,6 +55,26 @@ poster on the shelf has two doors back in: **Watch**, which opens
 the production and goes straight to the performance, and **Open**,
 which returns to rehearsing it.
 
+**Imported performances — from performance files** — beside the
+library, an **Add a performance file** button shelves the keepsake
+files a production exports (`ghostlight-performance-*.json`, v1 and
+v2 alike; v2 files also bring their direction and cast names).
+Each imported play gets a poster — the title, the stage when the
+file knows it, the date, a **Starring** line from the file's cast
+names, and a plain badge, *From a file · on this phone* — and
+**▶ Play** performs it read-only with the full treatment (curtain,
+house hush, Bravo), no production code involved. Several files of
+the same play group under one poster: its **Versions** list shows
+each saved night (date, starring line, lines recorded), every
+version plays, and importing a second file never overwrites the
+first. Storage is this device only — the shelf list is local
+storage metadata and the performances themselves live in the
+browser's IndexedDB; nothing is uploaded. A file that isn't a
+Ghost Light performance, names an unknown play, holds no playable
+lines, or is too large for the phone is refused kindly, with
+nothing half-added. (Exports now also record the stage, so new
+files know where they played.)
+
 **Public playbills** — from the library, a grown-up can create one
 public playbill per device: title it, shelve productions with each
 poster's **Add to my playbill** button (the shelf keeps add order),

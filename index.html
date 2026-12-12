@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ghost Light — a playwright studio</title>
+<meta name="description" content="Ghost Light is a small open-source playwright studio. Record your lines on your phone, invite your cast by private code, and perform together from anywhere. The stage stays lit.">
+<meta name="theme-color" content="#17101f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='26' r='13' fill='%23ffcf6e'/%3E%3Crect x='29' y='40' width='6' height='14' rx='2' fill='%238a6d3b'/%3E%3Crect x='20' y='54' width='24' height='4' rx='2' fill='%238a6d3b'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#17101f; --bg2:#221631; --panel:#2a1c3d; --panel2:#33234a;
+    --ink:#f6ecd9; --muted:#c9b894;
+    --gold:#ffcf6e; --gold2:#f0a832; --red:#8e2434; --red2:#b03047;
+    --lime:#b8e62e; --line:#4a3566; --ok:#8fd14f; --bad:#ff7a7a;
+    --radius:16px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:auto}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 50% -10%, #35204f 0%, var(--bg) 55%) fixed, var(--bg);
+    color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height:1.45; padding-bottom:48px;
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:0 14px}
+  header.top{
+    display:flex; align-items:center; gap:10px; padding:16px 4px 6px;
+  }
+  .bulb{width:30px; height:30px; flex:0 0 auto; filter:drop-shadow(0 0 10px rgba(255,207,110,.85))}
+  h1.brand{font-family:Georgia, "Times New Roman", serif; font-size:26px; margin:0; letter-spacing:.5px}
+  h1.brand span{color:var(--gold)}
+  .tagline{margin:2px 0 0; color:var(--muted); font-size:13.5px}
+  .modebadge{
+    margin-left:auto; font-size:11.5px; font-weight:700; letter-spacing:.4px;
+    padding:5px 10px; border-radius:999px; border:1px solid var(--line); color:var(--muted); white-space:nowrap;
+  }
+  .modebadge.cloud{color:#0e2410; background:var(--ok); border-color:var(--ok)}
+  .modebadge.local{color:#2a1a05; background:var(--gold); border-color:var(--gold)}
+  .banner{
+    border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
+    border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0;
+  }
+  .card{
+    background:linear-gradient(180deg, var(--panel2), var(--panel));
+    border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px; margin:14px 0;
+  }
+  h2{font-family:Georgia, serif; font-size:20px; margin:0 0 8px}
+  h3{font-size:15px; margin:14px 0 6px; letter-spacing:.3px}
+  p{margin:6px 0}
+  .small{font-size:13px; color:var(--muted)}
+  button{
+    font:inherit; font-weight:700; border-radius:999px; border:1px solid var(--line);
+    background:#3d2a58; color:var(--ink); padding:11px 18px; cursor:pointer;
+  }
+  button:active{transform:scale(.98)}
+  button.gold{background:linear-gradient(180deg, var(--gold), var(--gold2)); color:#2a1a05; border-color:var(--gold2)}
+  button.lime{background:linear-gradient(180deg, #cdf06a, var(--lime)); color:#1d2a05; border-color:#8fbf1d}
+  button.ghost{background:transparent}
+  button.small{padding:7px 12px; font-size:13px}
+  button:disabled{opacity:.45; cursor:default; transform:none}
+  input[type=text]{
+    font:inherit; width:100%; padding:12px 14px; border-radius:12px;
+    border:1px solid var(--line); background:#1d1229; color:var(--ink);
+    text-transform:uppercase; letter-spacing:1px;
+  }
+  input[type=text]::placeholder{text-transform:none; letter-spacing:0; color:#8d7ba8}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .grow{flex:1 1 200px}
+  .code{
+    font-family:ui-monospace, Menlo, Consolas, monospace; font-size:19px; letter-spacing:1.5px;
+    background:#160d21; border:1px dashed var(--gold2); color:var(--gold);
+    border-radius:12px; padding:10px 12px; white-space:nowrap; overflow-x:auto; text-align:center;
+  }
+  /* ---------- stage ---------- */
+  .stageframe{
+    position:relative; border-radius:18px; overflow:hidden; border:1px solid #57407a;
+    box-shadow:0 18px 50px rgba(0,0,0,.55); background:#0d0916;
+  }
+  .stage{position:relative; height:340px; overflow:hidden}
+  @media (max-width:560px){ .stage{height:300px} }
+  .stage .backdrop{position:absolute; inset:0}
+  .actors{position:absolute; left:0; right:0; bottom:34px; height:190px; pointer-events:none}
+  .actor{
+    position:absolute; bottom:0; width:19%; max-width:120px; text-align:center;
+    transition:transform .45s ease, opacity .45s ease, filter .45s ease;
+    transform-origin:50% 100%;
+  }
+  .actor svg{width:100%; height:auto; display:block}
+  .actor .aname{
+    font-size:11.5px; font-weight:700; color:#fff; text-shadow:0 1px 4px #000;
+    background:rgba(10,5,18,.55); border-radius:999px; padding:1px 7px; display:inline-block; margin-top:2px;
+  }
+  .actor.dim{opacity:.45; filter:saturate(.5)}
+  .actor.speaking{transform:scale(1.22) translateY(-6px); z-index:5}
+  .actor.bow svg{transform:rotate(7deg) translateY(4px)}
+  .actor svg{transition:transform .5s ease}
+  .spotlight{
+    position:absolute; top:-10px; width:190px; height:300px; margin-left:-95px;
+    background:radial-gradient(ellipse 90px 150px at 50% 42%, rgba(255,236,180,.5), rgba(255,236,180,.12) 55%, transparent 72%);
+    opacity:0; transition:opacity .4s ease, left .45s ease; pointer-events:none; z-index:3;
+  }
+  .spotlight.on{opacity:1}
+  .housedim{position:absolute; inset:0; background:#05030a; opacity:0; transition:opacity .8s ease; pointer-events:none; z-index:2}
+  .housedim.on{opacity:.45}
+  .curtain{position:absolute; top:0; bottom:0; width:52%; z-index:8; transition:transform 1.15s ease-in-out; pointer-events:none;
+    background:repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
+    box-shadow:inset 0 -30px 40px rgba(0,0,0,.45)}
+  .curtain.left{left:0; border-right:6px solid #d9a441}
+  .curtain.right{right:0; border-left:6px solid #d9a441}
+  .curtain.left.open{transform:translateX(-92%)}
+  .curtain.right.open{transform:translateX(92%)}
+  .valance{position:absolute; top:0; left:0; right:0; height:34px; z-index:9; pointer-events:none;
+    background:repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
+    border-bottom:5px solid #d9a441; border-radius:0 0 50% 50%/0 0 12px 12px}
+  .captionbar{
+    position:absolute; left:10px; right:10px; bottom:8px; z-index:10; text-align:center;
+    background:rgba(8,4,14,.82); border:1px solid rgba(255,207,110,.4); border-radius:12px;
+    padding:8px 12px; font-size:15.5px; min-height:24px; opacity:0; transition:opacity .3s ease;
+  }
+  .captionbar.on{opacity:1}
+  .captionbar .who{color:var(--gold); font-weight:800}
+  .captionbar .missing{color:var(--muted); font-style:italic; font-size:13.5px}
+  .bravobanner{
+    position:absolute; top:16%; left:0; right:0; z-index:11; text-align:center; pointer-events:none;
+    font-family:Georgia, serif; font-size:44px; color:var(--gold); letter-spacing:3px;
+    text-shadow:0 0 24px rgba(255,180,60,.8), 0 3px 0 #7a4d05;
+    opacity:0; transform:scale(.7); transition:all .5s ease;
+  }
+  .bravobanner.on{opacity:1; transform:scale(1)}
+  .stagebar{
+    display:flex; gap:10px; flex-wrap:wrap; align-items:center;
+    background:#1d1229; border-top:1px solid var(--line); padding:12px;
+  }
+  .playbig{font-size:17px; padding:13px 26px}
+  .switch{display:inline-flex; align-items:center; gap:8px; font-size:13.5px; color:var(--muted); cursor:pointer; user-select:none}
+  .switch input{accent-color:var(--gold2); width:19px; height:19px}
+  .seg{display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden}
+  .seg button{border:0; border-radius:0; background:transparent; padding:8px 14px; font-size:13.5px}
+  .seg button.sel{background:var(--gold); color:#2a1a05}
+  /* ---------- cast & script ---------- */
+  .castgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
+  .partcard{border:1px solid var(--line); border-radius:14px; padding:10px; background:#241636}
+  .partcard.mine{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset}
+  .partcard .pname{font-weight:800; font-size:15px}
+  .partcard .pstatus{font-size:12.5px; color:var(--muted); margin:3px 0 8px}
+  .partcard .pstatus.done{color:var(--ok)}
+  .invite{font-family:ui-monospace, Menlo, monospace; font-size:12px; letter-spacing:.5px; color:var(--gold);
+    background:#160d21; border-radius:8px; padding:6px 7px; white-space:nowrap; overflow-x:auto; margin-bottom:8px}
+  .line{
+    border:1px solid var(--line); border-left:5px solid var(--line); border-radius:12px;
+    padding:10px 12px; margin:8px 0; background:#241636;
+  }
+  .line.mine{border-left-color:var(--gold)}
+  .line.playing{outline:2px solid var(--gold); background:#31204e}
+  .line .lhead{display:flex; gap:8px; align-items:baseline; flex-wrap:wrap}
+  .line .who{font-weight:800}
+  .line .num{color:var(--muted); font-size:12px; font-weight:700}
+  .line .txt{margin:4px 0 8px; font-size:15.5px}
+  .line .lrow{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+  .dot{width:10px; height:10px; border-radius:50%; background:#5a447a; display:inline-block}
+  .dot.has{background:var(--ok)}
+  .recbtn.recording{background:var(--red2); border-color:var(--red2); color:#fff; animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.6}}
+  .toast{
+    position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(20px);
+    background:#0f2a12; color:#d9ffd0; border:1px solid var(--ok); border-radius:12px;
+    padding:12px 16px; font-size:14.5px; max-width:min(92vw,560px); text-align:center;
+    opacity:0; pointer-events:none; transition:all .35s ease; z-index:50; box-shadow:0 10px 30px rgba(0,0,0,.5);
+  }
+  .toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+  .toast.warn{background:#3a2a10; color:#ffe1a1; border-color:var(--gold2)}
+  footer{color:var(--muted); font-size:12.5px; text-align:center; margin-top:26px; padding:0 10px}
+  .hidden{display:none !important}
+  @media (prefers-reduced-motion: reduce){
+    .curtain, .actor, .actor svg, .bravobanner{transition:none !important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="bulb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="13" fill="#ffcf6e"/><rect x="29" y="38" width="6" height="13" rx="2" fill="#8a6d3b"/><rect x="19" y="51" width="26" height="4" rx="2" fill="#8a6d3b"/></svg>
+    <div>
+      <h1 class="brand">Ghost <span>Light</span></h1>
+      <p class="tagline">A playwright studio. The stage stays lit, wherever you are.</p>
+    </div>
+    <div class="modebadge" id="modeBadge">checking storage…</div>
+  </header>
+
+  <div class="banner hidden" id="localBanner">
+    <strong>Rehearsal mode (this device only).</strong>
+    Cloud storage isn't switched on for Ghost Light yet, so this production and its
+    recordings live on this device. They survive closing the page, but castmates on
+    other phones can't join this production until cloud storage is on.
+    Export a performance file to share your lines meanwhile.
+  </div>
+
+  <!-- Landing -->
+  <section id="landing">
+    <div class="card">
+      <h2>Start a production</h2>
+      <p>Every production gets a private code. Record your part here, send invite
+      codes to your cast, and they record their parts from wherever they are.
+      Then press play and watch the whole scene perform.</p>
+      <div class="row" style="margin-top:10px">
+        <button class="lime" id="btnNew">✦ Start a new production</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Join a production</h2>
+      <p class="small">Got a production code (GL1-…) or an invite code for your part (PS1-…)? Enter it here.</p>
+      <div class="row">
+        <div class="grow"><input type="text" id="joinInput" placeholder="e.g. PS1-SCARECROW-K7QX2M" autocomplete="off" autocapitalize="characters"></div>
+        <button class="gold" id="btnJoin">Join a scene</button>
+      </div>
+      <p class="small" id="joinMsg"></p>
+    </div>
+    <div class="card">
+      <h2>The first scene</h2>
+      <p><strong>“A Brain for the Scarecrow”</strong> — a short original scene on the
+      road to the Emerald City. Five parts: the Scarecrow, Dorothy, the Tin Man,
+      the Lion, and the Wizard. Fourteen lines. One very hopeful scarecrow.</p>
+    </div>
+  </section>
+
+  <!-- Production -->
+  <section id="production" class="hidden">
+    <div class="card">
+      <h2>Your production</h2>
+      <p class="small">Anyone with this code can open this production and add their lines. Keep it in the cast.</p>
+      <div class="row">
+        <div class="code grow" id="prodCode">GL1-······</div>
+        <button class="small" id="btnCopyProd">Copy code</button>
+        <button class="small ghost" id="btnLeave">Leave production</button>
+      </div>
+      <p class="small" id="prodMeta"></p>
+    </div>
+
+    <div class="stageframe">
+      <div class="stage" id="stage">
+        <div class="backdrop" id="backdrop"></div>
+        <div class="housedim" id="houseDim"></div>
+        <div class="actors" id="actors"></div>
+        <div class="spotlight" id="spotlight"></div>
+        <div class="curtain left" id="curtainL"></div>
+        <div class="curtain right" id="curtainR"></div>
+        <div class="valance" id="valance"></div>
+        <div class="bravobanner" id="bravo">Bravo!</div>
+        <div class="captionbar" id="caption"></div>
+      </div>
+      <div class="stagebar">
+        <button class="lime playbig" id="btnPlay">▶ Play the scene</button>
+        <button class="gold hidden" id="btnStop">■ Stop</button>
+        <span class="seg" role="group" aria-label="Stage">
+          <button id="segGrand" class="sel">Grand stage</button>
+          <button id="segPlaza">Rockefeller plaza</button>
+        </span>
+        <label class="switch"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
+      </div>
+    </div>
+    <p class="small" id="playMsg" style="margin-top:8px"></p>
+
+    <div class="card">
+      <h2>The cast</h2>
+      <p class="small">Pick your part, then record your lines below. To bring in a castmate,
+      copy their invite code and send it to them — they open Ghost Light, tap “Join a scene,”
+      and their part is waiting for them.</p>
+      <div class="castgrid" id="castGrid"></div>
+    </div>
+
+    <div class="card">
+      <h2>The script — “A Brain for the Scarecrow”</h2>
+      <p class="small">Tap ● Record on each of your lines, say it like you mean it, tap again to stop.
+      Re-record any line as often as you like. ▶ hears your take back.</p>
+      <div id="scriptList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Share a performance</h2>
+      <p class="small">A performance file holds the lines recorded in this production, as sound.
+      Send it to a castmate and they can import it here to add those lines to the production —
+      handy while cloud storage is off, and a keepsake after.</p>
+      <div class="row">
+        <button class="gold" id="btnExport">Export my performance</button>
+        <button id="btnImport">Import a performance</button>
+        <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+      </div>
+      <p class="small" id="shareMsg"></p>
+    </div>
+  </section>
+
+  <footer>
+    Ghost Light is free and open source (MIT). A stage that stays lit for whoever comes next.<br>
+    Built with love for Tate, Heidi, and every kid waiting in the wings.
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+/* ================================================================
+   Ghost Light — a playwright studio
+   Config: the Supabase values below are the project's PUBLIC anon
+   key — the same one already published on nopoisonhere.org. It only
+   works because of row-level-security policies (see
+   supabase/schema.sql). Privacy rests on unguessable production
+   codes, exactly like the bait map's pins. Never put a service-role
+   key in this file.
+   ================================================================ */
+const GL_CONFIG = {
+  supabaseUrl: "https://bffjribxipgixzwcmnxd.supabase.co",
+  supabaseAnonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJmZmpyaWJ4aXBnaXh6d2NtbnhkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU0MDY5ODEsImV4cCI6MjExMDk4Mjk4MX0.eN9Fw-EmYB1BUm5CTFBw6KOLri93jznLp-27bX6klwA",
+  bucket: "ghostlight-audio",
+  cloudEnabled: true
+};
+
+/* ---------------- The scene ---------------- */
+const PARTS = {
+  scarecrow: { name: "Scarecrow", color: "#d9a441", costume: "straw & a floppy hat" },
+  dorothy:   { name: "Dorothy",   color: "#5b8dd9", costume: "gingham & ruby slippers" },
+  tinman:    { name: "Tin Man",   color: "#b9c2cc", costume: "polished tin & a big red heart" },
+  lion:      { name: "Lion",      color: "#d98a3d", costume: "a mane & a courage medal" },
+  wizard:    { name: "Wizard",    color: "#3fae6a", costume: "emerald robes & a diploma" }
+};
+const PART_ORDER = ["scarecrow", "dorothy", "tinman", "lion", "wizard"];
+const SCENE = {
+  id: "oz-scarecrow",
+  title: "A Brain for the Scarecrow",
+  lines: [
+    { part: "dorothy",   text: "Scarecrow, you've been hanging on that pole all morning. Doesn't it hurt?" },
+    { part: "scarecrow", text: "Not a bit. What hurts is a head full of straw and not one single thought to show for it." },
+    { part: "dorothy",   text: "Then come down. We're off to see the Wizard, and I'm asking him for a way home. You can ask for brains." },
+    { part: "scarecrow", text: "Me? Walk into the Emerald City? They'd laugh a scarecrow clean off the road." },
+    { part: "tinman",    text: "Let them laugh. I have no heart, friend, and I still polish my axe every morning. Hope is a kind of oil." },
+    { part: "lion",      text: "And I shake like a leaf at my own shadow. But my feet keep walking. That's got to count for something." },
+    { part: "scarecrow", text: "You'd really take me with you? Straw and all?" },
+    { part: "dorothy",   text: "Straw and all. A friend isn't the stuff they're made of. It's the walking beside you that counts." },
+    { part: "scarecrow", text: "Then help me down, Dorothy. If the Wizard can spare a brain, I'll spend my very first thought on thanking you." },
+    { part: "tinman",    text: "And if he can't, we'll share ours. Between us we've almost one whole person." },
+    { part: "lion",      text: "Speak for yourself. I'm three quarters coward and entirely hungry." },
+    { part: "dorothy",   text: "Then it's settled. Scarecrow, take my hand. The road is waiting." },
+    { part: "scarecrow", text: "Look at that. My first step, and I didn't fall! Maybe there's hope for a brain after all." },
+    { part: "wizard",    text: "Who dares approach the Great and Powerful Wizard? …Very well. Bring me your wishes, travelers. Even the straw ones." }
+  ]
+};
+
+/* ---------------- State ---------------- */
+const state = {
+  mode: "local",            // "cloud" once Supabase answers, else "local"
+  production: null,         // { code, sceneId }
+  myPart: "scarecrow",
+  takes: {},                // `${part}:${lineIndex}` -> { blob, url, mimeType }
+  stage: "grand",           // "grand" | "plaza"
+  playing: false,
+  playToken: 0
+};
+const $ = (id) => document.getElementById(id);
+const takeKey = (part, idx) => part + ":" + idx;
+
+/* ---------------- Small helpers ---------------- */
+function toast(msg, warn, ms) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "toast on" + (warn ? " warn" : "");
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => { t.className = "toast"; }, ms || 4200);
+}
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function randomSuffix(n) {
+  const a = new Uint32Array(n);
+  crypto.getRandomValues(a);
+  let s = "";
+  for (let i = 0; i < n; i++) s += CODE_CHARS[a[i] % CODE_CHARS.length];
+  return s;
+}
+function blobToDataURL(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+async function dataURLToBlob(url) {
+  const r = await fetch(url);
+  return r.blob();
+}
+function extFor(mime) {
+  if (!mime) return "webm";
+  if (mime.includes("mp4")) return "mp4";
+  if (mime.includes("ogg")) return "ogg";
+  return "webm";
+}
+function todayStamp() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+
+/* ================================================================
+   Storage adapter — two backends, one interface.
+   Cloud: Supabase tables gl_productions / gl_takes + the private
+   bucket "ghostlight-audio" (see supabase/schema.sql).
+   Local: this device's localStorage (base64 audio). Productions
+   made in local mode live only on this device.
+   ================================================================ */
+const Cloud = {
+  headers(json) {
+    const h = { apikey: GL_CONFIG.supabaseAnonKey, Authorization: "Bearer " + GL_CONFIG.supabaseAnonKey };
+    if (json) h["Content-Type"] = "application/json";
+    return h;
+  },
+  async probe() {
+    try {
+      const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?select=code&limit=1",
+        { headers: this.headers(false) });
+      return r.ok;
+    } catch (e) { return false; }
+  },
+  async createProduction(code) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions", {
+      method: "POST",
+      headers: Object.assign(this.headers(true), { Prefer: "resolution=ignore-duplicates" }),
+      body: JSON.stringify({ code: code, scene_id: SCENE.id })
+    });
+    if (!r.ok && r.status !== 409) throw new Error("create production failed: " + r.status);
+  },
+  async productionExists(code) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_productions?code=eq." +
+      encodeURIComponent(code) + "&select=code", { headers: this.headers(false) });
+    if (!r.ok) return false;
+    const rows = await r.json();
+    return rows.length > 0;
+  },
+  async saveTake(code, part, idx, blob) {
+    const path = code + "/" + part + "-" + idx + "." + extFor(blob.type);
+    const up = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path, {
+      method: "POST",
+      headers: Object.assign(this.headers(false), { "Content-Type": blob.type || "audio/webm", "x-upsert": "true" }),
+      body: blob
+    });
+    if (!up.ok) throw new Error("audio upload failed: " + up.status);
+    const row = await fetch(GL_CONFIG.supabaseUrl +
+      "/rest/v1/gl_takes?on_conflict=production_code,part,line_index", {
+      method: "POST",
+      headers: Object.assign(this.headers(true), { Prefer: "resolution=merge-duplicates" }),
+      body: JSON.stringify({ production_code: code, part: part, line_index: idx, storage_path: path })
+    });
+    if (!row.ok) throw new Error("take row failed: " + row.status);
+  },
+  async loadTakes(code) {
+    const r = await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes?production_code=eq." +
+      encodeURIComponent(code) + "&select=part,line_index,storage_path&order=line_index.asc",
+      { headers: this.headers(false) });
+    if (!r.ok) throw new Error("load takes failed: " + r.status);
+    const rows = await r.json();
+    const out = {};
+    for (const row of rows) {
+      const dl = await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + row.storage_path,
+        { headers: this.headers(false) });
+      if (dl.ok) {
+        const blob = await dl.blob();
+        out[takeKey(row.part, row.line_index)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: blob.type };
+      }
+    }
+    return out;
+  },
+  async deleteTake(code, part, idx, path) {
+    await fetch(GL_CONFIG.supabaseUrl + "/rest/v1/gl_takes?production_code=eq." + encodeURIComponent(code) +
+      "&part=eq." + encodeURIComponent(part) + "&line_index=eq." + idx,
+      { method: "DELETE", headers: this.headers(false) });
+    if (path) {
+      await fetch(GL_CONFIG.supabaseUrl + "/storage/v1/object/" + GL_CONFIG.bucket + "/" + path,
+        { method: "DELETE", headers: this.headers(false) });
+    }
+  }
+};
+
+const Local = {
+  PREFIX: "ghostlight:",
+  _read(code) {
+    try { return JSON.parse(localStorage.getItem(this.PREFIX + code) || "null"); }
+    catch (e) { return null; }
+  },
+  _write(code, doc) {
+    localStorage.setItem(this.PREFIX + code, JSON.stringify(doc));
+  },
+  async createProduction(code) {
+    if (!this._read(code)) this._write(code, { code: code, scene_id: SCENE.id, takes: {} });
+  },
+  async productionExists(code) { return !!this._read(code); },
+  async saveTake(code, part, idx, blob) {
+    const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
+    doc.takes[takeKey(part, idx)] = { dataUrl: await blobToDataURL(blob), mimeType: blob.type || "audio/webm" };
+    this._write(code, doc);
+  },
+  async loadTakes(code) {
+    const doc = this._read(code);
+    const out = {};
+    if (!doc) return out;
+    for (const k of Object.keys(doc.takes || {})) {
+      const t = doc.takes[k];
+      const blob = await dataURLToBlob(t.dataUrl);
+      out[k] = { blob: blob, url: URL.createObjectURL(blob), mimeType: t.mimeType };
+    }
+    return out;
+  },
+  async deleteTake(code, part, idx) {
+    const doc = this._read(code);
+    if (doc && doc.takes) { delete doc.takes[takeKey(part, idx)]; this._write(code, doc); }
+  }
+};
+const Store = () => (state.mode === "cloud" ? Cloud : Local);
+
+/* ================================================================
+   Actor figures (inline SVG, costume per part)
+   ================================================================ */
+function actorSVG(part) {
+  const skin = "#f2c79b", ink = "#241631";
+  const common = {
+    head: '<circle cx="50" cy="26" r="13" fill="' + skin + '"/><circle cx="45.5" cy="24" r="1.8" fill="' + ink + '"/><circle cx="54.5" cy="24" r="1.8" fill="' + ink + '"/><path d="M45 32 Q50 36 55 32" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+  };
+  switch (part) {
+    case "scarecrow": return '<svg viewBox="0 0 100 160" role="img" aria-label="Scarecrow">' +
+      '<path d="M18 22 Q50 -6 82 22 L66 26 Q50 12 34 26 Z" fill="#8a5a2b"/>' +
+      '<rect x="30" y="20" width="40" height="7" rx="3" fill="#6d4520"/>' + common.head +
+      '<path d="M38 44 L62 44 L68 108 L32 108 Z" fill="#7a4f9e"/>' +
+      '<rect x="44" y="58" width="12" height="12" fill="#d9a441"/>' +
+      '<path d="M32 52 L14 84 M68 52 L86 84" stroke="#7a4f9e" stroke-width="11" stroke-linecap="round"/>' +
+      '<path d="M10 78 l-6 8 M14 84 l-8 4 M86 78 l6 8 M90 84 l8 4 M40 108 l-4 14 M60 108 l4 14" stroke="#e8c96a" stroke-width="4" stroke-linecap="round"/>' +
+      '<path d="M38 108 L36 140 M62 108 L64 140" stroke="#4a3566" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M28 44 q-6 6 -2 12 M74 44 q6 6 2 12 M36 40 q-4 8 0 14 M64 40 q4 8 0 14" stroke="#e8c96a" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>';
+    case "dorothy": return '<svg viewBox="0 0 100 160" role="img" aria-label="Dorothy">' +
+      '<path d="M36 18 Q50 4 64 18 L64 44 Q58 34 50 34 Q42 34 36 44 Z" fill="#5a3a22"/>' + common.head +
+      '<defs><pattern id="ging" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#7fa8e0"/><rect width="4" height="8" fill="#4a74b8"/><rect width="8" height="4" fill="#4a74b8" opacity=".55"/></pattern></defs>' +
+      '<path d="M38 44 L62 44 L74 112 L26 112 Z" fill="url(#ging)"/>' +
+      '<path d="M36 50 L16 78 M64 50 L84 78" stroke="#f2c79b" stroke-width="9" stroke-linecap="round"/>' +
+      '<rect x="76" y="72" width="18" height="14" rx="3" fill="#a9743f"/>' +
+      '<path d="M78 72 Q85 60 92 72" stroke="#a9743f" stroke-width="3" fill="none"/>' +
+      '<circle cx="85" cy="66" r="5" fill="#6b4a2f"/><circle cx="81.5" cy="64.5" r="1.2" fill="#241631"/><circle cx="88.5" cy="64.5" r="1.2" fill="#241631"/>' +
+      '<path d="M40 112 L38 138 M60 112 L62 138" stroke="#f2c79b" stroke-width="8" stroke-linecap="round"/>' +
+      '<path d="M30 140 h14 M58 140 h14" stroke="#d21f3c" stroke-width="6" stroke-linecap="round"/></svg>';
+    case "tinman": return '<svg viewBox="0 0 100 160" role="img" aria-label="Tin Man">' +
+      '<path d="M38 16 L62 16 L56 4 L44 4 Z" fill="#9aa7b4"/><rect x="42" y="0" width="16" height="5" rx="2" fill="#9aa7b4"/>' +
+      '<circle cx="50" cy="27" r="13" fill="#c7d0da"/><circle cx="45.5" cy="25" r="1.8" fill="#241631"/><circle cx="54.5" cy="25" r="1.8" fill="#241631"/><path d="M45 33 Q50 36 55 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<path d="M36 44 L64 44 L66 106 L34 106 Z" fill="#aeb9c4"/>' +
+      '<path d="M50 62 c-6-8-20-2-14 8 c3 6 10 9 14 13 c4-4 11-7 14-13 c6-10-8-16-14-8z" fill="#d21f3c"/>' +
+      '<path d="M34 52 L14 82 M66 52 L86 82" stroke="#aeb9c4" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M84 78 l10-14" stroke="#8a6d3b" stroke-width="5" stroke-linecap="round"/><path d="M92 58 l8 4 -4 8 -8-4z" fill="#9aa7b4"/>' +
+      '<path d="M40 106 L38 140 M60 106 L62 140" stroke="#9aa7b4" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "lion": return '<svg viewBox="0 0 100 160" role="img" aria-label="Lion">' +
+      '<circle cx="50" cy="28" r="21" fill="#b06f28"/>' +
+      '<circle cx="50" cy="28" r="15" fill="#e8b06a"/>' +
+      '<circle cx="45" cy="26" r="1.8" fill="#241631"/><circle cx="55" cy="26" r="1.8" fill="#241631"/>' +
+      '<path d="M46 33 Q50 31 54 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="36" cy="10" r="5" fill="#b06f28"/><circle cx="64" cy="10" r="5" fill="#b06f28"/>' +
+      '<path d="M36 48 L64 48 L68 108 L32 108 Z" fill="#d98a3d"/>' +
+      '<path d="M33 56 L15 84 M67 56 L85 84" stroke="#d98a3d" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M44 48 l6 14 6-14 8 10 -4 20 a10 6 0 0 1 -20 0 l-4-20z" fill="#8e2434"/>' +
+      '<circle cx="50" cy="86" r="7" fill="#ffcf6e" stroke="#b8860b" stroke-width="2"/>' +
+      '<path d="M38 108 L36 140 M62 108 L64 140" stroke="#d98a3d" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M68 100 q16 6 10 22" stroke="#b06f28" stroke-width="5" fill="none" stroke-linecap="round"/></svg>';
+    case "wizard": return '<svg viewBox="0 0 100 160" role="img" aria-label="Wizard">' +
+      '<path d="M40 18 L50 -2 L60 18 L64 22 L36 22 Z" fill="#1f7a44"/>' + common.head +
+      '<path d="M34 44 L66 44 L76 138 L24 138 Z" fill="#1f7a44"/>' +
+      '<path d="M50 44 L50 138" stroke="#ffcf6e" stroke-width="3"/>' +
+      '<path d="M34 52 L14 76 M66 52 L84 66" stroke="#1f7a44" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="80" y="58" width="17" height="23" rx="2" fill="#fdf6e0" transform="rotate(10 88 70)"/>' +
+      '<path d="M84 66 h9 M84 71 h9" stroke="#b03047" stroke-width="1.6" transform="rotate(10 88 70)"/>' +
+      '<circle cx="50" cy="66" r="4" fill="#ffcf6e"/></svg>';
+  }
+  return "";
+}
+
+/* ---------------- Stage backdrops ---------------- */
+function backdropSVG(kind) {
+  if (kind === "plaza") {
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<rect width="800" height="340" fill="#101a38"/>' +
+      '<rect x="0" y="0" width="800" height="60" fill="#0b1229"/>' +
+      Array.from({length: 40}, function (_, i) {
+        return '<circle cx="' + ((i * 197) % 800) + '" cy="' + ((i * 53) % 55) + '" r="1.4" fill="#ffeeb0" opacity=".8"/>';
+      }).join("") +
+      '<rect x="30" y="70" width="90" height="180" fill="#1c2a52"/><rect x="660" y="60" width="110" height="190" fill="#1c2a52"/>' +
+      '<rect x="150" y="100" width="70" height="150" fill="#24355f"/><rect x="580" y="105" width="60" height="145" fill="#24355f"/>' +
+      Array.from({length: 48}, function (_, i) {
+        const bx = [45, 675, 162, 592][i % 4], by = [85, 78, 115, 120][i % 4];
+        return '<rect x="' + (bx + (i % 6) * 13) + '" y="' + (by + Math.floor(i / 6) * 18) + '" width="7" height="9" fill="#ffdf8a" opacity=".75"/>';
+      }).join("") +
+      '<path d="M400 58 L436 150 L420 150 L452 226 L364 226 L396 150 L380 150 Z" fill="#14532d"/>' +
+      '<path d="M400 44 L436 150 L420 150 L452 226 L364 226 L396 150 L380 150 Z" fill="#166534"/>' +
+      Array.from({length: 26}, function (_, i) {
+        return '<circle cx="' + (372 + (i * 61) % 60 + (i % 3) * 8) + '" cy="' + (80 + (i * 37) % 135) + '" r="3" fill="' + ["#ff5a5a", "#ffcf6e", "#7ec8ff", "#ff9ff3"][i % 4] + '"/>';
+      }).join("") +
+      '<circle cx="400" cy="40" r="7" fill="#ffcf6e"/>' +
+      '<ellipse cx="400" cy="292" rx="330" ry="42" fill="#bcd7ea"/>' +
+      '<ellipse cx="400" cy="292" rx="330" ry="42" fill="none" stroke="#e8f4fc" stroke-width="3"/>' +
+      '<path d="M120 292 q280 -26 560 0" stroke="#8fb8d8" stroke-width="2" fill="none" opacity=".6"/>' +
+      '<g transform="translate(268,196)"><path d="M0 52 L10 20 L20 52 Z" fill="#c9962e"/><circle cx="10" cy="14" r="8" fill="#e8b84b"/><path d="M-8 52 h36" stroke="#c9962e" stroke-width="4"/></g>' +
+      '<rect x="0" y="318" width="800" height="22" fill="#0a0f22"/></svg>';
+  }
+  // grand stage
+  return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+    '<defs><linearGradient id="grandbg" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#3b2a63"/><stop offset=".7" stop-color="#573f8a"/><stop offset="1" stop-color="#6b4fa3"/></linearGradient></defs>' +
+    '<rect width="800" height="340" fill="url(#grandbg)"/>' +
+    '<circle cx="400" cy="120" r="90" fill="#8a6fd0" opacity=".35"/>' +
+    '<path d="M0 268 L800 268 L800 340 L0 340 Z" fill="#7a5230"/>' +
+    Array.from({length: 9}, function (_, i) {
+      return '<path d="M0 ' + (276 + i * 8) + ' L800 ' + (272 + i * 8) + '" stroke="#5f3d20" stroke-width="2" opacity=".6"/>';
+    }).join("") +
+    Array.from({length: 14}, function (_, i) {
+      return '<circle cx="' + (40 + i * 55) + '" cy="262" r="5" fill="#ffdf8a" opacity=".9"/>';
+    }).join("") +
+    '<rect x="0" y="0" width="26" height="340" fill="#5d1420"/><rect x="774" y="0" width="26" height="340" fill="#5d1420"/>' +
+    '<rect x="0" y="0" width="800" height="16" fill="#5d1420"/></svg>';
+}
+
+/* ---------------- Rendering ---------------- */
+function renderStage() {
+  $("backdrop").innerHTML = backdropSVG(state.stage);
+  const isGrand = state.stage === "grand";
+  $("curtainL").style.display = isGrand ? "" : "none";
+  $("curtainR").style.display = isGrand ? "" : "none";
+  $("valance").style.display = isGrand ? "" : "none";
+  const box = $("actors");
+  box.innerHTML = "";
+  PART_ORDER.forEach(function (part, i) {
+    const d = document.createElement("div");
+    d.className = "actor";
+    d.id = "actor-" + part;
+    d.style.left = (4 + i * 19.5) + "%";
+    d.innerHTML = actorSVG(part) + '<span class="aname">' + PARTS[part].name + "</span>";
+    box.appendChild(d);
+  });
+  $("segGrand").className = isGrand ? "sel" : "";
+  $("segPlaza").className = isGrand ? "" : "sel";
+}
+function linesRecordedFor(part) {
+  return SCENE.lines.filter(function (l, i) { return l.part === part && state.takes[takeKey(part, i)]; }).length;
+}
+function linesTotalFor(part) {
+  return SCENE.lines.filter(function (l) { return l.part === part; }).length;
+}
+function renderCast() {
+  const g = $("castGrid");
+  g.innerHTML = "";
+  PART_ORDER.forEach(function (part) {
+    const done = linesRecordedFor(part), total = linesTotalFor(part);
+    const card = document.createElement("div");
+    card.className = "partcard" + (state.myPart === part ? " mine" : "");
+    let status;
+    if (state.myPart === part) status = done ? "Your part · " + done + " of " + total + " lines in" : "Your part";
+    else if (done === total && total > 0) status = "All " + total + " lines in";
+    else if (done > 0) status = done + " of " + total + " lines in";
+    else status = "part open";
+    const invite = "PS1-" + part.toUpperCase() + "-" + state.production.code.slice(4);
+    card.innerHTML =
+      '<div class="pname" style="color:' + PARTS[part].color + '">' + PARTS[part].name + "</div>" +
+      '<div class="small">' + PARTS[part].costume + "</div>" +
+      '<div class="pstatus' + (done === total && total > 0 ? " done" : "") + '">' + status + "</div>" +
+      '<div class="invite" title="Invite code">' + invite + "</div>" +
+      '<div class="row">' +
+      '<button class="small" data-copy="' + invite + '">Copy invite</button>' +
+      (state.myPart === part ? "" : '<button class="small ghost" data-mine="' + part + '">This is my part</button>') +
+      "</div>";
+    g.appendChild(card);
+  });
+  g.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () { copyText(b.getAttribute("data-copy"), "Invite code copied. Send it to your castmate."); });
+  });
+  g.querySelectorAll("[data-mine]").forEach(function (b) {
+    b.addEventListener("click", function () { state.myPart = b.getAttribute("data-mine"); renderCast(); renderScript(); });
+  });
+}
+function renderScript() {
+  const list = $("scriptList");
+  list.innerHTML = "";
+  SCENE.lines.forEach(function (line, i) {
+    const has = !!state.takes[takeKey(line.part, i)];
+    const div = document.createElement("div");
+    div.className = "line" + (line.part === state.myPart ? " mine" : "");
+    div.id = "line-" + i;
+    div.innerHTML =
+      '<div class="lhead"><span class="num">Line ' + (i + 1) + '</span>' +
+      '<span class="who" style="color:' + PARTS[line.part].color + '">' + PARTS[line.part].name + "</span>" +
+      '<span class="dot' + (has ? " has" : "") + '"></span>' +
+      '<span class="small">' + (has ? "recorded" : "not recorded yet") + "</span></div>" +
+      '<div class="txt">“' + line.text + "”</div>" +
+      '<div class="lrow">' +
+      '<button class="small recbtn" data-rec="' + i + '">● Record</button>' +
+      (has ? '<button class="small" data-play="' + i + '">▶ Hear it</button>' +
+             '<button class="small ghost" data-del="' + i + '">Delete take</button>' : "") +
+      "</div>";
+    list.appendChild(div);
+  });
+  list.querySelectorAll("[data-rec]").forEach(function (b) {
+    b.addEventListener("click", function () { toggleRecord(parseInt(b.getAttribute("data-rec"), 10), b); });
+  });
+  list.querySelectorAll("[data-play]").forEach(function (b) {
+    b.addEventListener("click", function () { playTake(parseInt(b.getAttribute("data-play"), 10)); });
+  });
+  list.querySelectorAll("[data-del]").forEach(function (b) {
+    b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
+  });
+}
+function renderAll() { renderStage(); renderCast(); renderScript(); }
+function copyText(text, msg) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
+  } else { toast("Long-press the code to copy it.", true); }
+}
+
+/* ---------------- Production flow ---------------- */
+async function openProduction(code, preselectPart) {
+  state.production = { code: code, sceneId: SCENE.id };
+  if (preselectPart && PARTS[preselectPart]) state.myPart = preselectPart;
+  $("prodCode").textContent = code;
+  $("prodMeta").textContent = state.mode === "cloud"
+    ? "Saved to the cloud — castmates with the code can open this production from their own phones."
+    : "Saved on this device only (rehearsal mode).";
+  $("landing").classList.add("hidden");
+  $("production").classList.remove("hidden");
+  try {
+    state.takes = await Store().loadTakes(code);
+  } catch (e) {
+    state.takes = {};
+    toast("Couldn't load this production's recordings. " + e.message, true);
+  }
+  renderAll();
+  window.scrollTo(0, 0);
+}
+async function newProduction() {
+  const code = "GL1-" + randomSuffix(6);
+  try { await Store().createProduction(code); }
+  catch (e) { toast("Couldn't start the production. " + e.message, true); return; }
+  localStorage.setItem("ghostlight:last", code);
+  await openProduction(code, "scarecrow");
+  toast("Production started. Your code is " + code + " — you are the Scarecrow.");
+}
+function parseCode(raw) {
+  const c = (raw || "").trim().toUpperCase().replace(/\s+/g, "");
+  let m = c.match(/^PS1-([A-Z]+)-([A-Z0-9]{4,8})$/);
+  if (m) {
+    const part = m[1].toLowerCase();
+    return { code: "GL1-" + m[2], part: PARTS[part] ? part : null };
+  }
+  m = c.match(/^GL1-([A-Z0-9]{4,8})$/);
+  if (m) return { code: "GL1-" + m[1], part: null };
+  return null;
+}
+async function joinProduction() {
+  const parsed = parseCode($("joinInput").value);
+  const msg = $("joinMsg");
+  if (!parsed) { msg.textContent = "That code doesn't look right. Codes look like GL1-K7QX2M or PS1-SCARECROW-K7QX2M."; return; }
+  if (state.mode === "cloud") {
+    const exists = await Cloud.productionExists(parsed.code);
+    if (!exists) { msg.textContent = "That production wasn't found — check the code and try again."; return; }
+  } else {
+    await Local.createProduction(parsed.code); // local mode can't verify; the code opens a local copy
+  }
+  localStorage.setItem("ghostlight:last", parsed.code);
+  await openProduction(parsed.code, parsed.part);
+  toast(parsed.part ? "Welcome! Your part — the " + PARTS[parsed.part].name + " — is waiting below." : "Production opened.");
+}
+
+/* ---------------- Recording ---------------- */
+let recorder = null, recChunks = [], recLine = -1, recBtn = null;
+async function toggleRecord(idx, btn) {
+  if (recorder && recorder.state === "recording") { recorder.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    toast("This browser can't record audio. Try Safari or Chrome on the phone.", true); return;
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch (e) { toast("The microphone is blocked. Allow mic access for this site, then try again.", true); return; }
+  const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg", ""];
+  let mime = "";
+  for (const c of candidates) { if (c === "" || MediaRecorder.isTypeSupported(c)) { mime = c; break; } }
+  try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined); }
+  catch (e) { recorder = new MediaRecorder(stream); }
+  recChunks = []; recLine = idx; recBtn = btn;
+  recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
+  recorder.onstop = async function () {
+    stream.getTracks().forEach(function (t) { t.stop(); });
+    const type = recorder.mimeType || mime || "audio/webm";
+    const blob = new Blob(recChunks, { type: type });
+    const line = SCENE.lines[recLine];
+    if (recBtn) { recBtn.classList.remove("recording"); recBtn.textContent = "● Record"; }
+    if (blob.size < 800) { toast("That take was too short to keep — try again.", true); return; }
+    try {
+      await Store().saveTake(state.production.code, line.part, recLine, blob);
+      state.takes[takeKey(line.part, recLine)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: type };
+      toast("Line " + (recLine + 1) + " saved for the " + PARTS[line.part].name + ".");
+    } catch (e) {
+      toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
+    }
+    renderCast(); renderScript();
+  };
+  recorder.start();
+  btn.classList.add("recording");
+  btn.textContent = "■ Stop & save";
+}
+const sharedAudio = new Audio();
+sharedAudio.preload = "auto";
+function playTake(idx) {
+  const line = SCENE.lines[idx];
+  const take = state.takes[takeKey(line.part, idx)];
+  if (!take) return;
+  sharedAudio.src = take.url;
+  sharedAudio.play().catch(function () { toast("Tap again to hear it — phones like a fresh tap for sound.", true); });
+}
+async function deleteTake(idx) {
+  const line = SCENE.lines[idx];
+  try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
+  delete state.takes[takeKey(line.part, idx)];
+  renderCast(); renderScript();
+  toast("Take deleted for line " + (idx + 1) + ".");
+}
+
+/* ---------------- Playback ---------------- */
+let audioCtx = null;
+function primeAudio() {
+  // Must be called inside the Play tap: phones only unlock sound from a gesture.
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  sharedAudio.muted = true;
+  const p = sharedAudio.play();
+  if (p && p.then) p.then(function () { sharedAudio.pause(); sharedAudio.muted = false; }, function () { sharedAudio.muted = false; });
+  else sharedAudio.muted = false;
+}
+function applause() {
+  if (!audioCtx) return;
+  const ctx = audioCtx, dur = 2.6, now = ctx.currentTime;
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.09, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+  for (let c = 0; c < 46; c++) {
+    const src = ctx.createBufferSource(); src.buffer = buffer;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1200 + Math.random() * 900; bp.Q.value = 1.1;
+    const g = ctx.createGain();
+    const t = now + Math.random() * dur;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.20 + Math.random() * 0.14, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.start(t); src.stop(t + 0.12);
+  }
+}
+function setCaption(html) {
+  const c = $("caption");
+  if (!html) { c.className = "captionbar"; c.innerHTML = ""; return; }
+  c.innerHTML = html;
+  c.className = "captionbar on";
+}
+function moveSpotlight(part) {
+  const stage = $("stage"), actor = $("actor-" + part), spot = $("spotlight");
+  if (!actor || !spot) return;
+  const sr = stage.getBoundingClientRect(), ar = actor.getBoundingClientRect();
+  spot.style.left = (ar.left - sr.left + ar.width / 2) + "px";
+  spot.classList.add("on");
+}
+function clearStageFx() {
+  PART_ORDER.forEach(function (p) {
+    const a = $("actor-" + p);
+    if (a) a.classList.remove("dim", "speaking", "bow");
+  });
+  $("spotlight").classList.remove("on");
+  $("houseDim").classList.remove("on");
+  $("bravo").classList.remove("on");
+  setCaption("");
+}
+function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+async function playScene() {
+  if (state.playing) return;
+  const recorded = SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
+  if (!recorded) {
+    $("playMsg").textContent = "No lines are recorded yet. Record a few lines below first — even one part is a fine start.";
+    toast("Record at least one line first, then press Play.", true);
+    return;
+  }
+  primeAudio();
+  state.playing = true;
+  const token = ++state.playToken;
+  const perf = $("perfToggle").checked;
+  $("btnPlay").classList.add("hidden");
+  $("btnStop").classList.remove("hidden");
+  $("playMsg").textContent = "";
+  clearStageFx();
+  const alive = function () { return state.playing && state.playToken === token; };
+  try {
+    if (perf) {
+      $("houseDim").classList.add("on");
+      $("curtainL").classList.remove("open"); $("curtainR").classList.remove("open");
+      await wait(650); if (!alive()) return;
+      $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+      await wait(1250); if (!alive()) return;
+    } else {
+      $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+    }
+    for (let i = 0; i < SCENE.lines.length; i++) {
+      if (!alive()) return;
+      const line = SCENE.lines[i];
+      PART_ORDER.forEach(function (p) {
+        const a = $("actor-" + p);
+        if (a) { a.classList.toggle("speaking", p === line.part); a.classList.toggle("dim", p !== line.part); }
+      });
+      moveSpotlight(line.part);
+      document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
+      const row = $("line-" + i);
+      if (row) row.classList.add("playing");
+      const take = state.takes[takeKey(line.part, i)];
+      if (take) {
+        setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text);
+        await playClip(take.url, alive);
+      } else {
+        setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text +
+          ' <span class="missing">(not recorded yet)</span>');
+        await wait(1400);
+      }
+    }
+    if (!alive()) return;
+    if (perf) {
+      PART_ORDER.forEach(function (p) { const a = $("actor-" + p); if (a) { a.classList.remove("dim", "speaking"); a.classList.add("bow"); } });
+      setCaption('<span class="who">The End</span> — “A Brain for the Scarecrow”');
+      $("bravo").classList.add("on");
+      applause();
+      await wait(3000);
+    }
+  } finally {
+    if (state.playToken === token) stopScene(true);
+  }
+}
+function playClip(url, alive) {
+  return new Promise(function (resolve) {
+    let done = false;
+    const finish = function () { if (!done) { done = true; resolve(); } };
+    sharedAudio.src = url;
+    sharedAudio.onended = finish;
+    sharedAudio.onerror = finish;
+    const p = sharedAudio.play();
+    if (p && p.catch) p.catch(finish);
+    const iv = setInterval(function () { if (!alive()) { clearInterval(iv); finish(); } }, 150);
+    setTimeout(function () { clearInterval(iv); }, 60000);
+  });
+}
+function stopScene(finished) {
+  state.playing = false;
+  state.playToken++;
+  try { sharedAudio.pause(); } catch (e) {}
+  $("btnPlay").classList.remove("hidden");
+  $("btnStop").classList.add("hidden");
+  $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+  clearStageFx();
+  document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
+  if (!finished) $("playMsg").textContent = "Stopped.";
+}
+
+/* ---------------- Export / Import ---------------- */
+async function exportPerformance() {
+  const keys = Object.keys(state.takes);
+  if (!keys.length) { toast("No recordings to export yet.", true); return; }
+  const takes = [];
+  for (const k of keys) {
+    const parts = k.split(":");
+    takes.push({
+      part: parts[0], lineIndex: parseInt(parts[1], 10),
+      mimeType: state.takes[k].mimeType || state.takes[k].blob.type || "audio/webm",
+      audio: await blobToDataURL(state.takes[k].blob)
+    });
+  }
+  const file = {
+    app: "ghostlight", version: 1, kind: "performance",
+    production: state.production.code, scene: SCENE.id,
+    exportedAt: new Date().toISOString(), takes: takes
+  };
+  const name = "ghostlight-performance-" + todayStamp() + ".json";
+  const blob = new Blob([JSON.stringify(file)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  $("shareMsg").textContent = "Saved: " + name + ". On an iPhone, find it in the Files app under Downloads. " +
+    "Send it to your castmate — they open this production and tap “Import a performance” to add these lines.";
+  toast("Performance saved as " + name + " — find it in Files → Downloads.");
+}
+async function importPerformance(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); }
+  catch (e) { toast("That file couldn't be read as a Ghost Light performance.", true); return; }
+  if (!data || data.app !== "ghostlight" || !Array.isArray(data.takes)) {
+    toast("That isn't a Ghost Light performance file.", true); return;
+  }
+  let added = 0;
+  for (const t of data.takes) {
+    if (!PARTS[t.part] || typeof t.lineIndex !== "number" || !SCENE.lines[t.lineIndex]) continue;
+    try {
+      const blob = await dataURLToBlob(t.audio);
+      await Store().saveTake(state.production.code, t.part, t.lineIndex, blob);
+      state.takes[takeKey(t.part, t.lineIndex)] = { blob: blob, url: URL.createObjectURL(blob), mimeType: t.mimeType || blob.type };
+      added++;
+    } catch (e) { /* skip bad takes */ }
+  }
+  renderCast(); renderScript();
+  toast(added ? "Imported " + added + " line" + (added === 1 ? "" : "s") + " into this production."
+               : "Nothing in that file matched this scene.", !added);
+}
+
+/* ---------------- Wiring ---------------- */
+$("btnNew").addEventListener("click", newProduction);
+$("btnJoin").addEventListener("click", joinProduction);
+$("joinInput").addEventListener("keydown", function (e) { if (e.key === "Enter") joinProduction(); });
+$("btnCopyProd").addEventListener("click", function () { copyText(state.production.code, "Production code copied."); });
+$("btnLeave").addEventListener("click", function () {
+  stopScene(true);
+  state.production = null; state.takes = {};
+  localStorage.removeItem("ghostlight:last");
+  $("production").classList.add("hidden");
+  $("landing").classList.remove("hidden");
+});
+$("btnPlay").addEventListener("click", playScene);
+$("btnStop").addEventListener("click", function () { stopScene(false); });
+$("segGrand").addEventListener("click", function () { state.stage = "grand"; renderStage(); });
+$("segPlaza").addEventListener("click", function () { state.stage = "plaza"; renderStage(); });
+$("btnExport").addEventListener("click", exportPerformance);
+$("btnImport").addEventListener("click", function () { $("importFile").click(); });
+$("importFile").addEventListener("change", function () {
+  if (this.files && this.files[0]) importPerformance(this.files[0]);
+  this.value = "";
+});
+
+(async function init() {
+  // Start with curtains open so the cast is visible before the first performance.
+  $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+  renderStage();
+  const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());
+  state.mode = cloud ? "cloud" : "local";
+  const badge = $("modeBadge");
+  if (cloud) {
+    badge.textContent = "☁ cloud storage on";
+    badge.className = "modebadge cloud";
+  } else {
+    badge.textContent = "rehearsal mode · this device";
+    badge.className = "modebadge local";
+    $("localBanner").classList.remove("hidden");
+  }
+  const last = localStorage.getItem("ghostlight:last");
+  if (last) {
+    if (state.mode === "cloud" && !(await Cloud.productionExists(last))) {
+      localStorage.removeItem("ghostlight:last");
+    } else {
+      await Local.createProduction(last).catch(function () {});
+      if (state.mode === "local") await openProduction(last, state.myPart);
+      else await openProduction(last, state.myPart);
+    }
+  }
+})();
+</script>
+</body>
+</html>

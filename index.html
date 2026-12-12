@@ -287,6 +287,11 @@
         <button id="btnEntrance">✨ Grand Entrance</button>
         <button id="btnStageMap">🗺 Stage: Grand Theater</button>
         <label class="switch"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
+        <span class="small" style="font-weight:700">Stage view:</span>
+        <span class="seg" role="group" aria-label="Stage view">
+          <button id="viewBtn2d" class="sel" type="button">2D</button>
+          <button id="viewBtn3d" type="button">3D</button>
+        </span>
       </div>
     </div>
     <div class="mappanel hidden" id="stageMapPanel">
@@ -464,6 +469,8 @@ const state = {
   pendingScene: "oz-scarecrow", // scene chosen on the landing page
   takes: {},                // `${part}:${lineIndex}` -> { blob, url, mimeType }
   stage: "grand",           // a key of STAGES
+  stageView: "2d",          // "2d" | "3d" — per-device viewing preference
+  view3d: null,             // the live 3D view controller while a performance runs in 3D
   playing: false,
   playToken: 0
 };
@@ -1159,9 +1166,11 @@ function applause() {
 }
 function setCaption(html) {
   const c = $("caption");
-  if (!html) { c.className = "captionbar"; c.innerHTML = ""; return; }
-  c.innerHTML = html;
-  c.className = "captionbar on";
+  if (!html) { c.className = "captionbar"; c.innerHTML = ""; }
+  else { c.innerHTML = html; c.className = "captionbar on"; }
+  // The same words appear over the 3D stage while it is up, so the
+  // audience never loses the line behind the canvas.
+  if (state.view3d) state.view3d.setCaption(html || "");
 }
 function moveSpotlight(part) {
   const stage = $("stage"), actor = $("actor-" + part), spot = $("spotlight");
@@ -1178,10 +1187,69 @@ function clearStageFx() {
   $("spotlight").classList.remove("on");
   $("houseDim").classList.remove("on");
   $("bravo").classList.remove("on");
+  if (state.view3d) { state.view3d.clearSpeaking(); state.view3d.showBravo(false); }
   setCaption("");
 }
+function setCurtains(open) {
+  if (state.view3d) state.view3d.tweenCurtain(open ? 1 : 0, open ? 1100 : 600);
+  $("curtainL").classList.toggle("open", open);
+  $("curtainR").classList.toggle("open", open);
+}
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
-async function playScene() {
+
+/* ---------------- 3D stage view ----------------
+   The Stage view toggle (2D / 3D) is a per-device preference. In
+   3D, the same playback engine below drives GhostLightStage3D
+   through the controller entrance3d.js hands back; rehearsing and
+   recording always stay on the 2D stage. Any failure to open the
+   3D view resolves null and the performance simply runs in 2D. */
+function loadStageModule(cb) {
+  if (window.GhostLightStageView || window.GhostLightEntrance) { cb(true); return; }
+  const s = document.createElement("script");
+  s.src = "entrance3d.js";
+  s.onload = function () { cb(!!(window.GhostLightStageView || window.GhostLightEntrance)); };
+  s.onerror = function () { cb(false); };
+  document.head.appendChild(s);
+}
+function viewCallbacks() {
+  return {
+    onStop: function () { stopScene(false); },
+    onBackTo2D: function () {
+      if (!state.view3d) return;
+      const v = state.view3d;
+      state.view3d = null;
+      try { v.close(); } catch (e) {}
+      toast("Back to the 2D stage — the show goes on.");
+    }
+  };
+}
+function openStageView() {
+  return new Promise(function (resolve) {
+    loadStageModule(function (ok) {
+      if (!ok || !window.GhostLightStageView) { resolve(null); return; }
+      const cb = viewCallbacks();
+      let p;
+      try {
+        p = window.GhostLightStageView.open({
+          parts: PART_ORDER.slice(),
+          onStop: cb.onStop, onBackTo2D: cb.onBackTo2D
+        });
+      } catch (e) { resolve(null); return; }
+      Promise.resolve(p).then(resolve, function () { resolve(null); });
+    });
+  });
+}
+function renderViewSeg() {
+  $("viewBtn2d").classList.toggle("sel", state.stageView !== "3d");
+  $("viewBtn3d").classList.toggle("sel", state.stageView === "3d");
+}
+function chooseView(v) {
+  state.stageView = v === "3d" ? "3d" : "2d";
+  try { localStorage.setItem("ghostlight:stageview", state.stageView); } catch (e) {}
+  renderViewSeg();
+}
+
+async function playScene(preView) {
   if (state.playing) return;
   const recorded = SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
   if (!recorded) {
@@ -1199,14 +1267,24 @@ async function playScene() {
   clearStageFx();
   const alive = function () { return state.playing && state.playToken === token; };
   try {
+    // In 3D view, open the theater before the first beat. A view
+    // handed over by the Grand Entrance arrives as preView.
+    let v3 = preView || null;
+    if (!v3 && state.stageView === "3d") {
+      v3 = await openStageView();
+      if (!alive()) { if (v3) { try { v3.close(); } catch (e) {} } return; }
+      if (!v3) toast("The 3D stage couldn't open on this device — performing in 2D instead.", true);
+    }
+    state.view3d = v3;
     if (perf) {
-      $("houseDim").classList.add("on");
-      $("curtainL").classList.remove("open"); $("curtainR").classList.remove("open");
+      if (state.view3d) state.view3d.tweenHouse(0.35, 700);
+      else $("houseDim").classList.add("on");
+      setCurtains(false);
       await wait(650); if (!alive()) return;
-      $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+      setCurtains(true);
       await wait(1250); if (!alive()) return;
     } else {
-      $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+      setCurtains(true);
     }
     for (let i = 0; i < SCENE.lines.length; i++) {
       if (!alive()) return;
@@ -1215,6 +1293,7 @@ async function playScene() {
         const a = $("actor-" + p);
         if (a) { a.classList.toggle("speaking", p === line.part); a.classList.toggle("dim", p !== line.part); }
       });
+      if (state.view3d) state.view3d.setSpeaking(PART_ORDER.indexOf(line.part));
       moveSpotlight(line.part);
       document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
       const row = $("line-" + i);
@@ -1232,6 +1311,7 @@ async function playScene() {
     if (!alive()) return;
     if (perf) {
       PART_ORDER.forEach(function (p) { const a = $("actor-" + p); if (a) { a.classList.remove("dim", "speaking"); a.classList.add("bow"); } });
+      if (state.view3d) { state.view3d.tweenBow(1, 900); state.view3d.showBravo(true); }
       setCaption('<span class="who">The End</span> — “' + SCENE.title + '”');
       $("bravo").classList.add("on");
       applause();
@@ -1270,6 +1350,11 @@ function stopScene(finished) {
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
   clearStageFx();
   document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
+  if (state.view3d) {
+    const v = state.view3d;
+    state.view3d = null;
+    try { v.close(); } catch (e) {}
+  }
   if (!finished) $("playMsg").textContent = "Stopped.";
 }
 
@@ -1331,10 +1416,12 @@ async function importPerformance(file) {
 }
 
 /* ---------------- Grand Entrance (3D) ----------------
-   entrance3d.js is lazy-loaded only when the button is tapped, so the
-   core page stays lean. Sound is primed inside this tap (phones only
-   unlock audio from a gesture), then the entrance hands off to the
-   normal playback engine. Any failure falls back to plain playback. */
+   entrance3d.js is lazy-loaded only when the button is tapped (or a
+   performance starts in 3D view), so the core page stays lean. Sound
+   is primed inside this tap (phones only unlock audio from a
+   gesture), then the entrance hands off to the playback engine —
+   in 3D view, it hands over its own theater as the performance
+   view. Any failure falls back to plain playback. */
 function hasTakes() {
   return SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
 }
@@ -1352,7 +1439,20 @@ function startEntrance() {
     playScene();
   };
   const launch = function () {
-    try { window.GhostLightEntrance.play(function (ok) { ok ? go() : fallback(); }); }
+    // In 3D view, the entrance glide ends inside the 3D stage and
+    // hands its theater over to the performance. In 2D view, the
+    // entrance plays as a showpiece and normal playback follows.
+    if (state.stageView === "3d" && window.GhostLightEntrance.playToStage) {
+      const cb = viewCallbacks();
+      try {
+        window.GhostLightEntrance.playToStage({
+          parts: PART_ORDER.slice(),
+          onStop: cb.onStop, onBackTo2D: cb.onBackTo2D
+        }, function (ctl) { ctl ? playScene(ctl) : fallback(); });
+      } catch (e) { fallback(); }
+      return;
+    }
+    try { window.GhostLightEntrance.play(function (ok) { ok ? go() : fallback(); }, { parts: PART_ORDER.slice() }); }
     catch (e) { fallback(); }
   };
   if (window.GhostLightEntrance) { launch(); return; }
@@ -1376,8 +1476,10 @@ $("btnLeave").addEventListener("click", function () {
   $("production").classList.add("hidden");
   $("landing").classList.remove("hidden");
 });
-$("btnPlay").addEventListener("click", playScene);
+$("btnPlay").addEventListener("click", function () { playScene(); });
 $("btnStop").addEventListener("click", function () { stopScene(false); });
+$("viewBtn2d").addEventListener("click", function () { chooseView("2d"); });
+$("viewBtn3d").addEventListener("click", function () { chooseView("3d"); });
 $("btnEntrance").addEventListener("click", startEntrance);
 $("btnStageMap").addEventListener("click", function () {
   $("stageMapPanel").classList.toggle("hidden");
@@ -1393,6 +1495,8 @@ $("importFile").addEventListener("change", function () {
 (async function init() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
+  try { state.stageView = localStorage.getItem("ghostlight:stageview") === "3d" ? "3d" : "2d"; } catch (e) {}
+  renderViewSeg();
   renderScenePick();
   renderStage();
   renderStageMap();

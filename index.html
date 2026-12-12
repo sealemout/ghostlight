@@ -80,12 +80,25 @@
   .stage{position:relative; height:340px; overflow:hidden}
   @media (max-width:560px){ .stage{height:300px} }
   .stage .backdrop{position:absolute; inset:0}
-  .actors{position:absolute; left:0; right:0; bottom:34px; height:190px; pointer-events:none}
+  /* The cast row is a flex line with side padding, so the company
+     fits the stage by construction at any width — figures share
+     the row evenly and no one is ever clipped by the edge. */
+  .actors{position:absolute; left:0; right:0; bottom:34px; height:190px; pointer-events:none;
+    display:flex; align-items:flex-end; justify-content:space-evenly; padding:0 12px; box-sizing:border-box}
   .actor{
-    position:absolute; bottom:0; width:19%; max-width:120px; text-align:center;
+    position:relative; flex:1 1 0; min-width:0; max-width:120px; text-align:center;
     transition:transform .45s ease, translate .45s ease, opacity .45s ease, filter .45s ease;
     transform-origin:50% 100%;
   }
+  @media (max-width:480px){ .actor.speaking{transform:scale(1.14) translateY(-5px)} }
+  /* Full screen: the real Fullscreen API where offered, and a
+     fill-the-window mode (.fillwindow) where it isn't — either
+     way the stage grows to the whole screen. */
+  .stageframe:fullscreen{border-radius:0; overflow-y:auto; background:#0d0916}
+  .stageframe:fullscreen .stage{height:calc(100vh - 120px); height:calc(100dvh - 120px); min-height:320px}
+  .stageframe.fillwindow{position:fixed; inset:0; z-index:85; border-radius:0; overflow-y:auto}
+  .stageframe.fillwindow .stage{height:calc(100vh - 120px); height:calc(100dvh - 120px); min-height:320px}
+  body.fs-lock{overflow:hidden}
   .actor svg{width:100%; height:auto; display:block}
   .actor .aname{
     font-size:11.5px; font-weight:700; color:#fff; text-shadow:0 1px 4px #000;
@@ -319,6 +332,7 @@
           <button id="viewBtn2d" class="sel" type="button">2D</button>
           <button id="viewBtn3d" type="button">3D</button>
         </span>
+        <button id="btnFullscreen" type="button" aria-pressed="false">⛶ Full screen</button>
       </div>
     </div>
     <div class="mappanel hidden" id="stageMapPanel">
@@ -1181,7 +1195,8 @@ function renderStage() {
     const d = document.createElement("div");
     d.className = "actor";
     d.id = "actor-" + part;
-    d.style.left = (4 + i * 19.5) + "%";
+    // No inline left: the .actors flex row lays the company out
+    // evenly, so the cast fits any stage width by construction.
     d.innerHTML = actorSVG(part) + '<span class="aname">' + PARTS[part].name + "</span>";
     box.appendChild(d);
   });
@@ -1601,6 +1616,11 @@ function syncView3D() {
   applyBlocking3D(inLines ? state.playIndex : -1);
   if (state.playPhase === "lines" && state.playIndex >= 0) {
     const line = SCENE.lines[state.playIndex];
+    if (v.setUpNext) {
+      const nx = state.playIndex + 1 < SCENE.lines.length
+        ? PART_ORDER.indexOf(SCENE.lines[state.playIndex + 1].part) : -1;
+      try { v.setUpNext(nx); } catch (e) {}
+    }
     v.setSpeaking(PART_ORDER.indexOf(line.part));
     playCues3D(state.playIndex);
   } else if (state.playPhase === "finale") {
@@ -1715,7 +1735,16 @@ async function playScene(preView) {
         if (a) { a.classList.toggle("speaking", p === line.part); a.classList.toggle("dim", p !== line.part); }
       });
       applyLineCues(i);
-      if (state.view3d) state.view3d.setSpeaking(PART_ORDER.indexOf(line.part));
+      if (state.view3d) {
+        // Name the next speaker before this line starts, so the
+        // 3D director's camera can hold a two-shot or time its
+        // drift. (Notification only — line order is untouched.)
+        if (state.view3d.setUpNext) {
+          const nx = i + 1 < SCENE.lines.length ? PART_ORDER.indexOf(SCENE.lines[i + 1].part) : -1;
+          try { state.view3d.setUpNext(nx); } catch (e) {}
+        }
+        state.view3d.setSpeaking(PART_ORDER.indexOf(line.part));
+      }
       moveSpotlight(line.part);
       document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
       const row = $("line-" + i);
@@ -1723,10 +1752,17 @@ async function playScene(preView) {
       const take = state.takes[takeKey(line.part, i)];
       if (take) {
         setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text);
-        await playClip(take.url, alive);
+        await playClip(take.url, alive, function () {
+          // ~55% through the line: the 3D camera begins easing
+          // toward the next speaker.
+          if (state.view3d && state.view3d.anticipate) { try { state.view3d.anticipate(); } catch (e) {} }
+        });
       } else {
         setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text +
           ' <span class="missing">(not recorded yet)</span>');
+        setTimeout(function () {
+          if (alive() && state.view3d && state.view3d.anticipate) { try { state.view3d.anticipate(); } catch (e) {} }
+        }, 820);
         await wait(1400);
       }
     }
@@ -1751,9 +1787,9 @@ async function playScene(preView) {
     if (state.playToken === token) stopScene(true);
   }
 }
-function playClip(url, alive) {
+function playClip(url, alive, onProgress) {
   return new Promise(function (resolve) {
-    let done = false;
+    let done = false, progDone = false;
     const started = Date.now();
     const finish = function () { if (!done) { done = true; clearInterval(iv); resolve(); } };
     sharedAudio.src = url;
@@ -1763,6 +1799,14 @@ function playClip(url, alive) {
     if (p && p.catch) p.catch(finish);
     const iv = setInterval(function () {
       if (!alive() || sharedAudio.ended) return finish();
+      // Progress beat (view notification only): fires once, a
+      // little past halfway through the take.
+      const dur0 = sharedAudio.duration;
+      if (!progDone && onProgress && isFinite(dur0) && dur0 > 1.2 &&
+          sharedAudio.currentTime / dur0 >= 0.55) {
+        progDone = true;
+        try { onProgress(); } catch (e) {}
+      }
       // Watchdog: some webm recordings report no duration and never
       // fire "ended" — a take must never stall the performance.
       const d = sharedAudio.duration;
@@ -1969,6 +2013,61 @@ $("btnPlay").addEventListener("click", function () { playScene(); });
 $("btnStop").addEventListener("click", function () { stopScene(false); });
 $("viewBtn2d").addEventListener("click", function () { chooseView("2d"); });
 $("viewBtn3d").addEventListener("click", function () { chooseView("3d"); });
+
+/* ---------------- Full screen (stage bar) ----------------
+   The stage frame goes full screen via the standard Fullscreen
+   API where the platform offers it; where it doesn't (iPhone
+   Safari has no element fullscreen), the frame fills the window
+   instead (.fillwindow). The button toggles back out in both
+   paths, and toggling never touches playback. */
+function stageFrameEl() { return document.querySelector(".stageframe"); }
+function pageFsActive() {
+  const f = stageFrameEl();
+  return !!(document.fullscreenElement || (f && f.classList.contains("fillwindow")));
+}
+function syncPageFsBtn() {
+  const b = $("btnFullscreen");
+  if (!b) return;
+  const on = pageFsActive();
+  b.textContent = on ? "⛶ Exit full screen" : "⛶ Full screen";
+  b.setAttribute("aria-pressed", on ? "true" : "false");
+}
+function togglePageFullscreen() {
+  const f = stageFrameEl();
+  if (!f) return;
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (f.classList.contains("fillwindow")) {
+    f.classList.remove("fillwindow");
+    document.body.classList.remove("fs-lock");
+    syncPageFsBtn();
+    return;
+  }
+  const fallback = function () {
+    if (document.fullscreenElement) return;
+    f.classList.add("fillwindow");
+    document.body.classList.add("fs-lock");
+    syncPageFsBtn();
+  };
+  if (f.requestFullscreen) {
+    try {
+      const pr = f.requestFullscreen();
+      if (pr && pr.catch) pr.catch(fallback);
+      setTimeout(function () {
+        if (!document.fullscreenElement && !f.classList.contains("fillwindow")) fallback();
+      }, 450);
+    } catch (e) { fallback(); }
+  } else fallback();
+  syncPageFsBtn();
+}
+document.addEventListener("fullscreenchange", function () {
+  const f = stageFrameEl();
+  if (document.fullscreenElement && f) {
+    f.classList.remove("fillwindow");
+    document.body.classList.remove("fs-lock");
+  }
+  syncPageFsBtn();
+});
+$("btnFullscreen").addEventListener("click", togglePageFullscreen);
 $("btnEntrance").addEventListener("click", startEntrance);
 $("btnStageMap").addEventListener("click", function () {
   $("stageMapPanel").classList.toggle("hidden");

@@ -130,7 +130,13 @@ audio files: a warm applause that swells and settles over a faint
 room wash as the cast bows, a soft curtain whoosh as the
 Performance Mode curtain opens, and a gentle page-turn swish each
 time a caption changes (the caption itself settles in like a page,
-on the 2D stage and over the 3D one). Volumes stay modest, and the
+on the 2D stage and over the 3D one). Before the show, the house
+itself is alive: in Performance Mode (and on shared watch pages) a
+soft audience murmur, with the occasional program rustle, sounds
+under the dimming lights — then hushes to silence as the curtain
+opens, because the audience settling is part of the show. A
+**House sounds** toggle in the stage bar turns the room off (the
+choice is remembered on the device). Volumes stay modest, and the
 page-turn is still for reduced-motion audiences.
 
 **The director's camera** — the 3D view doesn't sit in one fixed

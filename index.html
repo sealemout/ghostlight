@@ -624,6 +624,7 @@
         <button id="btnEntrance">✨ Grand Entrance</button>
         <button id="btnStageMap">🗺 Stage: Grand Theater</button>
         <label class="switch watchhide"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
+        <label class="switch"><input type="checkbox" id="houseToggle" checked> House sounds</label>
         <span class="small watchhide" style="font-weight:700">Stage view:</span>
         <span class="seg watchhide" role="group" aria-label="Stage view">
           <button id="viewBtn2d" class="sel" type="button">2D</button>
@@ -2327,7 +2328,7 @@ function primeAudio() {
    as the Performance Mode curtain opens, and a gentle page-turn
    swish whenever a caption changes mid-performance. The counts
    below are exposed for the headless test discipline. */
-const glSoundStats = { applause: 0, whoosh: 0, pageTurn: 0, claps: 0 };
+const glSoundStats = { applause: 0, whoosh: 0, pageTurn: 0, claps: 0, house: 0, hush: 0, rustle: 0, houseActive: 0 };
 window.__glSoundStats = glSoundStats;
 function noiseSource(ctx, seconds) {
   const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
@@ -2417,6 +2418,107 @@ function pageTurn() {
   g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
   src.connect(bp); bp.connect(g); g.connect(ctx.destination);
   src.start(now); src.stop(now + dur);
+}
+/* ---------------- House ambience — the hush (A1) ----------------
+   Before a Performance Mode performance (and on the watch page,
+   which always plays in Performance Mode), the house feels alive:
+   a soft synthesized audience murmur — looped noise, low and warm,
+   breathing slowly — under the dimming house, with the occasional
+   program rustle. As the curtain opens, the chatter fades down
+   and hushes to silence; the audience settling is part of the
+   show. No audio files, volumes kept very modest, and the "House
+   sounds" toggle in the stage bar (remembered per device) turns
+   the whole room off. Stopping the show silences the house too. */
+let houseNodes = null;
+function houseSoundsOn() {
+  const t = $("houseToggle");
+  if (t) return !!t.checked;
+  try { return localStorage.getItem("ghostlight:houseSounds") !== "0"; } catch (e) { return true; }
+}
+function programRustle(master) {
+  if (!audioCtx || !houseNodes) return;
+  glSoundStats.rustle++;
+  const ctx = audioCtx, dur = 0.22, now = ctx.currentTime;
+  // A program page shifting in someone's lap: a brief, soft,
+  // papery burst, routed through the house master so the hush
+  // takes it down with the murmur.
+  const src = noiseSource(ctx, dur);
+  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 0.8;
+  bp.frequency.value = 1500 + Math.random() * 900;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.16, now + 0.06);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(bp); bp.connect(g); g.connect(master);
+  src.start(now); src.stop(now + dur);
+}
+function houseAmbienceStart() {
+  if (!audioCtx || houseNodes || !houseSoundsOn()) return;
+  const ctx = audioCtx, now = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.05, now + 1.2);
+  master.connect(ctx.destination);
+  // The murmur: two looped noise voices, low and warm, never
+  // forming words — a room full of people, heard kindly.
+  const voices = [];
+  function voice(rate, type, freq, q, peak) {
+    const src = noiseSource(ctx, 3);
+    src.loop = true;
+    try { src.playbackRate.value = rate; } catch (e) {}
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = peak;
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(now);
+    voices.push(src);
+  }
+  voice(1, "lowpass", 380, 0.4, 0.85);
+  voice(0.62, "bandpass", 240, 0.7, 0.45);
+  // The room breathes: a slow, tiny swell and settle.
+  const lfo = ctx.createOscillator(); lfo.frequency.value = 0.08;
+  const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.01;
+  lfo.connect(lfoGain); lfoGain.connect(master.gain);
+  lfo.start(now);
+  const hn = { master: master, srcs: voices, lfo: lfo, timer: 0, cleanup: 0 };
+  houseNodes = hn;
+  glSoundStats.house++;
+  glSoundStats.houseActive = 1;
+  // Now and then, a program rustles.
+  const rustleLoop = function () {
+    if (houseNodes !== hn) return;
+    hn.timer = setTimeout(function () {
+      if (houseNodes !== hn) return;
+      programRustle(master);
+      rustleLoop();
+    }, 1700 + Math.random() * 3200);
+  };
+  rustleLoop();
+}
+function houseTeardown(hn) {
+  clearTimeout(hn.timer); clearTimeout(hn.cleanup);
+  hn.srcs.forEach(function (s) { try { s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} });
+  try { hn.lfo.stop(); } catch (e) {}
+  try { hn.master.disconnect(); } catch (e) {}
+  if (houseNodes === hn) houseNodes = null;
+  glSoundStats.houseActive = 0;
+}
+function houseHush() {
+  const hn = houseNodes;
+  if (!hn || hn.hushing) return;
+  hn.hushing = true;
+  glSoundStats.hush++;
+  const ctx = audioCtx, now = ctx.currentTime, fade = 1.1;
+  // The audience settles: the chatter fades down as the curtain
+  // moment lands, and by the title card the room is silent.
+  try {
+    hn.master.gain.cancelScheduledValues(now);
+    hn.master.gain.setValueAtTime(Math.max(hn.master.gain.value, 0.0001), now);
+    hn.master.gain.exponentialRampToValueAtTime(0.0001, now + fade);
+  } catch (e) {}
+  hn.cleanup = setTimeout(function () { houseTeardown(hn); }, fade * 1000 + 250);
+}
+function houseAmbienceStop() {
+  if (houseNodes) houseTeardown(houseNodes);
 }
 /* Bravo motes: a soft drift of dust motes in the footlight glow
    while the cast bows. Pure decoration, spawned fresh for each
@@ -2760,10 +2862,14 @@ async function playScene(preView) {
     if (perf) {
       if (state.view3d) state.view3d.tweenHouse(0.35, 700);
       else $("houseDim").classList.add("on");
+      // A1: the house murmurs under the dimming lights, then
+      // hushes to silence as the curtain opens.
+      houseAmbienceStart();
       setCurtains(false);
       await wait(650); if (!alive()) return;
       setCurtains(true);
       curtainWhoosh();
+      houseHush();
       await wait(1250); if (!alive()) return;
     } else {
       setCurtains(true);
@@ -2871,6 +2977,7 @@ function playClip(url, alive, onProgress) {
 function stopScene(finished) {
   state.playing = false;
   state.playToken++;
+  houseAmbienceStop();
   try { sharedAudio.pause(); } catch (e) {}
   $("btnPlay").classList.remove("hidden");
   $("btnStop").classList.add("hidden");
@@ -3066,6 +3173,13 @@ $("btnLeave").addEventListener("click", function () {
   renderLibrary();
 });
 $("btnPlay").addEventListener("click", function () { playScene(); });
+// A1: the House sounds preference lives on this device, default
+// on; switching it off mid-murmur silences the house at once.
+try { if (localStorage.getItem("ghostlight:houseSounds") === "0") $("houseToggle").checked = false; } catch (e) {}
+$("houseToggle").addEventListener("change", function () {
+  try { localStorage.setItem("ghostlight:houseSounds", this.checked ? "1" : "0"); } catch (e) {}
+  if (!this.checked) houseAmbienceStop();
+});
 $("btnStop").addEventListener("click", function () { stopScene(false); });
 $("viewBtn2d").addEventListener("click", function () { chooseView("2d"); });
 $("viewBtn3d").addEventListener("click", function () { chooseView("3d"); });

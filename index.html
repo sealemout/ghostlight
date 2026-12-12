@@ -439,6 +439,7 @@ const SCENES = {
   "oz-scarecrow": {
     id: "oz-scarecrow",
     title: "A Brain for the Scarecrow",
+    label: "Act I · A Brain for the Scarecrow",
     blurb: "Act I — on the road to the Emerald City, a hopeful scarecrow joins the journey. Five parts, fourteen lines.",
     parts: OZ_PARTS, order: OZ_ORDER,
     lines: [
@@ -461,6 +462,7 @@ const SCENES = {
   "oz-gifts": {
     id: "oz-gifts",
     title: "The Wizard's Gifts",
+    label: "Act II · The Wizard's Gifts",
     blurb: "Act II — the Wizard keeps his promises: a diploma, a heart, a medal, and a surprise about all three. The same five friends, fourteen lines.",
     parts: OZ_PARTS, order: OZ_ORDER,
     lines: [
@@ -478,6 +480,29 @@ const SCENES = {
       { part: "scarecrow", text: "Funny thing, Your Wizardness. I planned our road, talked us past every trouble… I think the thinking was in me all along." },
       { part: "wizard",    text: "At last, a graduate who understands the curriculum. The gifts were never the point, travelers. The road was." },
       { part: "dorothy",   text: "Then we all got what we came for. Scarecrow — your very first thought was thanking me. Your second one's free. Spend it on the walk home." }
+    ]
+  },
+  "oz-road": {
+    id: "oz-road",
+    title: "The Road Home",
+    label: "Act III · The Road Home",
+    blurb: "Act III — the road home: a gate that was never really locked, a shadow the size of a house, and a goodbye. The same five friends, fourteen lines.",
+    parts: OZ_PARTS, order: OZ_ORDER,
+    lines: [
+      { part: "wizard",    text: "Travelers! The gates of the Emerald City stand open — polished for the occasion, naturally. The Great and Powerful does not do shabby farewells." },
+      { part: "dorothy",   text: "Which way is home, Wizard? From the gate, every road looks like every other road." },
+      { part: "wizard",    text: "Follow yours until it stops asking questions. And Dorothy — thunder aside, just between us — being believed in was the finest magic I ever performed. I shall miss it." },
+      { part: "scarecrow", text: "Then I'll walk in front, if nobody minds. A certified brain should lead — and if we get lost, at least we'll get lost with authority." },
+      { part: "tinman",    text: "Hold up, everybody. There's a gate across the road. Locked. And a sign: 'NO KEY. NO EXCEPTIONS.'" },
+      { part: "scarecrow", text: "Wait. Brains at work. …That chain was never locked, friends — only looped through, years ago, out of habit. Nobody since has simply tried the gate. Most gates are like that." },
+      { part: "dorothy",   text: "You mean the only thing between us and the road was a habit? Scarecrow, you just thought us through a locked gate." },
+      { part: "lion",      text: "Stay behind me, everybody. There's a shadow on this road the size of a house. Medal — do your job. Legs? Legs, we're walking TOWARD it. That's the whole assignment." },
+      { part: "dorothy",   text: "Lion? …Lion, what is it? You're not running. You're not even shaking." },
+      { part: "lion",      text: "It's a mouse. A tiny mouse with a lantern — and she isn't running from me. She's searching for something, and she won't stop until she finds it." },
+      { part: "dorothy",   text: "Then listen — everybody, quiet. Down in the ditch. Something small is crying." },
+      { part: "tinman",    text: "That's her baby. That's who the lantern is for. — I've got him. No bigger than my thumb, and cold as a rivet. Warm up, little fellow. Hearts are good for that." },
+      { part: "scarecrow", text: "Dorothy, in the Emerald City you told me to spend my second thought on the walk home. I have. I spent it on every step of this — and I'd spend the next hundred thoughts the same way." },
+      { part: "dorothy",   text: "Then we're nearly home. Funny — I looked for it on every map, the whole way. It was never a place on the map, was it? It was the road. It was everyone on it." }
     ]
   },
   "chef-night": {
@@ -1196,7 +1221,7 @@ function renderScenePick() {
     const sc = SCENES[id];
     const b = document.createElement("button");
     b.className = "sceneopt" + (state.pendingScene === id ? " sel" : "");
-    b.innerHTML = "<strong>“" + sc.title + "”</strong><span>" + sc.blurb + "</span>";
+    b.innerHTML = "<strong>" + (sc.label ? sc.label : "“" + sc.title + "”") + "</strong><span>" + sc.blurb + "</span>";
     b.addEventListener("click", function () { state.pendingScene = id; renderScenePick(); });
     box.appendChild(b);
   });

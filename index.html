@@ -232,6 +232,15 @@
     padding:8px 12px; font-size:15.5px; min-height:24px; opacity:0; transition:opacity .3s ease;
   }
   .captionbar.on{opacity:1}
+  /* Page-turn of captions (P5): each new line arrives like a
+     page settling — a small lift and tilt, then still. The
+     .turn class is re-applied by setCaption on every change;
+     reduced-motion audiences get the plain fade instead. */
+  .captionbar{transform-origin:50% 100%}
+  .captionbar.turn{animation:captionTurn .45s ease}
+  @keyframes captionTurn{
+    0%{opacity:.3; transform:perspective(500px) rotateX(14deg) translateY(5px)}
+    100%{opacity:1; transform:none}}
   .captionbar .who{color:var(--gold); font-weight:800}
   .captionbar .missing{color:var(--muted); font-style:italic; font-size:13.5px}
   .bravobanner{
@@ -372,6 +381,7 @@
     .actor svg{animation:none !important}
     .footlights{animation:none !important}
     .mote{display:none !important}
+    .captionbar.turn{animation:none !important}
     .bd-twinkle, .bd-snow, .bd-wave, .bd-wave2, .bd-gull-bob, .bd-shimmer, .bd-shimmer-soft, .bd-sway, .bd-chand-glow{animation:none !important}
     .bd-gull{display:none !important}
   }
@@ -1713,23 +1723,104 @@ function primeAudio() {
   if (p && p.then) p.then(function () { sharedAudio.pause(); sharedAudio.muted = false; }, function () { sharedAudio.muted = false; });
   else sharedAudio.muted = false;
 }
+/* ---------------- Sound polish (P5) ----------------
+   Every sound is synthesized in the moment — no audio files.
+   Three small courtesies, all kept modest: a warmer applause
+   (lower, softer claps that swell and settle over a faint room
+   wash, instead of a flat spray of taps), a soft curtain whoosh
+   as the Performance Mode curtain opens, and a gentle page-turn
+   swish whenever a caption changes mid-performance. The counts
+   below are exposed for the headless test discipline. */
+const glSoundStats = { applause: 0, whoosh: 0, pageTurn: 0, claps: 0 };
+window.__glSoundStats = glSoundStats;
+function noiseSource(ctx, seconds) {
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = ctx.createBufferSource(); src.buffer = buffer;
+  return src;
+}
 function applause() {
   if (!audioCtx) return;
-  const ctx = audioCtx, dur = 2.6, now = ctx.currentTime;
+  glSoundStats.applause++;
+  const ctx = audioCtx, dur = 3.4, now = ctx.currentTime;
+  // One modest master swell for the whole house: the applause
+  // gathers, holds a breath, and settles — it never shouts.
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.exponentialRampToValueAtTime(0.55, now + 0.45);
+  master.gain.setValueAtTime(0.55, now + dur * 0.55);
+  master.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  master.connect(ctx.destination);
+  // A warm room wash underneath: low-passed noise, barely there,
+  // so the claps land in a room instead of a vacuum.
+  const wash = noiseSource(ctx, dur);
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 650;
+  const wg = ctx.createGain();
+  wg.gain.setValueAtTime(0.0001, now);
+  wg.gain.exponentialRampToValueAtTime(0.05, now + 0.5);
+  wg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  wash.connect(lp); lp.connect(wg); wg.connect(master);
+  wash.start(now); wash.stop(now + dur);
+  // The claps themselves: one short decaying tap, reused. Warmer
+  // than before — a lower band, a softer peak — and denser in
+  // the middle of the swell (triangular timing), with the odd
+  // echo tap a real pair of hands makes.
   const buffer = ctx.createBuffer(1, ctx.sampleRate * 0.09, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
-  for (let c = 0; c < 46; c++) {
+  let claps = 0;
+  function clap(t, peak) {
     const src = ctx.createBufferSource(); src.buffer = buffer;
-    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1200 + Math.random() * 900; bp.Q.value = 1.1;
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 750 + Math.random() * 650; bp.Q.value = 0.9;
     const g = ctx.createGain();
-    const t = now + Math.random() * dur;
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.20 + Math.random() * 0.14, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(peak, t + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+    src.connect(bp); bp.connect(g); g.connect(master);
     src.start(t); src.stop(t + 0.12);
+    claps++;
   }
+  for (let c = 0; c < 64; c++) {
+    const t = now + dur * ((Math.random() + Math.random()) / 2) * 0.96;
+    clap(t, 0.09 + Math.random() * 0.09);
+    if (Math.random() < 0.3) clap(t + 0.06 + Math.random() * 0.05, 0.05 + Math.random() * 0.05);
+  }
+  glSoundStats.claps += claps;
+}
+function curtainWhoosh() {
+  if (!audioCtx) return;
+  glSoundStats.whoosh++;
+  const ctx = audioCtx, dur = 1.15, now = ctx.currentTime;
+  // Velvet on a rail: filtered noise that rises as the curtain
+  // gathers and falls away as it settles into the wings.
+  const src = noiseSource(ctx, dur);
+  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.1;
+  bp.frequency.setValueAtTime(320, now);
+  bp.frequency.exponentialRampToValueAtTime(950, now + dur * 0.4);
+  bp.frequency.exponentialRampToValueAtTime(380, now + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.13, now + dur * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+  src.start(now); src.stop(now + dur);
+}
+function pageTurn() {
+  if (!audioCtx) return;
+  glSoundStats.pageTurn++;
+  const ctx = audioCtx, dur = 0.26, now = ctx.currentTime;
+  // A page settling: a brief, soft swish sweeping down.
+  const src = noiseSource(ctx, dur);
+  const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.Q.value = 1.4;
+  bp.frequency.setValueAtTime(2300, now);
+  bp.frequency.exponentialRampToValueAtTime(850, now + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.055, now + 0.05);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  src.connect(bp); bp.connect(g); g.connect(ctx.destination);
+  src.start(now); src.stop(now + dur);
 }
 /* Bravo motes: a soft drift of dust motes in the footlight glow
    while the cast bows. Pure decoration, spawned fresh for each
@@ -1764,10 +1855,20 @@ function clearBravoMotes() {
   clearTimeout(moteTimer);
 }
 function setCaption(html) {
+  const changed = !!html && html !== state.currentCaption;
   state.currentCaption = html || "";
   const c = $("caption");
   if (!html) { c.className = "captionbar"; c.innerHTML = ""; }
-  else { c.innerHTML = html; c.className = "captionbar on"; }
+  else {
+    c.innerHTML = html; c.className = "captionbar on";
+    // A new line turns like a page (P5): restart the little
+    // settle animation, and — mid-performance only — add its
+    // soft swish. Re-syncs of the same caption stay silent.
+    if (changed) {
+      c.classList.remove("turn"); void c.offsetWidth; c.classList.add("turn");
+      if (state.playing && state.playPhase === "lines") pageTurn();
+    }
+  }
   // The same words appear over the 3D stage while it is up, so the
   // audience never loses the line behind the canvas.
   if (state.view3d) state.view3d.setCaption(html || "");
@@ -2017,6 +2118,7 @@ async function playScene(preView) {
       setCurtains(false);
       await wait(650); if (!alive()) return;
       setCurtains(true);
+      curtainWhoosh();
       await wait(1250); if (!alive()) return;
     } else {
       setCurtains(true);

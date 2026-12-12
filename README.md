@@ -81,6 +81,14 @@ carries on. Under the hood, `GhostLightStage3D` (proscenium,
 curtains, spotlight rig, per-part costumed figures, speaking/bow
 beats) is driven by the very same playback engine as the 2D stage.
 
+**The sound** — everything is synthesized in the browser, with no
+audio files: a warm applause that swells and settles over a faint
+room wash as the cast bows, a soft curtain whoosh as the
+Performance Mode curtain opens, and a gentle page-turn swish each
+time a caption changes (the caption itself settles in like a page,
+on the 2D stage and over the 3D one). Volumes stay modest, and the
+page-turn is still for reduced-motion audiences.
+
 **The director's camera** — the 3D view doesn't sit in one fixed
 seat. Its camera works the show: it eases to whoever is speaking
 (so nobody ever delivers a line from off-screen, even on a tall

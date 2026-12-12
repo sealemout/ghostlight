@@ -1037,9 +1037,22 @@
       playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
       setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
-        if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; return; }
+        if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; caption._html = ""; return; }
+        var changed = html !== caption._html;
         caption.innerHTML = html;
         caption.style.opacity = "1";
+        caption._html = html;
+        // Page-turn of captions (P5): a new line settles in with
+        // the same small lift as the 2D caption bar. Purely
+        // decorative, guarded, and still for reduced motion.
+        if (changed && caption.animate && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+          try {
+            caption.animate([
+              { opacity: 0.3, transform: "perspective(500px) rotateX(12deg) translateY(4px)" },
+              { opacity: 1, transform: "none" }
+            ], { duration: 420, easing: "ease-out" });
+          } catch (e) {}
+        }
       },
       showBravo: function (on) {
         bravoOn = !!on;

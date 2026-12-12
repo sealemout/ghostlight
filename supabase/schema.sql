@@ -454,7 +454,10 @@ drop policy if exists "gl cues anon read"  on public.gl_cues;
 -- same totals back both ways. Kinds are a fixed whitelist in
 -- the functions: clap, heart, star, laugh, bouquet. (The A4
 -- mood kinds mood1..mood5 were widened into the same whitelist
--- by Genie the same morning for a later pass.)
+-- by Genie the same morning; the A4 pass built on them and
+-- re-verified them live before building (a live public token
+-- answers a count for mood1/mood3/mood5, null for mood9 and
+-- bogus kinds, and null once the token is revoked).)
 -- ================================================================
 create table if not exists public.gl_reaction_counts (
   production_code text not null references public.gl_productions(code) on delete cascade,

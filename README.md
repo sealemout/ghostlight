@@ -153,6 +153,18 @@ remembers the night's peak ("The meter hit 'Deafening' at the
 bows"), and in local rehearsals the cast's own claps move the
 needle too, so they can play with it before anyone is watching.
 
+**The mood of the room** — beside the applause meter on watch
+pages and playbill playback, the house shows how the show feels:
+each watcher sets one face on a small dial of expressions
+(😌 content → 😊 smiling → 😂 laughing → 😲 amazed → 🤩 overjoyed —
+a positive-to-neutral spectrum only; no other faces exist in this
+theater), and the room's face is everyone's faces averaged
+together ("The room feels: …"). Mood levels ride the same reaction
+functions as kinds `mood1`–`mood5`, and the cast's **Your
+audience** card remembers how the room left ("The room left:
+🤩 overjoyed"). The face belongs to the house — the performer's
+own expressions are the Director's business.
+
 **The Gazette rave** — after Bravo, the house critic files a
 review: a framed newspaper card ("The Ghost Light Gazette")
 composed entirely from that night's real facts — the play, the

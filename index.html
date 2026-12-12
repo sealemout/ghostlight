@@ -549,6 +549,30 @@
   .meter-gauge{flex:0 0 auto}
   .meter-needle{transition:transform .25s ease-out; transform-origin:80px 80px}
   .meter-clapbtn{font-size:16px; padding:10px 16px; border-radius:999px; touch-action:none; user-select:none; -webkit-user-select:none}
+  /* ---------- the mood of the room (A4) ----------
+     Beside the applause meter, the house shows how the show
+     FEELS: one morphing face per watcher, set on a small dial
+     of expressions running content, smiling, laughing, amazed,
+     overjoyed — a positive-to-neutral spectrum only; no other
+     faces exist in this theater. The room's face is everyone's
+     faces averaged together, and it belongs to the house: the
+     performer's own face is the Director's business (D2). */
+  .moodbar{
+    display:flex; gap:18px; flex-wrap:wrap; align-items:center;
+    background:#1d1229; border-top:1px solid var(--line); padding:10px 14px 12px;
+  }
+  .mood-room,.mood-mine{display:flex; gap:12px; align-items:center; flex:1 1 260px}
+  .mood-face{font-size:42px; line-height:1; display:inline-block; transition:transform .35s ease}
+  .mood-face.morph{animation:moodMorph .45s ease}
+  @keyframes moodMorph{0%{transform:scale(.7) rotate(-6deg)}60%{transform:scale(1.18) rotate(3deg)}100%{transform:scale(1) rotate(0deg)}}
+  .mood-title{font-weight:800; font-size:15px}
+  .mood-label{font-size:16px; font-weight:700; color:var(--gold); margin-top:2px}
+  .mood-note{font-size:12.5px; color:var(--muted); margin-top:3px; max-width:360px}
+  .mood-mine label{font-size:14px}
+  .mood-mine input[type="range"]{width:100%; max-width:260px; accent-color:var(--gold); margin:6px 0 2px}
+  .mood-pick{display:flex; gap:6px; margin-top:4px}
+  .mood-pick button{font-size:19px; padding:5px 9px; border-radius:999px}
+  .mood-pick button.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset}
   /* ---------- the Gazette rave (A3) ----------
      After Bravo, the house critic files a review: a framed
      newspaper card, cream paper and ink, composed from the
@@ -612,6 +636,8 @@
     .rxburst{display:none !important}
     .bouquet.arc{animation:none !important}
     .meter-needle{transition:none !important}
+    .mood-face{transition:none !important}
+    .mood-face.morph{animation:none !important}
   }
 </style>
 </head>
@@ -831,6 +857,31 @@
       </div>
       <button class="gold meter-clapbtn" id="btnMeterClap" type="button">👏 Tap or hold to clap</button>
     </div>
+    <div class="moodbar hidden" id="moodBar">
+      <div class="mood-room">
+        <span class="mood-face" id="moodRoomFace" aria-hidden="true">😌</span>
+        <div class="grow">
+          <div class="mood-title">The mood of the room</div>
+          <div class="mood-label" id="moodRoomLabel">The room feels: waiting for its first face</div>
+          <p class="mood-note">Every watcher shows how the show feels on their own face —
+          the room's face is everyone's faces, averaged together.</p>
+        </div>
+      </div>
+      <div class="mood-mine">
+        <span class="mood-face" id="moodMyFace" aria-hidden="true">😌</span>
+        <div class="grow">
+          <label for="moodSlider">Your face: <strong id="moodMyLabel">content</strong></label><br>
+          <input type="range" id="moodSlider" min="1" max="5" step="1" value="1" aria-label="Show how the show feels">
+          <div class="mood-pick" role="group" aria-label="Pick your face">
+            <button type="button" data-mood="1" aria-label="content">😌</button>
+            <button type="button" data-mood="2" aria-label="smiling">😊</button>
+            <button type="button" data-mood="3" aria-label="laughing">😂</button>
+            <button type="button" data-mood="4" aria-label="amazed">😲</button>
+            <button type="button" data-mood="5" aria-label="overjoyed">🤩</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div class="gazette hidden" id="gazetteCard">
       <div class="gz-kicker">The Ghost Light Gazette · the morning-after edition</div>
       <div class="gz-name">🗞 The Gazette Raves</div>
@@ -990,6 +1041,7 @@
       cast's feet at the bows — watch for the pile in your next performance.</p>
       <div id="audienceTotals"></div>
       <p class="audline" id="audiencePeak"></p>
+      <p class="audline" id="audienceMood"></p>
       <div id="audienceGazette"></div>
       <p class="small" id="audienceEmpty">No audience love yet. When someone watches a shared
       performance and applauds, it will be waiting here.</p>
@@ -1264,6 +1316,7 @@ const state = {
   meterLevel: 0,            // A2: the applause-o-meter's needle, 0..100
   meterPeak: 0,             // A2: the loudest this room has gotten tonight, 0..100
   meterPeakBows: false,     // A2: the peak landed during the bows (finale)
+  myMood: 0,                // A4: this device's own face in the room, 1..5 (0 = not set yet)
   lastGazette: null,        // A3: the rave composed for the most recent finale on this page
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
@@ -1769,7 +1822,7 @@ const Local = {
      a watch/playbill page on this device applauds this device's
      productions, and the cast reads the same totals back. */
   _reactTo(doc, kind) {
-    if (!doc || REACTION_KINDS.indexOf(kind) < 0) return null;
+    if (!doc || (REACTION_KINDS.indexOf(kind) < 0 && MOOD_KINDS.indexOf(kind) < 0)) return null;
     if (!doc.reactions || typeof doc.reactions !== "object") doc.reactions = {};
     doc.reactions[kind] = (Number(doc.reactions[kind]) || 0) + 1;
     this._write(doc.code, doc);
@@ -2935,7 +2988,7 @@ function reactionDef(kind) { return REACTIONS.find(function (r) { return r.kind 
 function reactionsFromRows(rows) {
   const out = {};
   (Array.isArray(rows) ? rows : []).forEach(function (r) {
-    if (r && REACTION_KINDS.indexOf(r.kind) >= 0) out[r.kind] = Number(r.count) || 0;
+    if (r && (REACTION_KINDS.indexOf(r.kind) >= 0 || MOOD_KINDS.indexOf(r.kind) >= 0)) out[r.kind] = Number(r.count) || 0;
   });
   return out;
 }
@@ -2973,6 +3026,11 @@ async function loadReactions() {
   meterSyncPeakFromStore();
   const seed = Math.min(50, meterLevelFromTotals(state.reactions) / 2);
   if (seed > state.meterLevel) state.meterLevel = seed;
+  // A4: this device's own face in this room, remembered.
+  try {
+    const mm = Number(localStorage.getItem("ghostlight:mymood:" + reactionScopeKey()) || 0);
+    if (mm >= 1 && mm <= 5) state.myMood = mm;
+  } catch (e) {}
   renderReactionBar();
   renderAudience();
   if (c.type === "cast") syncLibraryReactions(c.code);
@@ -2984,6 +3042,7 @@ function renderReactionBar() {
   const bar = $("reactionBar");
   if (!bar) return;
   renderMeter();
+  renderMood();
   if (!reactionBarVisible()) { bar.classList.add("hidden"); return; }
   bar.classList.remove("hidden");
   bar.innerHTML = "";
@@ -3038,6 +3097,18 @@ function renderAudience() {
     } else {
       peakEl.textContent = "";
       peakEl.removeAttribute("data-meter-peak");
+    }
+  }
+  // A4: the room's closing mood — how the house felt, in one face.
+  const moodEl = $("audienceMood");
+  if (moodEl) {
+    const mf = moodFaceFromTotals(state.reactions);
+    if (mf) {
+      moodEl.textContent = "The room left: " + mf.emoji + " " + mf.label;
+      moodEl.setAttribute("data-room-mood", mf.label);
+    } else {
+      moodEl.textContent = "";
+      moodEl.removeAttribute("data-room-mood");
     }
   }
   // A3: the saved Gazette rave is re-read right here, with the
@@ -3155,6 +3226,140 @@ function fillApplauseLine(el, reactions) {
   return true;
 }
 window.__glReactions = function () { return Object.assign({}, state.reactions); };
+
+/* ================================================================
+   The mood of the room (A4)
+   The audience sibling of the Director's expression cues: on
+   watch pages and playbill playback, beside the applause meter,
+   each watcher sets ONE face showing how the show feels, on a
+   small dial running content, smiling, laughing, amazed,
+   overjoyed. The spectrum is positive-to-neutral only — no
+   other faces exist in this theater. Mood levels ride the F5
+   reaction plumbing as kinds mood1..mood5 (the server whitelist
+   was widened by Genie the same morning, REST-verified live
+   before this pass built: a live token answers a count for
+   mood1/mood3/mood5, null for mood9 and for bogus kinds, and
+   null once the link is revoked), and the room's face is the
+   weighted average of everyone's mood buckets, read back
+   through the same reaction read functions. The cast reads the
+   room's closing mood in their Audience card. This face belongs
+   to the house; the performer's own face stays the D2 system.
+   Setting a face is friendly, not fortified: the same soft
+   per-device cap and short cooldown as every other reaction.
+   ================================================================ */
+const MOODS = [
+  { level: 1, kind: "mood1", emoji: "😌", label: "content" },
+  { level: 2, kind: "mood2", emoji: "😊", label: "smiling" },
+  { level: 3, kind: "mood3", emoji: "😂", label: "laughing" },
+  { level: 4, kind: "mood4", emoji: "😲", label: "amazed" },
+  { level: 5, kind: "mood5", emoji: "🤩", label: "overjoyed" }
+];
+const MOOD_KINDS = MOODS.map(function (m) { return m.kind; });
+function moodDef(level) {
+  return MOODS.find(function (m) { return m.level === Number(level); }) || MOODS[0];
+}
+/* The room's face: the weighted average of the mood buckets,
+   rounded to the nearest face. Null when nobody has shown a
+   face yet — the room is still making up its mind. */
+function moodFaceFromTotals(reactions) {
+  const r = reactions || {};
+  let sum = 0, n = 0;
+  MOODS.forEach(function (m) {
+    const c = Number(r[m.kind]) || 0;
+    sum += c * m.level; n += c;
+  });
+  if (!n) return null;
+  const d = moodDef(Math.round(sum / n));
+  return { level: d.level, emoji: d.emoji, label: d.label, votes: n };
+}
+function moodVisible() { return reactionBarVisible(); }
+let moodLastRoomLevel = 0;
+function renderMood() {
+  const bar = $("moodBar");
+  if (!bar) return;
+  if (!moodVisible()) { bar.classList.add("hidden"); return; }
+  bar.classList.remove("hidden");
+  const room = moodFaceFromTotals(state.reactions);
+  const face = $("moodRoomFace"), label = $("moodRoomLabel");
+  if (room) {
+    if (face) {
+      face.textContent = room.emoji;
+      face.style.transform = "scale(" + (0.92 + room.level * 0.05).toFixed(2) + ")";
+      if (room.level !== moodLastRoomLevel && !prefersReducedMotion()) {
+        face.classList.remove("morph"); void face.offsetWidth; face.classList.add("morph");
+      }
+    }
+    if (label) label.textContent = "The room feels: " + room.emoji + " " + room.label;
+    moodLastRoomLevel = room.level;
+  } else {
+    if (face) face.textContent = moodDef(state.myMood || 1).emoji;
+    if (label) label.textContent = "The room feels: waiting for its first face";
+  }
+  // This device's own face: the dial, the preview face, the pick row.
+  const mine = moodDef(state.myMood || 1);
+  const myFace = $("moodMyFace"), myLabel = $("moodMyLabel"), slider = $("moodSlider");
+  if (myFace) myFace.textContent = mine.emoji;
+  if (myLabel) myLabel.textContent = mine.label;
+  if (slider && state.myMood) slider.value = String(state.myMood);
+  document.querySelectorAll("[data-mood]").forEach(function (b) {
+    b.classList.toggle("sel", Number(b.getAttribute("data-mood")) === state.myMood);
+  });
+}
+/* Show a face: one mood vote through the F5 plumbing, with the
+   same cooldown + soft cap as any other reaction. Dragging the
+   dial only previews; the face is set on release (the change
+   event) or by tapping a face in the pick row. */
+async function setMyMood(level) {
+  const c = state.reactionContext;
+  if (!c || (c.type !== "watch" && c.type !== "playbill")) return;
+  const d = moodDef(level);
+  const kind = d.kind;
+  const now = Date.now();
+  if (reactionCooldowns[kind] && now - reactionCooldowns[kind] < REACTION_COOLDOWN_MS) return;
+  if (reactionUsed(kind) >= REACTION_CAP) { toast("That's a whole sky full of that face already — thank you!", true); return; }
+  reactionCooldowns[kind] = now;
+  let n = null;
+  try {
+    n = c.type === "watch"
+      ? await Store().reactPublic(state.watchToken, kind)
+      : await Store().reactPlaybill(state.playbillToken, c.code, kind);
+  } catch (e) { n = null; }
+  if (typeof n !== "number") { toast("That face didn't reach the room — the link may be off.", true); return; }
+  bumpReactionUsed(kind);
+  state.reactions[kind] = n;
+  state.myMood = d.level;
+  try { localStorage.setItem("ghostlight:mymood:" + reactionScopeKey(), String(d.level)); } catch (e) {}
+  renderMood();
+}
+(function wireMood() {
+  const slider = $("moodSlider");
+  if (slider) {
+    slider.addEventListener("input", function () {
+      const d = moodDef(slider.value);
+      const f = $("moodMyFace"), l = $("moodMyLabel");
+      if (f) f.textContent = d.emoji;
+      if (l) l.textContent = d.label;
+    });
+    slider.addEventListener("change", function () { setMyMood(Number(slider.value)); });
+  }
+  document.querySelectorAll("[data-mood]").forEach(function (b) {
+    b.addEventListener("click", function () { setMyMood(Number(b.getAttribute("data-mood"))); });
+  });
+})();
+window.__glMood = function () {
+  const room = moodFaceFromTotals(state.reactions);
+  const counts = {};
+  MOOD_KINDS.forEach(function (k) { counts[k] = reactionCount(k); });
+  return {
+    roomLevel: room ? room.level : 0,
+    roomLabel: room ? room.label : "",
+    roomEmoji: room ? room.emoji : "",
+    votes: room ? room.votes : 0,
+    mine: state.myMood || 0,
+    counts: counts,
+    visible: moodVisible()
+  };
+};
 
 /* ================================================================
    The applause-o-meter (A2)

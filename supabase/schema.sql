@@ -70,3 +70,27 @@ create policy "gl audio anon update" on storage.objects for update to anon
   using (bucket_id = 'ghostlight-audio') with check (bucket_id = 'ghostlight-audio');
 create policy "gl audio anon delete" on storage.objects for delete to anon
   using (bucket_id = 'ghostlight-audio');
+
+-- Direction ("Direct your show"): one row per production holding
+-- the director's cue overrides as a single JSON document keyed by
+-- line index ({ "3": { "lion": { "g": "hop", "dx": 1, "dz": 0 } } }).
+-- The house defaults live in the website; only edits are stored,
+-- and deleting the row restores them.
+create table if not exists public.gl_cues (
+  production_code text primary key references public.gl_productions(code) on delete cascade,
+  cues            jsonb not null default '{}'::jsonb,
+  updated_at      timestamptz not null default now()
+);
+
+alter table public.gl_cues enable row level security;
+
+grant select, insert, update, delete on public.gl_cues to anon;
+
+drop policy if exists "gl cues anon read"   on public.gl_cues;
+drop policy if exists "gl cues anon insert" on public.gl_cues;
+drop policy if exists "gl cues anon update" on public.gl_cues;
+drop policy if exists "gl cues anon delete" on public.gl_cues;
+create policy "gl cues anon read"   on public.gl_cues for select to anon using (true);
+create policy "gl cues anon insert" on public.gl_cues for insert to anon with check (true);
+create policy "gl cues anon update" on public.gl_cues for update to anon using (true) with check (true);
+create policy "gl cues anon delete" on public.gl_cues for delete to anon using (true);

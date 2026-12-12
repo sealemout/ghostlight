@@ -14,7 +14,8 @@ the theater is never dark, and the stage is always waiting for its people.
 ## Status
 
 Live at **https://ghostlightstage.com** — three original scenes, five
-stages, and a 3D Grand Entrance, with record and playback in the browser.
+stages, a 3D Grand Entrance, and a full 3D stage view for performances,
+with record and playback in the browser.
 Productions are private: only people with a production's code (or a
 per-part invite code) can open it. Nothing is public.
 
@@ -40,10 +41,24 @@ reading GHOST LIGHT, through the doors, settling into the audience as
 the curtain opens — then the normal playback takes over. It's skippable
 with a tap, and if WebGL or the 3D library can't load, the performance
 simply starts without it. The 3D lives in `entrance3d.js`, loaded only
-when the entrance is tapped; its `GhostLightStage3D` module is a
-reusable stage (proscenium, curtains, spotlight rig, per-part figures,
-speaking/bow beats) built so a future 3D performance view can be driven
-by the same playback engine as the 2D stage.
+when the entrance is tapped or a performance starts in 3D view.
+
+**The 3D stage view** — a "Stage view: 2D / 3D" toggle beside the
+Performance Mode switch (remembered per device). Rehearsing and
+recording always happen on the 2D stage; in 3D view, pressing Play
+performs the scene inside a 3D theater instead — costumed low-poly
+figures for every part in all three scenes, the spotlight following
+whoever is speaking while the rest of the cast dims, the same captions
+as an overlay, the same curtain ceremony when Performance Mode is on,
+and the bow-and-Bravo finale. A "⇤ 2D stage" button switches back
+mid-performance without stopping the show, and Stop works exactly as
+in 2D. If the Grand Entrance is used while 3D view is selected, the
+glide ends inside the 3D stage and the performance plays on in the
+same theater. And if WebGL or the 3D library can't load, the
+performance simply plays in 2D with a friendly note — the Play button
+never goes dead. Under the hood, `GhostLightStage3D` (proscenium,
+curtains, spotlight rig, per-part costumed figures, speaking/bow
+beats) is driven by the very same playback engine as the 2D stage.
 
 Storage has two modes, chosen automatically at load:
 
@@ -60,8 +75,8 @@ Storage has two modes, chosen automatically at load:
 It's two static files. Serve `index.html` and `entrance3d.js` from any
 static host (Netlify, GitHub Pages, a plain web server) — no build step,
 no dependencies. (`entrance3d.js` pulls Three.js from a CDN only when a
-visitor taps "Grand Entrance"; the studio itself works fully offline of
-it.)
+visitor taps "Grand Entrance" or starts a performance in 3D view; the
+studio itself works fully offline of it.)
 
 To turn on cloud storage:
 
@@ -86,7 +101,8 @@ To turn on cloud storage:
   Re-record freely; the newest take is the one that performs.
 - **Play the scene** → in Performance Mode the curtain opens, a spotlight
   follows whoever is speaking, each line appears as a caption, and the
-  cast bows to applause at the end.
+  cast bows to applause at the end. Flip "Stage view" to 3D first and
+  the same performance plays inside the 3D theater.
 - **Export** → saves `ghostlight-performance-YYYY-MM-DD.json` (find it in
   the Files app under Downloads on an iPhone). Castmates can import it
   to add those lines to a production.

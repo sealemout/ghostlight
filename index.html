@@ -1116,8 +1116,9 @@
       <h2>🎬 Direct your show</h2>
       <p class="small">Your cast already has house blocking: a fitting gesture for whoever
       is speaking, and a gentle sway for everyone resting. Make it yours — pick a line,
-      tap a character, give them a gesture or nudge them to a new spot. Your directions
-      save with this production, in 2D and 3D alike.</p>
+      tap a character, give them a gesture, pick the face they make on that line,
+      or nudge them to a new spot. Your directions save with this production,
+      on the Flat and Deep stages alike.</p>
       <div class="dirnav">
         <button class="small" id="dirPrev" type="button">◀ Prev</button>
         <div class="grow" style="text-align:center; min-width:0">
@@ -1138,6 +1139,17 @@
         <button class="small" type="button" data-g="none">Still</button>
         <button class="small ghost" type="button" id="dirHouseBtn">⌂ House</button>
       </div>
+      <div class="dirpal" id="dirExpressions">
+        <span class="small" style="font-weight:700">Face:</span>
+        <button class="small" type="button" data-e="smile">😊 Smile</button>
+        <button class="small" type="button" data-e="wow">😲 Wow</button>
+        <button class="small" type="button" data-e="sleepy">😴 Sleepy</button>
+        <button class="small" type="button" data-e="brave">😤 Brave</button>
+        <button class="small" type="button" data-e="proud">😎 Proud</button>
+      </div>
+      <p class="small">Faces are direction too: the face you pick for a character plays on
+      that line, on the Flat and Deep stages alike. No face picked means the house
+      face — the warm smile everyone starts with.</p>
       <div class="dirpal">
         <span class="small" style="font-weight:700">Nudge:</span>
         <button class="small" type="button" data-nudge="left">◀ Left</button>
@@ -2407,6 +2419,15 @@ window.__glSync = function () {
    ================================================================ */
 const GESTURES = ["wave", "hop", "spin", "bow", "point", "shake"];
 const GESTURE_LABELS = { wave: "👋 Wave", hop: "🐇 Hop", spin: "🌀 Spin", bow: "🙇 Bow", point: "👉 Point", shake: "🫨 Shake", none: "Still" };
+/* Expression cues (D2): a face variant per character, directed
+   per line alongside the gestures — smile, wow, sleepy, brave,
+   proud. The cue object gains an optional `e` (only stored when
+   it is not the house face, "smile"), so a production with no
+   faces picked is byte-for-byte the old cue shape, and the
+   defaults stay the current warm faces everywhere. */
+const EXPRESSIONS = ["smile", "wow", "sleepy", "brave", "proud"];
+const EXPRESSION_LABELS = { smile: "😊 Smile", wow: "😲 Wow", sleepy: "😴 Sleepy", brave: "😤 Brave", proud: "😎 Proud" };
+function exprNorm(e) { return EXPRESSIONS.indexOf(e) >= 0 ? e : "smile"; }
 const CUE_DX_MAX = 3, CUE_DZ_MAX = 2;
 
 function emptyCueDoc() { return { v: 1, lines: {} }; }
@@ -2427,8 +2448,15 @@ function cueOverride(i, part) {
 }
 function cueFor(i, part) {
   const o = cueOverride(i, part);
-  if (o) return { g: o.g === "none" ? null : o.g, dx: o.dx || 0, dz: o.dz || 0, custom: true };
-  return { g: defaultGestureFor(i, part), dx: 0, dz: 0, custom: false };
+  if (o) return { g: o.g === "none" ? null : o.g, dx: o.dx || 0, dz: o.dz || 0, e: exprNorm(o.e), custom: true };
+  return { g: defaultGestureFor(i, part), dx: 0, dz: 0, e: "smile", custom: false };
+}
+function hasExpressionCues() {
+  if (!state.cues || !state.cues.lines) return false;
+  return Object.keys(state.cues.lines).some(function (k) {
+    const l = state.cues.lines[k];
+    return l && Object.keys(l).some(function (p) { return l[p] && l[p].e; });
+  });
 }
 function hasCustomCues() {
   return !!(state.cues && state.cues.lines && Object.keys(state.cues.lines).length);
@@ -2676,6 +2704,24 @@ function syncScriptDirNotes() {
     } else if (el) el.remove();
   });
 }
+window.__glExpr = function () {
+  const cues = {}, faces = {}, svgs = {};
+  if (state.cues && state.cues.lines) {
+    Object.keys(state.cues.lines).forEach(function (k) {
+      const l = state.cues.lines[k];
+      Object.keys(l || {}).forEach(function (p) {
+        if (l[p] && l[p].e) { (cues[k] = cues[k] || {})[p] = l[p].e; }
+      });
+    });
+  }
+  PART_ORDER.forEach(function (p) {
+    const el = $("actor-" + p);
+    faces[p] = el ? (el.getAttribute("data-expr") || "smile") : "smile";
+    const svg = el ? el.querySelector("svg") : null;
+    svgs[p] = svg ? (svg.getAttribute("data-expr") || "") : "";
+  });
+  return { list: EXPRESSIONS.slice(), labels: Object.assign({}, EXPRESSION_LABELS), cues: cues, faces: faces, svgs: svgs };
+};
 window.__glDirNotes = function () {
   const lines = {};
   SCENE.lines.forEach(function (_l, i) { const t = lineDirNote(i); if (t) lines[String(i)] = t; });
@@ -2734,11 +2780,14 @@ function sanitizeCueDoc(doc) {
       const c = entry[part] || {};
       const g = GESTURES.indexOf(c.g) >= 0 ? c.g : (c.g === "none" ? "none" : (defaultGestureFor(i, part) || "none"));
       if (!out.lines[String(i)]) out.lines[String(i)] = {};
-      out.lines[String(i)][part] = {
+      const cueEntry = {
         g: g,
         dx: Math.max(-CUE_DX_MAX, Math.min(CUE_DX_MAX, parseInt(c.dx, 10) || 0)),
         dz: Math.max(-CUE_DZ_MAX, Math.min(CUE_DZ_MAX, parseInt(c.dz, 10) || 0))
       };
+      const e = exprNorm(c.e);
+      if (c.e && e !== "smile") cueEntry.e = e; // D2: only a picked face is stored
+      out.lines[String(i)][part] = cueEntry;
     });
   });
   return out;
@@ -2746,14 +2795,17 @@ function sanitizeCueDoc(doc) {
 function setCue(i, part, patch) {
   if (!state.cues) state.cues = emptyCueDoc();
   const cur = cueOverride(i, part);
-  const base = cur ? { g: cur.g, dx: cur.dx || 0, dz: cur.dz || 0 }
-                   : { g: defaultGestureFor(i, part) || "none", dx: 0, dz: 0 };
+  const base = cur ? { g: cur.g, dx: cur.dx || 0, dz: cur.dz || 0, e: exprNorm(cur.e) }
+                   : { g: defaultGestureFor(i, part) || "none", dx: 0, dz: 0, e: "smile" };
   const next = Object.assign({}, base, patch);
   next.dx = Math.max(-CUE_DX_MAX, Math.min(CUE_DX_MAX, next.dx | 0));
   next.dz = Math.max(-CUE_DZ_MAX, Math.min(CUE_DZ_MAX, next.dz | 0));
+  next.e = exprNorm(next.e);
+  const stored = { g: next.g, dx: next.dx, dz: next.dz };
+  if (next.e !== "smile") stored.e = next.e; // the house face needs no ink
   const key = String(i);
   if (!state.cues.lines[key]) state.cues.lines[key] = {};
-  state.cues.lines[key][part] = next;
+  state.cues.lines[key][part] = stored;
   saveCues();
 }
 function clearCue(i, part) {
@@ -2871,10 +2923,115 @@ async function resetAllCues() {
 /* ================================================================
    Actor figures (inline SVG, costume per part)
    ================================================================ */
-function actorSVG(part) {
+/* ---------------- Expression faces (D2) ----------------
+   Every figure's face comes in five variants — smile (the warm
+   house face everyone starts with, byte-for-byte the original
+   artwork), wow, sleepy, brave, and proud. actorSVG(part, expr)
+   draws the variant; the smile string for each head is passed
+   through untouched, so a show with no faces picked looks
+   exactly as it always did. The variants are drawn from the
+   same geometry as the smile they replace: eyes, brows, and
+   mouth in the head's own coordinates, so they land on every
+   figure — and because the Deep stage's paper cast is printed
+   from this same artwork, a face picked in the Director plays
+   there too (entrance3d re-prints the paper when it changes). */
+function faceVariant(expr, lx, rx, ey, my, ink) {
+  // Eyes + brows + mouth for a head whose eyes sit at (lx,ey)/(rx,ey)
+  // and whose mouth centers on (50,my). Smile is the caller's own
+  // original string; this draws the other four.
+  if (expr === "wow") return '' +
+    '<path d="M' + (lx - 3.5) + ' ' + (ey - 6) + ' Q' + lx + ' ' + (ey - 8.5) + ' ' + (lx + 3.5) + ' ' + (ey - 6) + ' M' + (rx - 3.5) + ' ' + (ey - 6) + ' Q' + rx + ' ' + (ey - 8.5) + ' ' + (rx + 3.5) + ' ' + (ey - 6) + '" stroke="' + ink + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="' + lx + '" cy="' + ey + '" r="3.1" fill="#ffffff"/><circle cx="' + rx + '" cy="' + ey + '" r="3.1" fill="#ffffff"/>' +
+    '<circle cx="' + lx + '" cy="' + (ey + 0.3) + '" r="1.6" fill="' + ink + '"/><circle cx="' + rx + '" cy="' + (ey + 0.3) + '" r="1.6" fill="' + ink + '"/>' +
+    '<ellipse cx="50" cy="' + (my + 1) + '" rx="2.3" ry="3" fill="' + ink + '"/>';
+  if (expr === "sleepy") return '' +
+    '<path d="M' + (lx - 3.5) + ' ' + ey + ' Q' + lx + ' ' + (ey + 2.4) + ' ' + (lx + 3.5) + ' ' + ey + ' M' + (rx - 3.5) + ' ' + ey + ' Q' + rx + ' ' + (ey + 2.4) + ' ' + (rx + 3.5) + ' ' + ey + '" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+    '<ellipse cx="50" cy="' + (my + 1) + '" rx="1.5" ry="1.9" fill="' + ink + '"/>' +
+    '<path d="M62 ' + (my - 22) + ' l5 0 l-5 5 l5 0 M69 ' + (my - 28) + ' l6 0 l-6 6 l6 0" stroke="#8d7ba8" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (expr === "brave") return '' +
+    '<path d="M' + (lx - 3.5) + ' ' + (ey - 7) + ' L' + (lx + 3.5) + ' ' + (ey - 4.5) + ' M' + (rx + 3.5) + ' ' + (ey - 7) + ' L' + (rx - 3.5) + ' ' + (ey - 4.5) + '" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="' + lx + '" cy="' + ey + '" r="1.9" fill="' + ink + '"/><circle cx="' + rx + '" cy="' + ey + '" r="1.9" fill="' + ink + '"/>' +
+    '<path d="M' + (lx - 0.5) + ' ' + (my + 1) + ' H' + (rx + 0.5) + '" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>';
+  if (expr === "proud") return '' +
+    '<path d="M' + (lx - 3.5) + ' ' + (ey - 5.5) + ' Q' + lx + ' ' + (ey - 8) + ' ' + (lx + 3.5) + ' ' + (ey - 5.5) + ' M' + (rx - 3.5) + ' ' + (ey - 5.5) + ' Q' + rx + ' ' + (ey - 8) + ' ' + (rx + 3.5) + ' ' + (ey - 5.5) + '" stroke="' + ink + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M' + (lx - 3.5) + ' ' + (ey + 1) + ' Q' + lx + ' ' + (ey - 3) + ' ' + (lx + 3.5) + ' ' + (ey + 1) + ' M' + (rx - 3.5) + ' ' + (ey + 1) + ' Q' + rx + ' ' + (ey - 3) + ' ' + (rx + 3.5) + ' ' + (ey + 1) + '" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+    '<path d="M' + (lx - 1.5) + ' ' + (my - 1) + ' Q50 ' + (my + 5.5) + ' ' + (rx + 1.5) + ' ' + (my - 1) + '" stroke="' + ink + '" stroke-width="1.8" fill="none" stroke-linecap="round"/>';
+  return '';
+}
+function headStd(expr, smileStr, fill, cheek, cy, r) {
+  // A round head (the common / tin / moon / sun family): the smile
+  // passes through untouched; the other faces keep the same head,
+  // cheeks, and geometry, and swap only eyes, brows, and mouth.
+  if (expr === "smile" || !expr) return smileStr;
+  const ink = "#241631", ey = cy - 2, my = cy + 6;
+  const cheekOp = expr === "proud" ? ".75" : ".55";
+  return '<circle cx="50" cy="' + cy + '" r="' + (r || 13) + '" fill="' + fill + '"/>' +
+    '<ellipse cx="40.5" cy="' + (cy + 3.5) + '" rx="2.7" ry="1.9" fill="' + cheek + '" opacity="' + cheekOp + '"/>' +
+    '<ellipse cx="59.5" cy="' + (cy + 3.5) + '" rx="2.7" ry="1.9" fill="' + cheek + '" opacity="' + cheekOp + '"/>' +
+    faceVariant(expr, 45.5, 54.5, ey, my, ink);
+}
+function muzzleFace(expr, smileStr, lx, rx, ey, noseSVG, my) {
+  // Lion / Cat / Rat family: eyes above a nose, and the mouth
+  // lives under the nose — variants keep the nose and redraw
+  // eyes and the under-nose mouth in place.
+  if (expr === "smile" || !expr) return smileStr;
+  const ink = "#241631";
+  let eyes = "", mouth = "";
+  if (expr === "wow") {
+    eyes = '<circle cx="' + lx + '" cy="' + ey + '" r="3" fill="#ffffff"/><circle cx="' + rx + '" cy="' + ey + '" r="3" fill="#ffffff"/>' +
+      '<circle cx="' + lx + '" cy="' + (ey + 0.3) + '" r="1.5" fill="' + ink + '"/><circle cx="' + rx + '" cy="' + (ey + 0.3) + '" r="1.5" fill="' + ink + '"/>';
+    mouth = '<ellipse cx="50" cy="' + (my + 1) + '" rx="1.8" ry="2.2" fill="' + ink + '"/>';
+  } else if (expr === "sleepy") {
+    eyes = '<path d="M' + (lx - 3.2) + ' ' + ey + ' Q' + lx + ' ' + (ey + 2.2) + ' ' + (lx + 3.2) + ' ' + ey + ' M' + (rx - 3.2) + ' ' + ey + ' Q' + rx + ' ' + (ey + 2.2) + ' ' + (rx + 3.2) + ' ' + ey + '" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>';
+    mouth = '<path d="M47.5 ' + my + ' H52.5" stroke="' + ink + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>';
+  } else if (expr === "brave") {
+    eyes = '<path d="M' + (lx - 3.2) + ' ' + (ey - 6.5) + ' L' + (lx + 3.2) + ' ' + (ey - 4.2) + ' M' + (rx + 3.2) + ' ' + (ey - 6.5) + ' L' + (rx - 3.2) + ' ' + (ey - 4.2) + '" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="' + lx + '" cy="' + ey + '" r="1.8" fill="' + ink + '"/><circle cx="' + rx + '" cy="' + ey + '" r="1.8" fill="' + ink + '"/>';
+    mouth = '<path d="M46.5 ' + my + ' H53.5" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>';
+  } else if (expr === "proud") {
+    eyes = '<path d="M' + (lx - 3.2) + ' ' + (ey + 1) + ' Q' + lx + ' ' + (ey - 2.8) + ' ' + (lx + 3.2) + ' ' + (ey + 1) + ' M' + (rx - 3.2) + ' ' + (ey + 1) + ' Q' + rx + ' ' + (ey - 2.8) + ' ' + (rx + 3.2) + ' ' + (ey + 1) + '" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>';
+    mouth = '<path d="M50 ' + (my - 4.2) + ' Q50 ' + (my + 0.5) + ' 45.5 ' + (my + 0.8) + ' M50 ' + (my - 4.2) + ' Q50 ' + (my + 0.5) + ' 54.5 ' + (my + 0.8) + '" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>';
+  }
+  return eyes + noseSVG + mouth;
+}
+function lionFace(expr, smileStr) {
+  const nose = '<ellipse cx="50" cy="30.8" rx="2.6" ry="1.8" fill="#8e2434"/>';
+  const cheeks = '<ellipse cx="38.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/><ellipse cx="61.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/>';
+  if (expr === "smile" || !expr) return smileStr;
+  return cheeks + muzzleFace(expr, smileStr, 45, 55, 26, nose, 35.8).replace(nose, nose); // eyes+mouth from muzzleFace, cheeks first
+}
+function owlFace(expr, smileStr) {
+  if (expr === "smile" || !expr) return smileStr;
+  const ink = "#241631";
+  const discs = '<circle cx="43" cy="29" r="8.5" fill="#fdf6e0"/><circle cx="57" cy="29" r="8.5" fill="#fdf6e0"/>';
+  const beak = '<path d="M46 37 L54 37 L50 42 Z" fill="#f0a832"/>';
+  if (expr === "wow") return discs +
+    '<path d="M36 18 Q43 14.5 50 18 M50 18 Q57 14.5 64 18" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="43" cy="29" r="5.4" fill="' + ink + '"/><circle cx="57" cy="29" r="5.4" fill="' + ink + '"/>' +
+    '<circle cx="44.8" cy="27.2" r="1.5" fill="#ffffff"/><circle cx="58.8" cy="27.2" r="1.5" fill="#ffffff"/>' + beak;
+  if (expr === "sleepy") return discs +
+    '<path d="M36.5 29 Q43 33.5 49.5 29 M50.5 29 Q57 33.5 63.5 29" stroke="' + ink + '" stroke-width="1.8" fill="none" stroke-linecap="round"/>' + beak +
+    '<path d="M66 8 l5 0 l-5 5 l5 0" stroke="#8d7ba8" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (expr === "brave") return discs +
+    '<path d="M35.5 18.5 L49.5 22.5 M64.5 18.5 L50.5 22.5" stroke="' + ink + '" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="43" cy="29" r="4" fill="' + ink + '"/><circle cx="57" cy="29" r="4" fill="' + ink + '"/>' +
+    '<circle cx="44.4" cy="27.6" r="1.3" fill="#ffffff"/><circle cx="58.4" cy="27.6" r="1.3" fill="#ffffff"/>' + beak;
+  if (expr === "proud") return discs +
+    '<path d="M36 19.5 Q43 15.5 50 19.5 M50 19.5 Q57 15.5 64 19.5" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="43" cy="27.8" r="3.2" fill="' + ink + '"/><circle cx="57" cy="27.8" r="3.2" fill="' + ink + '"/>' +
+    '<circle cx="44.2" cy="26.6" r="1.1" fill="#ffffff"/><circle cx="58.2" cy="26.6" r="1.1" fill="#ffffff"/>' + beak;
+  return smileStr;
+}
+function actorSVG(part, expression) {
+  const e = exprNorm(expression);
+  const svg = actorSVGFace(part, e);
+  if (!svg) return svg;
+  return svg.replace("<svg ", '<svg data-expr="' + e + '" ');
+}
+function actorSVGFace(part, expr) {
   const skin = "#f2c79b", ink = "#241631";
   const common = {
-    head: '<circle cx="50" cy="26" r="13" fill="' + skin + '"/><ellipse cx="40.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><ellipse cx="59.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><circle cx="45.5" cy="24" r="1.8" fill="' + ink + '"/><circle cx="54.5" cy="24" r="1.8" fill="' + ink + '"/><path d="M45 32 Q50 36 55 32" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>'
+    head: headStd(expr, '<circle cx="50" cy="26" r="13" fill="' + skin + '"/><ellipse cx="40.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><ellipse cx="59.5" cy="29.5" rx="2.7" ry="1.9" fill="#e8907c" opacity=".55"/><circle cx="45.5" cy="24" r="1.8" fill="' + ink + '"/><circle cx="54.5" cy="24" r="1.8" fill="' + ink + '"/><path d="M45 32 Q50 36 55 32" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>', skin, "#e8907c", 26, 13)
   };
   switch (part) {
     case "scarecrow": return '<svg viewBox="0 0 100 160" role="img" aria-label="Scarecrow">' +
@@ -2900,7 +3057,7 @@ function actorSVG(part) {
       '<path d="M30 140 h14 M58 140 h14" stroke="#d21f3c" stroke-width="6" stroke-linecap="round"/></svg>';
     case "tinman": return '<svg viewBox="0 0 100 160" role="img" aria-label="Tin Man">' +
       '<path d="M38 16 L62 16 L56 4 L44 4 Z" fill="#9aa7b4"/><rect x="42" y="0" width="16" height="5" rx="2" fill="#9aa7b4"/>' +
-      '<circle cx="50" cy="27" r="13" fill="#c7d0da"/><ellipse cx="40.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><ellipse cx="59.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><circle cx="45.5" cy="25" r="1.8" fill="#241631"/><circle cx="54.5" cy="25" r="1.8" fill="#241631"/><path d="M45 33 Q50 36 55 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      headStd(expr, '<circle cx="50" cy="27" r="13" fill="#c7d0da"/><ellipse cx="40.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><ellipse cx="59.5" cy="30.5" rx="2.7" ry="1.9" fill="#d98a8a" opacity=".5"/><circle cx="45.5" cy="25" r="1.8" fill="#241631"/><circle cx="54.5" cy="25" r="1.8" fill="#241631"/><path d="M45 33 Q50 36 55 33" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>', "#c7d0da", "#d98a8a", 27, 13) +
       '<path d="M36 44 L64 44 L66 106 L34 106 Z" fill="#aeb9c4"/>' +
       '<path d="M50 62 c-6-8-20-2-14 8 c3 6 10 9 14 13 c4-4 11-7 14-13 c6-10-8-16-14-8z" fill="#d21f3c"/>' +
       '<path d="M34 52 L14 82 M66 52 L86 82" stroke="#aeb9c4" stroke-width="10" stroke-linecap="round"/>' +
@@ -2909,10 +3066,7 @@ function actorSVG(part) {
     case "lion": return '<svg viewBox="0 0 100 160" role="img" aria-label="Lion">' +
       '<circle cx="50" cy="28" r="21" fill="#b06f28"/>' +
       '<circle cx="50" cy="28" r="15" fill="#e8b06a"/>' +
-      '<ellipse cx="38.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/><ellipse cx="61.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/>' +
-      '<circle cx="45" cy="26" r="1.8" fill="#241631"/><circle cx="55" cy="26" r="1.8" fill="#241631"/>' +
-      '<ellipse cx="50" cy="30.8" rx="2.6" ry="1.8" fill="#8e2434"/>' +
-      '<path d="M50 32.6 Q50 35.4 46.6 35.8 M50 32.6 Q50 35.4 53.4 35.8" stroke="#241631" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+      lionFace(expr, '<ellipse cx="38.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/><ellipse cx="61.5" cy="31" rx="2.5" ry="1.8" fill="#c96a24" opacity=".55"/><circle cx="45" cy="26" r="1.8" fill="#241631"/><circle cx="55" cy="26" r="1.8" fill="#241631"/><ellipse cx="50" cy="30.8" rx="2.6" ry="1.8" fill="#8e2434"/><path d="M50 32.6 Q50 35.4 46.6 35.8 M50 32.6 Q50 35.4 53.4 35.8" stroke="#241631" stroke-width="1.5" fill="none" stroke-linecap="round"/>') +
       '<circle cx="36" cy="10" r="5" fill="#b06f28"/><circle cx="64" cy="10" r="5" fill="#b06f28"/>' +
       '<path d="M36 48 L64 48 L68 108 L32 108 Z" fill="#d98a3d"/>' +
       '<path d="M33 56 L15 84 M67 56 L85 84" stroke="#d98a3d" stroke-width="10" stroke-linecap="round"/>' +
@@ -2945,8 +3099,7 @@ function actorSVG(part) {
       '<path d="M45 26 L40 12 M55 26 L60 12" stroke="#c93a24" stroke-width="3" stroke-linecap="round"/>' +
       '<circle cx="40" cy="10" r="3.4" fill="#241631"/><circle cx="60" cy="10" r="3.4" fill="#241631"/>' +
       '<circle cx="50" cy="32" r="14" fill="#e0492f"/>' +
-      '<circle cx="45" cy="30" r="2" fill="#fff"/><circle cx="55" cy="30" r="2" fill="#fff"/>' +
-      '<path d="M44 40 Q50 44 56 40" stroke="#7c1d0e" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      (expr === "smile" ? '<circle cx="45" cy="30" r="2" fill="#fff"/><circle cx="55" cy="30" r="2" fill="#fff"/><path d="M44 40 Q50 44 56 40" stroke="#7c1d0e" stroke-width="2" fill="none" stroke-linecap="round"/>' : faceVariant(expr, 45, 55, 30, 40, "#7c1d0e")) +
       '<ellipse cx="50" cy="86" rx="19" ry="40" fill="#e0492f"/>' +
       '<path d="M33 66 h34 M32 84 h36 M33 102 h34" stroke="#c93a24" stroke-width="3"/>' +
       '<circle cx="15" cy="66" r="13" fill="#e0492f"/><path d="M15 66 L27 56 L26 70 Z" fill="#8e2434"/>' +
@@ -2981,9 +3134,7 @@ function actorSVG(part) {
       '<path d="M37 17 L35 9 L43 13 Z M63 17 L65 9 L57 13 Z" fill="#f6c9a0"/>' +
       '<circle cx="50" cy="27" r="14" fill="#e8a04c"/>' +
       '<path d="M44 15 v5 M50 13 v6 M56 15 v5" stroke="#c97e2e" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="45" cy="26" r="2" fill="#241631"/><circle cx="55" cy="26" r="2" fill="#241631"/>' +
-      '<path d="M48 31 h4 l-2 3z" fill="#b03047"/>' +
-      '<path d="M50 34 q0 4 -4 4 M50 34 q0 4 4 4" stroke="#241631" stroke-width="1.4" fill="none"/>' +
+      muzzleFace(expr, '<circle cx="45" cy="26" r="2" fill="#241631"/><circle cx="55" cy="26" r="2" fill="#241631"/><path d="M48 31 h4 l-2 3z" fill="#b03047"/><path d="M50 34 q0 4 -4 4 M50 34 q0 4 4 4" stroke="#241631" stroke-width="1.4" fill="none"/>', 45, 55, 26, '<path d="M48 31 h4 l-2 3z" fill="#b03047"/>', 38) +
       '<path d="M36 28 H22 M37 33 L24 37 M64 28 H78 M63 33 L76 37" stroke="#f6ecd9" stroke-width="1.4" stroke-linecap="round"/>' +
       '<path d="M35 46 L65 46 L68 104 L32 104 Z" fill="#e8a04c"/>' +
       '<ellipse cx="50" cy="78" rx="10" ry="20" fill="#f6c9a0"/>' +
@@ -2995,10 +3146,7 @@ function actorSVG(part) {
       '<path d="M30 134 h13 M59 134 h13" stroke="#e8a04c" stroke-width="6" stroke-linecap="round"/></svg>';
     case "moon": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Moon">' +
       '<path fill-rule="evenodd" fill="#ffe9a8" transform="rotate(-18 66 12)" d="M66 1 a11 11 0 1 0 0 22 a11 11 0 1 0 0 -22 M70.5 4.5 a8 8 0 1 0 0 15 a8 8 0 1 0 0 -15"/>' +
-      '<circle cx="50" cy="28" r="14" fill="#f2ead2"/>' +
-      '<ellipse cx="40.5" cy="31.5" rx="2.7" ry="1.9" fill="#d9a08a" opacity=".55"/><ellipse cx="59.5" cy="31.5" rx="2.7" ry="1.9" fill="#d9a08a" opacity=".55"/>' +
-      '<circle cx="45.5" cy="26" r="1.8" fill="#241631"/><circle cx="54.5" cy="26" r="1.8" fill="#241631"/>' +
-      '<path d="M45 34 Q50 37.5 55 34" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
+      headStd(expr, '<circle cx="50" cy="28" r="14" fill="#f2ead2"/><ellipse cx="40.5" cy="31.5" rx="2.7" ry="1.9" fill="#d9a08a" opacity=".55"/><ellipse cx="59.5" cy="31.5" rx="2.7" ry="1.9" fill="#d9a08a" opacity=".55"/><circle cx="45.5" cy="26" r="1.8" fill="#241631"/><circle cx="54.5" cy="26" r="1.8" fill="#241631"/><path d="M45 34 Q50 37.5 55 34" stroke="#241631" stroke-width="1.6" fill="none" stroke-linecap="round"/>', "#f2ead2", "#d9a08a", 28, 14) +
       '<path d="M35 48 L65 48 L73 138 L27 138 Z" fill="#44548a"/>' +
       '<path d="M36 56 L16 82 M64 56 L84 82" stroke="#44548a" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="M46 74 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z" fill="#ffeeb0"/>' +
@@ -3008,10 +3156,7 @@ function actorSVG(part) {
       '<path d="M40 138 L38 152 M60 138 L62 152" stroke="#2c3550" stroke-width="9" stroke-linecap="round"/></svg>';
     case "sun": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Sun">' +
       '<path d="M50 3 v8 M67 11 l-5 6 M74 28 h-8 M67 45 l-5 -5 M33 45 l5 -5 M26 28 h8 M33 11 l5 6" stroke="#f0a832" stroke-width="4.5" stroke-linecap="round"/>' +
-      '<circle cx="50" cy="28" r="15" fill="#ffd76e"/>' +
-      '<ellipse cx="40" cy="32" rx="2.8" ry="2" fill="#e8842c" opacity=".6"/><ellipse cx="60" cy="32" rx="2.8" ry="2" fill="#e8842c" opacity=".6"/>' +
-      '<circle cx="45.5" cy="26" r="1.8" fill="#241631"/><circle cx="54.5" cy="26" r="1.8" fill="#241631"/>' +
-      '<path d="M44.5 33.5 Q50 38.5 55.5 33.5" stroke="#241631" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+      headStd(expr, '<circle cx="50" cy="28" r="15" fill="#ffd76e"/><ellipse cx="40" cy="32" rx="2.8" ry="2" fill="#e8842c" opacity=".6"/><ellipse cx="60" cy="32" rx="2.8" ry="2" fill="#e8842c" opacity=".6"/><circle cx="45.5" cy="26" r="1.8" fill="#241631"/><circle cx="54.5" cy="26" r="1.8" fill="#241631"/><path d="M44.5 33.5 Q50 38.5 55.5 33.5" stroke="#241631" stroke-width="1.7" fill="none" stroke-linecap="round"/>', "#ffd76e", "#e8842c", 28, 15) +
       '<path d="M35 50 L65 50 L72 138 L28 138 Z" fill="#e8842c"/>' +
       '<path d="M36 58 L16 84 M64 58 L84 84" stroke="#e8842c" stroke-width="10" stroke-linecap="round"/>' +
       '<circle cx="50" cy="82" r="10" fill="#ffd76e"/>' +
@@ -3019,8 +3164,7 @@ function actorSVG(part) {
       '<path d="M40 138 L38 152 M60 138 L62 152" stroke="#7c4a12" stroke-width="9" stroke-linecap="round"/></svg>';
     case "star": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Star">' +
       '<polygon points="50,8 55.2,22.9 69.4,23.4 58.4,32.3 62.2,46.4 50,38.8 37.8,46.4 41.6,32.3 30.6,23.4 44.8,22.9" fill="#ffdf6e" stroke="#d9a441" stroke-width="2" stroke-linejoin="round"/>' +
-      '<circle cx="45" cy="28" r="1.7" fill="#241631"/><circle cx="55" cy="28" r="1.7" fill="#241631"/>' +
-      '<path d="M45.5 33.5 Q50 36.8 54.5 33.5" stroke="#241631" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+      (expr === "smile" ? '<circle cx="45" cy="28" r="1.7" fill="#241631"/><circle cx="55" cy="28" r="1.7" fill="#241631"/><path d="M45.5 33.5 Q50 36.8 54.5 33.5" stroke="#241631" stroke-width="1.5" fill="none" stroke-linecap="round"/>' : faceVariant(expr, 45, 55, 28, 33.5, "#241631")) +
       '<path d="M37 52 L63 52 L69 106 L31 106 Z" fill="#7a5fb0"/>' +
       '<path d="M38 60 L20 82 M62 60 L80 82" stroke="#7a5fb0" stroke-width="9" stroke-linecap="round"/>' +
       '<path d="M78 74 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1z" fill="#ffeeb0"/>' +
@@ -3032,10 +3176,7 @@ function actorSVG(part) {
       '<ellipse cx="50" cy="86" rx="27" ry="52" fill="#8a6538"/>' +
       '<ellipse cx="50" cy="96" rx="17" ry="34" fill="#e8d3a8"/>' +
       '<circle cx="50" cy="30" r="19" fill="#a97e50"/>' +
-      '<circle cx="43" cy="29" r="8.5" fill="#fdf6e0"/><circle cx="57" cy="29" r="8.5" fill="#fdf6e0"/>' +
-      '<circle cx="43" cy="29" r="4" fill="#241631"/><circle cx="57" cy="29" r="4" fill="#241631"/>' +
-      '<circle cx="44.4" cy="27.6" r="1.3" fill="#ffffff"/><circle cx="58.4" cy="27.6" r="1.3" fill="#ffffff"/>' +
-      '<path d="M46 37 L54 37 L50 42 Z" fill="#f0a832"/>' +
+      owlFace(expr, '<circle cx="43" cy="29" r="8.5" fill="#fdf6e0"/><circle cx="57" cy="29" r="8.5" fill="#fdf6e0"/><circle cx="43" cy="29" r="4" fill="#241631"/><circle cx="57" cy="29" r="4" fill="#241631"/><circle cx="44.4" cy="27.6" r="1.3" fill="#ffffff"/><circle cx="58.4" cy="27.6" r="1.3" fill="#ffffff"/><path d="M46 37 L54 37 L50 42 Z" fill="#f0a832"/>') +
       '<path d="M24 62 q-12 22 -4 44 M76 62 q12 22 4 44" stroke="#7a5a34" stroke-width="9" fill="none" stroke-linecap="round"/>' +
       '<path d="M38 136 h10 M52 136 h10" stroke="#f0a832" stroke-width="4" stroke-linecap="round"/></svg>';
     case "rat": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Rat">' +
@@ -3045,9 +3186,7 @@ function actorSVG(part) {
       '<circle cx="37" cy="16" r="8" fill="#8d99a6"/><circle cx="37" cy="16" r="4.5" fill="#f2b8c6"/>' +
       '<circle cx="63" cy="16" r="8" fill="#8d99a6"/><circle cx="63" cy="16" r="4.5" fill="#f2b8c6"/>' +
       '<ellipse cx="50" cy="30" rx="15" ry="14" fill="#aeb9c4"/>' +
-      '<circle cx="45" cy="27" r="2" fill="#241631"/><circle cx="55" cy="27" r="2" fill="#241631"/>' +
-      '<ellipse cx="50" cy="35" rx="3.4" ry="2.4" fill="#d96a84"/>' +
-      '<path d="M50 37.5 Q50 40 46.8 40.6 M50 37.5 Q50 40 53.2 40.6" stroke="#241631" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+      muzzleFace(expr, '<circle cx="45" cy="27" r="2" fill="#241631"/><circle cx="55" cy="27" r="2" fill="#241631"/><ellipse cx="50" cy="35" rx="3.4" ry="2.4" fill="#d96a84"/><path d="M50 37.5 Q50 40 46.8 40.6 M50 37.5 Q50 40 53.2 40.6" stroke="#241631" stroke-width="1.4" fill="none" stroke-linecap="round"/>', 45, 55, 27, '<ellipse cx="50" cy="35" rx="3.4" ry="2.4" fill="#d96a84"/>', 41.2) +
       '<path d="M38 33 H24 M39 37 L26 41 M62 33 H76 M61 37 L74 41" stroke="#e8eef4" stroke-width="1.3" stroke-linecap="round"/>' +
       '<path d="M31 74 L16 92 M69 74 L84 92" stroke="#8d99a6" stroke-width="8" stroke-linecap="round"/>' +
       '<path d="M40 132 h12 M52 132 h12" stroke="#5f6b78" stroke-width="5" stroke-linecap="round"/></svg>';
@@ -3229,6 +3368,7 @@ function renderStage() {
     const d = document.createElement("div");
     d.className = "actor";
     d.id = "actor-" + part;
+    d.setAttribute("data-expr", "smile");
     // No inline left: the .actors flex row lays the company out
     // evenly, so the cast fits any stage width by construction.
     d.innerHTML = actorSVG(part) + '<span class="aname">' + PARTS[part].name + "</span>";
@@ -5685,16 +5825,32 @@ function playGesture2D(part, name) {
     if (el.classList.contains("dim")) el.classList.add("idle"); // still resting
   }, 980);
 }
+function setActorFace2D(part, expr) {
+  // Swap the figure's artwork for the same figure wearing the
+  // cued face. The .actor element itself (its classes, position,
+  // speaking scale) is untouched — only the drawing inside it
+  // changes, exactly as a paper actor's face would be repainted.
+  const el = $("actor-" + part);
+  if (!el) return;
+  const e = exprNorm(expr);
+  if ((el.getAttribute("data-expr") || "smile") === e && el.querySelector("svg")) return;
+  el.setAttribute("data-expr", e);
+  el.innerHTML = actorSVG(part, e) + '<span class="aname">' + PARTS[part].name + "</span>";
+}
 function applyLineCues(i) {
   const line = SCENE.lines[i];
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
     setActorPos2D(part, cue.dx, cue.dz);
+    setActorFace2D(part, cue.e);
     const el = $("actor-" + part);
     if (el) el.classList.toggle("idle", part !== line.part && !cue.g);
     if (state.view3d) {
       if (state.view3d.setBlocking) {
         try { state.view3d.setBlocking(PART_ORDER.indexOf(part), cue.dx, cue.dz); } catch (e) {}
+      }
+      if (state.view3d.setExpression) {
+        try { state.view3d.setExpression(PART_ORDER.indexOf(part), cue.e); } catch (e) {}
       }
       if (cue.g && state.view3d.playGesture) {
         try { state.view3d.playGesture(PART_ORDER.indexOf(part), cue.g); } catch (e) {}
@@ -5711,14 +5867,16 @@ function applyBlocking3D(i) {
   });
 }
 function playCues3D(i) {
-  if (!state.view3d || !state.view3d.playGesture) return;
+  if (!state.view3d) return;
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
-    if (cue.g) { try { state.view3d.playGesture(PART_ORDER.indexOf(part), cue.g); } catch (e) {} }
+    if (state.view3d.setExpression) { try { state.view3d.setExpression(PART_ORDER.indexOf(part), cue.e); } catch (e) {} }
+    if (cue.g && state.view3d.playGesture) { try { state.view3d.playGesture(PART_ORDER.indexOf(part), cue.g); } catch (e) {} }
   });
 }
 function resetActorPoses() {
   PART_ORDER.forEach(function (part) {
+    setActorFace2D(part, "smile"); // the company rests on the house face
     const el = $("actor-" + part);
     if (!el) return;
     el.style.translate = "";
@@ -6139,6 +6297,7 @@ function previewLineBlocking(i) {
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
     setActorPos2D(part, cue.dx, cue.dz);
+    setActorFace2D(part, cue.e);
   });
 }
 function renderDirector() {
@@ -6164,12 +6323,16 @@ function renderDirector() {
   document.querySelectorAll("#dirGestures [data-g]").forEach(function (b) {
     b.classList.toggle("sel", (cue.g || "none") === b.getAttribute("data-g"));
   });
+  document.querySelectorAll("#dirExpressions [data-e]").forEach(function (b) {
+    b.classList.toggle("sel", cue.e === b.getAttribute("data-e"));
+  });
   $("dirHouseBtn").classList.toggle("sel", !cue.custom);
   const pos = [];
   if (cue.dx) pos.push(Math.abs(cue.dx) + (cue.dx > 0 ? " right" : " left"));
   if (cue.dz) pos.push(Math.abs(cue.dz) + (cue.dz > 0 ? " forward" : " back"));
   $("dirCueLabel").textContent = PARTS[state.dirPart].name + " on this line — gesture: " +
     (cue.g ? GESTURE_LABELS[cue.g] : "Still") + (cue.custom ? " (yours)" : " (house)") +
+    " · face: " + EXPRESSION_LABELS[cue.e] +
     " · spot: " + (pos.length ? pos.join(", ") : "home");
   // Director's notes (P3): the scene note and this line's note.
   // Typing in these boxes never calls renderDirector (the input
@@ -6456,6 +6619,12 @@ $("dirGestures").addEventListener("click", function (e) {
 $("dirHouseBtn").addEventListener("click", function () {
   if (!state.production || state.playing) return;
   clearCue(state.dirLine, state.dirPart);
+  renderDirector();
+});
+$("dirExpressions").addEventListener("click", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-e]") : null;
+  if (!b || !state.production || state.playing) return;
+  setCue(state.dirLine, state.dirPart, { e: b.getAttribute("data-e") });
   renderDirector();
 });
 document.querySelectorAll("[data-nudge]").forEach(function (b) {

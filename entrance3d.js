@@ -120,12 +120,12 @@
      a canvas — the show still goes on, on paper.
      ------------------------------------------------------------ */
   var PAPER_W = 2.05, PAPER_H = 3.28; // plane size: the 2D viewBox is 100x160
-  function paperSVGString(partKey) {
+  function paperSVGString(partKey, expr) {
     try {
       var fn = (typeof window !== "undefined" && window.actorSVG) ||
                (typeof actorSVG === "function" ? actorSVG : null);
       if (!fn) return "";
-      var svg = fn(partKey) || "";
+      var svg = fn(partKey, expr || "smile") || "";
       if (!svg || svg.indexOf("<svg") !== 0) return "";
       // An <img>-loaded SVG needs its own namespace + intrinsic size.
       return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="205" height="328" ');
@@ -152,8 +152,8 @@
     tex.userData = { loaded: true, paper: true, fallback: true };
     return tex;
   }
-  function paperTexture(THREE, partKey, color) {
-    var svg = paperSVGString(partKey);
+  function paperTexture(THREE, partKey, color, expr) {
+    var svg = paperSVGString(partKey, expr);
     if (!svg) return paperFallbackTexture(THREE, color);
     var img = new Image();
     var tex = new THREE.Texture(img);
@@ -187,7 +187,7 @@
     var pivot = new THREE.Group();
     pivot.name = "paperPivot";
     g.add(pivot);
-    var tex = paperTexture(THREE, partKey, color);
+    var tex = paperTexture(THREE, partKey, color, "smile");
     var mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, alphaTest: 0.06, side: THREE.DoubleSide
     });
@@ -198,6 +198,8 @@
     g.userData.paperTex = tex;
     g.userData.paperPivot = pivot;
     g.userData.partKey = partKey || null;
+    g.userData.partColor = color || null;
+    g.userData.expr = "smile";
     g.userData.paper = true;
     return g;
   }
@@ -547,6 +549,23 @@
         f.userData.gesture = { name: name, start: performance.now() };
         placeFigure(f, performance.now());
       },
+      // Expression cues (D2): re-print this figure's paper with
+      // the cued face — the same actorSVG artwork the Flat stage
+      // swaps in — and hand the plane the new texture. The old
+      // texture is disposed once the new one is on the material.
+      setExpression: function (idx, expr) {
+        var f = figures[idx];
+        if (!f || !f.userData.paper) return;
+        var e = expr || "smile";
+        if (f.userData.expr === e) return;
+        f.userData.expr = e;
+        var oldTex = f.userData.paperTex;
+        var tex = paperTexture(THREE, f.userData.partKey, f.userData.partColor, e);
+        f.userData.paperTex = tex;
+        if (f.userData.paperMat) { f.userData.paperMat.map = tex; f.userData.paperMat.needsUpdate = true; }
+        if (f.userData.mainMat && f.userData.mainMat !== f.userData.paperMat) { f.userData.mainMat.map = tex; f.userData.mainMat.needsUpdate = true; }
+        if (oldTex && oldTex.dispose) { try { oldTex.dispose(); } catch (err) {} }
+      },
       // Called once per frame by the host's render loop: keeps
       // gestures playing and the idle sway alive.
       setViewCamera: function (cam) { viewCamera = cam || null; },
@@ -600,6 +619,7 @@
             speaking: !!f.userData.speaking,
             paper: !!f.userData.paper,
             part: f.userData.partKey || null,
+            expr: f.userData.expr || "smile",
             texLoaded: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.loaded),
             texFallback: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.fallback),
             billboardYaw: f.userData.billboardYaw == null ? null : f.userData.billboardYaw,
@@ -904,6 +924,7 @@
         if (upNextIdx >= 0 && upNextIdx !== speakingIdx) retarget("line", [speakingIdx, upNextIdx], 1.25);
       },
       playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
+      setExpression: function (idx, expr) { if (stage.setExpression) stage.setExpression(idx, expr); },
       setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
         if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; caption._html = ""; return; }

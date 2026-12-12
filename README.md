@@ -344,8 +344,10 @@ speaking (a point for a question, a hop for an exclamation…) and a
 gentle idle sway for everyone resting. The **🎬 Direct your show**
 editor lets anyone in the production restage it, line by line:
 pick a line, tap a character, give them a gesture (wave, hop,
-spin, bow, point, shake — or stillness) or nudge them left,
-right, forward, or back. Directions play on both the Flat and Deep
+spin, bow, point, shake — or stillness), pick the face they make
+on that line (smile, wow, sleepy, brave, or proud — the warm
+smile is the house face when no face is picked), or nudge them
+left, right, forward, or back. Directions play on both the Flat and Deep
 stages, save with the production (the `gl_cues` table in cloud
 mode, local storage otherwise), travel inside exported
 performance files, and can be reset to the house defaults at any

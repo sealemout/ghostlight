@@ -32,6 +32,11 @@ create table if not exists public.gl_takes (
 alter table public.gl_productions enable row level security;
 alter table public.gl_takes       enable row level security;
 
+-- Table-level grants for the anon role (RLS policies alone are not
+-- enough on projects where default privileges don't cover new tables).
+grant select, insert, update, delete on public.gl_productions to anon;
+grant select, insert, update, delete on public.gl_takes       to anon;
+
 -- Permissive anon policies, mirroring public.map_pins on this project.
 drop policy if exists "gl prod anon read"   on public.gl_productions;
 drop policy if exists "gl prod anon insert" on public.gl_productions;

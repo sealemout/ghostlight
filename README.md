@@ -13,12 +13,37 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — two stages (a grand theater and the
-Rockefeller plaza), and an original starter scene, "A Brain for the
-Scarecrow": 14 lines, five parts (Scarecrow, Dorothy, Tin Man, Lion,
-Wizard), record and playback in the browser. Productions are private: only
-people with a production's code (or a per-part invite code) can open it.
-Nothing is public.
+Live at **https://ghostlightstage.com** — three original scenes, five
+stages, and a 3D Grand Entrance, with record and playback in the browser.
+Productions are private: only people with a production's code (or a
+per-part invite code) can open it. Nothing is public.
+
+**The scenes** (each production is tied to one scene):
+
+- **"A Brain for the Scarecrow"** (Act I) — on the road to the Emerald
+  City, a hopeful scarecrow joins the journey. Five parts (Scarecrow,
+  Dorothy, Tin Man, Lion, Wizard), 14 lines.
+- **"The Wizard's Gifts"** (Act II) — the Wizard keeps his promises: a
+  diploma, a heart, a medal, and a surprise about all three. The same
+  five friends, 14 lines.
+- **"The Chef's Big Night"** — an original kitchen farce: a pompous
+  chef, a lobster who refuses to be dinner, a waiter, a feared critic,
+  and a cat who causes the final chaos. Five parts, 14 lines.
+
+**The stages** (chosen per production from the Theater Map; pure
+scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
+School Auditorium, Emerald City, and Seaside Boardwalk.
+
+**The Grand Entrance** — an optional showpiece opener for Performance
+Mode: a camera glide over the plaza, past the tree, toward a marquee
+reading GHOST LIGHT, through the doors, settling into the audience as
+the curtain opens — then the normal playback takes over. It's skippable
+with a tap, and if WebGL or the 3D library can't load, the performance
+simply starts without it. The 3D lives in `entrance3d.js`, loaded only
+when the entrance is tapped; its `GhostLightStage3D` module is a
+reusable stage (proscenium, curtains, spotlight rig, per-part figures,
+speaking/bow beats) built so a future 3D performance view can be driven
+by the same playback engine as the 2D stage.
 
 Storage has two modes, chosen automatically at load:
 
@@ -32,8 +57,11 @@ Storage has two modes, chosen automatically at load:
 
 ## Run your own
 
-It's one static file. Serve `index.html` from any static host (Netlify,
-GitHub Pages, a plain web server) — no build step, no dependencies.
+It's two static files. Serve `index.html` and `entrance3d.js` from any
+static host (Netlify, GitHub Pages, a plain web server) — no build step,
+no dependencies. (`entrance3d.js` pulls Three.js from a CDN only when a
+visitor taps "Grand Entrance"; the studio itself works fully offline of
+it.)
 
 To turn on cloud storage:
 

@@ -134,6 +134,18 @@ partner are changeable right in the toggle; the choice is
 remembered on the device. Audiences on the read-only watch,
 playbill, and mentor pages always hear the full cast.
 
+**Director's notes** — the director can leave text notes of
+their own: one for the whole scene and one per line ("try this
+softer," "pause before the last word"), written in the
+**🎬 Direct your show** editor and shown in the script right
+beside each line's ● Record button, so the direction sits next
+to the work. Notes are plain text, capped at 200 characters
+apiece, and saved with the production inside the same cues
+payload as the blocking — no extra storage. They are labeled
+**Director's note** everywhere and are the cast's own; a
+mentor's notes live in their separate **Notes from your
+mentor** card and are a different thing.
+
 **Share with the world** — every production carries a sharing
 switch, **off by default**, with plain wording about what public
 sharing means: anyone with the public watch link — anyone at all —

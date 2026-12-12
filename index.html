@@ -141,6 +141,18 @@
   .dirchar .cmark{color:var(--gold); font-size:12px; font-weight:800}
   .dirpal{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:9px 0}
   .dirpal button.sel{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
+  /* Director's notes (P3): the director's own pencil marks —
+     gold-dashed, warm, and plainly labeled, so they never get
+     mistaken for a mentor's notes (those live in their own
+     card, in another hand). */
+  .dirnotes{border-top:1px dashed var(--line); margin-top:12px; padding-top:10px}
+  .dirnotes label{display:block; font-weight:700; font-size:13.5px; margin:10px 0 4px}
+  .dirnotes textarea{resize:vertical; min-height:44px}
+  .dirnote{
+    border:1px dashed var(--gold2); border-left:5px solid var(--gold); border-radius:10px;
+    background:rgba(217,164,65,.10); padding:7px 10px; margin:0 0 8px; font-size:13.5px; line-height:1.45;
+  }
+  .dirnote strong{color:var(--gold)}
   .spotlight{
     position:absolute; top:-14px; width:230px; height:320px; margin-left:-115px;
     background:radial-gradient(ellipse 110px 165px at 50% 42%, rgba(255,238,196,.46), rgba(255,232,175,.16) 48%, rgba(255,228,160,.05) 66%, transparent 78%);
@@ -1074,6 +1086,19 @@
         <button class="small ghost" type="button" data-nudge="center">⌂ Center</button>
       </div>
       <p class="small" id="dirCueLabel"></p>
+      <div class="dirnotes">
+        <p class="small" style="margin:2px 0 0"><strong>🎬 Director's notes</strong> — the
+        director's own notes for this company, written right here in the studio. They sit
+        beside the ● Record button in the script below, so the direction is next to the
+        work. These are the cast's own notes — a mentor's notes live in their own card
+        (“Notes from your mentor”) and are a different thing.</p>
+        <label for="dirNoteScene">Director's note for the whole scene</label>
+        <textarea class="fbinput" id="dirNoteScene" maxlength="200" placeholder="For the whole scene — e.g. Keep it gentle; this one is a lullaby, not a race."></textarea>
+        <label for="dirNoteLine" id="dirNoteLineLabel">Director's note for this line</label>
+        <textarea class="fbinput" id="dirNoteLine" maxlength="200" placeholder="For this line — e.g. Try this softer, and pause before the last word."></textarea>
+        <p class="small">One note for the scene and one for each line, up to 200 characters
+        apiece. They save with the production, like the blocking.</p>
+      </div>
       <div class="row">
         <button class="small ghost" type="button" id="dirResetAll">Reset all house blocking</button>
         <span class="small" id="dirSaveState"></span>
@@ -2170,6 +2195,124 @@ window.__glCallSheet = function () {
   return { linesBy: linesBy(), rows: rows };
 };
 
+/* ---------------- Director's notes (P3) ----------------
+   The director's own text notes: one for the whole scene and
+   one per line ("try this softer," "pause before the last
+   word"). They are edited in the Director (below) and shown
+   in the script beside each line's ● Record button, so the
+   direction sits right next to the work. Stored inside this
+   same cues payload as a `notes` object — { scene, lines:
+   { "3": "…" } } — cloud and local mirror alike, no schema
+   change. Each note is plain text, capped at DIR_NOTE_MAX
+   characters, and only ever rendered through textContent.
+   These are the cast's own notes and say so: they are labeled
+   "Director's note" everywhere. A mentor's notes (F4) are a
+   different thing in a different card — "Notes from your
+   mentor" — and the two never share a label or a home. */
+const DIR_NOTE_MAX = 200;
+function cleanDirNote(v) {
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, DIR_NOTE_MAX);
+}
+function dirNotesObj() {
+  if (!state.cues || !state.cues.notes || typeof state.cues.notes !== "object") return null;
+  return state.cues.notes;
+}
+function sceneDirNote() {
+  const n = dirNotesObj();
+  return n ? cleanDirNote(n.scene) : "";
+}
+function lineDirNote(i) {
+  const n = dirNotesObj();
+  if (!n || !n.lines || typeof n.lines !== "object") return "";
+  return cleanDirNote(n.lines[String(i)]);
+}
+function hasDirNotes() {
+  if (sceneDirNote()) return true;
+  return SCENE.lines.some(function (_l, i) { return !!lineDirNote(i); });
+}
+function sanitizeDirNotes(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  const scene = cleanDirNote(raw.scene);
+  if (scene) out.scene = scene;
+  if (raw.lines && typeof raw.lines === "object") {
+    const lines = {};
+    Object.keys(raw.lines).forEach(function (k) {
+      const i = parseInt(k, 10);
+      if (isNaN(i) || i < 0 || i >= SCENE.lines.length) return;
+      const t = cleanDirNote(raw.lines[k]);
+      if (t) lines[String(i)] = t;
+    });
+    if (Object.keys(lines).length) out.lines = lines;
+  }
+  return Object.keys(out).length ? out : null;
+}
+function storeDirNotes(mutator) {
+  if (!state.cues) state.cues = emptyCueDoc();
+  const n = sanitizeDirNotes(state.cues.notes) || {};
+  mutator(n);
+  const clean = sanitizeDirNotes(n);
+  if (clean) state.cues.notes = clean; else delete state.cues.notes;
+  saveCues();
+}
+function setSceneDirNote(raw) {
+  storeDirNotes(function (n) {
+    const v = cleanDirNote(raw);
+    if (v) n.scene = v; else delete n.scene;
+  });
+  syncScriptDirNotes();
+}
+function setLineDirNote(i, raw) {
+  storeDirNotes(function (n) {
+    if (!n.lines || typeof n.lines !== "object") n.lines = {};
+    const v = cleanDirNote(raw);
+    if (v) n.lines[String(i)] = v; else delete n.lines[String(i)];
+  });
+  syncScriptDirNotes();
+}
+function buildDirNoteEl(kind, i, text) {
+  const el = document.createElement("div");
+  el.className = "dirnote";
+  if (kind === "scene") el.setAttribute("data-dirnote-scene", "1");
+  else el.setAttribute("data-dirnote-line", String(i));
+  const lab = document.createElement("strong");
+  lab.textContent = kind === "scene" ? "🎬 Director's note for the scene: " : "🎬 Director's note: ";
+  el.appendChild(lab);
+  el.appendChild(document.createTextNode(text));
+  return el;
+}
+/* Refresh the notes shown in the script in place — the
+   Director's textareas keep the keyboard while typing, so the
+   script list is never rebuilt from here. */
+function syncScriptDirNotes() {
+  const list = $("scriptList");
+  if (!list) return;
+  const sceneText = sceneDirNote();
+  let sceneEl = list.querySelector("[data-dirnote-scene]");
+  if (sceneText) {
+    if (!sceneEl) { sceneEl = buildDirNoteEl("scene", -1, sceneText); list.insertBefore(sceneEl, list.firstChild); }
+    else if (sceneEl.lastChild) sceneEl.lastChild.textContent = sceneText;
+  } else if (sceneEl) sceneEl.remove();
+  SCENE.lines.forEach(function (_line, i) {
+    const host = $("line-" + i);
+    if (!host) return;
+    const text = lineDirNote(i);
+    let el = host.querySelector("[data-dirnote-line]");
+    if (text) {
+      if (!el) {
+        el = buildDirNoteEl("line", i, text);
+        const row = host.querySelector(".lrow");
+        if (row) host.insertBefore(el, row); else host.appendChild(el);
+      } else if (el.lastChild) el.lastChild.textContent = text;
+    } else if (el) el.remove();
+  });
+}
+window.__glDirNotes = function () {
+  const lines = {};
+  SCENE.lines.forEach(function (_l, i) { const t = lineDirNote(i); if (t) lines[String(i)] = t; });
+  return { scene: sceneDirNote(), lines: lines };
+};
+
 /* ---------------- The Gazette rave (A3) ----------------
    The saved review lives inside this same cues payload as a
    `gazette` object — pure client-side composition, no schema
@@ -2209,6 +2352,8 @@ function sanitizeCueDoc(doc) {
   }
   const lb = cleanLinesBy(doc.linesBy);
   if (lb) out.linesBy = lb;
+  const dn = sanitizeDirNotes(doc.notes);
+  if (dn) out.notes = dn;
   if (!doc.lines || typeof doc.lines !== "object") return out;
   Object.keys(doc.lines).forEach(function (k) {
     const i = parseInt(k, 10);
@@ -2332,11 +2477,13 @@ async function resetAllCues() {
   const keepCast = state.cues && state.cues.cast ? state.cues.cast : null;
   const keepGazette = state.cues && state.cues.gazette ? state.cues.gazette : null;
   const keepLinesBy = state.cues ? cleanLinesBy(state.cues.linesBy) : "";
+  const keepNotes = state.cues ? sanitizeDirNotes(state.cues.notes) : null;
   state.cues = emptyCueDoc();
   if (keepCast) state.cues.cast = keepCast;
   if (keepGazette) state.cues.gazette = keepGazette;
   if (keepLinesBy) state.cues.linesBy = keepLinesBy;
-  const keepAny = keepCast || keepGazette || keepLinesBy;
+  if (keepNotes) state.cues.notes = keepNotes;
+  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -2871,6 +3018,8 @@ function renderCast() {
 function renderScript() {
   const list = $("scriptList");
   list.innerHTML = "";
+  const sceneNote = sceneDirNote();
+  if (sceneNote) list.appendChild(buildDirNoteEl("scene", -1, sceneNote));
   SCENE.lines.forEach(function (line, i) {
     const has = !!state.takes[takeKey(line.part, i)];
     const div = document.createElement("div");
@@ -2887,6 +3036,12 @@ function renderScript() {
       (has ? '<button class="small" data-play="' + i + '">▶ Hear it</button>' +
              '<button class="small ghost" data-del="' + i + '">Delete take</button>' : "") +
       "</div>";
+    const lineNote = lineDirNote(i);
+    if (lineNote) {
+      const noteEl = buildDirNoteEl("line", i, lineNote);
+      const row = div.querySelector(".lrow");
+      if (row) div.insertBefore(noteEl, row); else div.appendChild(noteEl);
+    }
     list.appendChild(div);
   });
   list.querySelectorAll("[data-rec]").forEach(function (b) {
@@ -5412,6 +5567,16 @@ function renderDirector() {
   $("dirCueLabel").textContent = PARTS[state.dirPart].name + " on this line — gesture: " +
     (cue.g ? GESTURE_LABELS[cue.g] : "Still") + (cue.custom ? " (yours)" : " (house)") +
     " · spot: " + (pos.length ? pos.join(", ") : "home");
+  // Director's notes (P3): the scene note and this line's note.
+  // Typing in these boxes never calls renderDirector (the input
+  // handlers below update state + the script in place), so
+  // filling them here can't steal the keyboard mid-word.
+  const sn = $("dirNoteScene");
+  if (sn && document.activeElement !== sn) sn.value = sceneDirNote();
+  const ln = $("dirNoteLine");
+  if (ln && document.activeElement !== ln) ln.value = lineDirNote(i);
+  const ll = $("dirNoteLineLabel");
+  if (ll) ll.textContent = "Director's note for line " + (i + 1) + " — " + PARTS[line.part].name;
   previewLineBlocking(i);
 }
 
@@ -5475,7 +5640,7 @@ async function importPerformance(file) {
   let cuesCame = false;
   if (data.cues && typeof data.cues === "object") {
     state.cues = sanitizeCueDoc(data.cues);
-    cuesCame = hasCustomCues() || hasCastNames() || !!linesBy();
+    cuesCame = hasCustomCues() || hasCastNames() || !!linesBy() || hasDirNotes();
     saveCues();
   }
   renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet();
@@ -5668,6 +5833,8 @@ $("dirResetAll").addEventListener("click", function () {
 $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
 $("linesByInput").addEventListener("change", function () { setLinesBy(this.value); });
+$("dirNoteScene").addEventListener("input", function () { setSceneDirNote(this.value); });
+$("dirNoteLine").addEventListener("input", function () { setLineDirNote(state.dirLine, this.value); });
 $("btnClearLinesBy").addEventListener("click", function () { setLinesBy(""); toast("The date is off the board."); });
 $("shareToggle").addEventListener("change", function () { setShare(this.checked); });
 $("btnCopyShare").addEventListener("click", function () { if (watchLink()) copyText(watchLink(), "Watch link copied — anyone with it can watch, read-only."); });

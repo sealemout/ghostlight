@@ -409,7 +409,9 @@
     group.add(beam);
 
     // Curtains: two panels + valance, slid by setCurtain(0..1).
-    var curtainMat = new THREE.MeshStandardMaterial({ color: 0x9c2739, roughness: 0.95 });
+    // A touch less roughness (plus a whisper of metalness) gives
+    // the velvet a soft sheen as the spotlight crosses it.
+    var curtainMat = new THREE.MeshStandardMaterial({ color: 0x9c2739, roughness: 0.68, metalness: 0.08 });
     var curtainL = new THREE.Mesh(new THREE.BoxGeometry(W / 2, 13.4, 0.5), curtainMat);
     var curtainR = curtainL.clone();
     curtainL.position.set(-W / 4, 6.7, 2.6);
@@ -426,22 +428,27 @@
       bulb.position.set(-W / 2 + 2 + i * ((W - 4) / 10), 0.25, 4.6);
       group.add(bulb);
     }
-    var footLight = new THREE.PointLight(0xffc873, 0.7, 30);
+    var footLight = new THREE.PointLight(0xffd9a0, 1.05, 32);
     footLight.position.set(0, 1.6, 6);
     group.add(footLight);
+    // A second, dimmer wash low over the boards so the footlight
+    // glow pools instead of pointing.
+    var footWash = new THREE.PointLight(0xffbe78, 0.4, 20);
+    footWash.position.set(0, 0.7, 3.2);
+    group.add(footWash);
 
     // Lighting rig: house ambient + a follow spotlight with a
     // visible cone. setSpeaking aims both at a figure.
     var ambient = new THREE.AmbientLight(0xfff2d8, 0.55);
     group.add(ambient);
-    var spot = new THREE.SpotLight(0xffe9b0, 1.6, 60, 0.32, 0.45, 0.6);
+    var spot = new THREE.SpotLight(0xffe9b0, 1.6, 60, 0.36, 0.72, 0.6);
     spot.position.set(0, 13.5, 11);
     group.add(spot);
     group.add(spot.target);
     var coneGeo = new THREE.ConeGeometry(3.4, 1, 24, 1, true);
     coneGeo.translate(0, -0.5, 0); // apex at origin, opens downward -Y
     var cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({
-      color: 0xffedb5, transparent: true, opacity: 0.16,
+      color: 0xffedb5, transparent: true, opacity: 0.11,
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
     }));
     cone.rotation.x = -Math.PI / 2; // cone length now runs along +Z
@@ -450,6 +457,34 @@
     coneRig.add(cone);
     coneRig.visible = false;
     group.add(coneRig);
+
+    // Bravo motes: dust drifting in the light while the company
+    // bows. A small Points cloud over the stage front, faded in
+    // by setMotes(true) at the finale and out again after. Under
+    // reduced motion the motes hang still instead of drifting.
+    var MOTES_REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    var moteCount = 70;
+    var moteGeo = new THREE.BufferGeometry();
+    var motePos = new Float32Array(moteCount * 3);
+    var moteBase = new Float32Array(moteCount * 3);
+    for (var mi = 0; mi < moteCount; mi++) {
+      moteBase[mi * 3] = -13 + Math.random() * 26;
+      moteBase[mi * 3 + 1] = 0.4 + Math.random() * 7.5;
+      moteBase[mi * 3 + 2] = 0.5 + Math.random() * 4.5;
+    }
+    motePos.set(moteBase);
+    moteGeo.setAttribute("position", new THREE.BufferAttribute(motePos, 3));
+    var moteMat = new THREE.PointsMaterial({
+      color: 0xffdf9e, size: 0.16, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
+    });
+    var motes = new THREE.Points(moteGeo, moteMat);
+    motes.visible = false;
+    group.add(motes);
+    var moteTarget = 0; // 0 hidden, 0.85 at the Bravo moment
+    // The fade is time-based, not per-frame: a slow device that
+    // renders few frames still fades the motes in on schedule.
+    var moteFadeFrom = 0, moteFadeStart = 0;
 
     // One costumed figure per cast part, in part order. Speaking
     // pops the current figure and lights it while the rest of the
@@ -609,6 +644,16 @@
       setHouse: function (level) { // 1 = house up, 0 = dark
         ambient.intensity = 0.12 + 0.5 * Math.max(0, Math.min(1, level));
       },
+      // Bravo motes on/off (see the Points cloud above).
+      setMotes: function (on) {
+        moteTarget = on ? 0.85 : 0;
+        moteFadeFrom = moteMat.opacity;
+        moteFadeStart = performance.now();
+        if (on) motes.visible = true;
+      },
+      debugMotes: function () {
+        return { visible: motes.visible, opacity: Math.round(moteMat.opacity * 100) / 100, target: moteTarget, count: moteCount };
+      },
       // Direction: nudge a figure from its home spot (in steps;
       // a step is about a pace) and give it a one-shot gesture.
       setBlocking: function (idx, dx, dz) {
@@ -626,7 +671,27 @@
       },
       // Called once per frame by the host's render loop: keeps
       // gestures playing and the idle sway alive.
-      update: function (now) { placeAll(now || performance.now()); },
+      update: function (now) {
+        var t = now || performance.now();
+        placeAll(t);
+        // Motes fade toward their target and, unless the audience
+        // prefers reduced motion, drift slowly upward, wrapping
+        // back to the boards — dust that never quite settles.
+        if (motes.visible) {
+          var fp = Math.min(1, (t - moteFadeStart) / 900);
+          moteMat.opacity = moteFadeFrom + (moteTarget - moteFadeFrom) * fp;
+          if (moteMat.opacity <= 0 && moteTarget === 0) motes.visible = false;
+          if (!MOTES_REDUCED && moteMat.opacity > 0) {
+            var arr = moteGeo.attributes.position.array;
+            for (var k = 0; k < moteCount; k++) {
+              var rise = ((t / 1000) * (0.12 + (k % 5) * 0.03) + (k % 7) * 1.3) % 8;
+              arr[k * 3] = moteBase[k * 3] + Math.sin(t / 1900 + k * 1.7) * 0.35;
+              arr[k * 3 + 1] = 0.4 + ((moteBase[k * 3 + 1] - 0.4 + rise) % 8);
+            }
+            moteGeo.attributes.position.needsUpdate = true;
+          }
+        }
+      },
       debugFigures: function () {
         return figures.map(function (f) {
           return {
@@ -937,6 +1002,7 @@
         bravoOn = !!on;
         bravo.style.opacity = on ? "1" : "0";
         bravo.style.transform = on ? "scale(1)" : "scale(.7)";
+        if (stage.setMotes) { try { stage.setMotes(!!on); } catch (e) {} }
         if (on) retarget("wide", allIdxs(), 0.55); // the finale frames the whole company, briskly
       },
       debug: function () {
@@ -966,6 +1032,7 @@
           camTarget: { x: r2(camLook.x), y: r2(camLook.y), z: r2(camLook.z) },
           camGoal: { x: r2(goalLook.x), y: r2(goalLook.y), z: r2(goalLook.z) },
           spread: stage.getSpread ? stage.getSpread() : null,
+          motes: stage.debugMotes ? stage.debugMotes() : null,
           screen: screen,
           closed: closed
         };

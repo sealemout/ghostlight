@@ -135,22 +135,57 @@
   .dirpal{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:9px 0}
   .dirpal button.sel{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
   .spotlight{
-    position:absolute; top:-10px; width:190px; height:300px; margin-left:-95px;
-    background:radial-gradient(ellipse 90px 150px at 50% 42%, rgba(255,236,180,.5), rgba(255,236,180,.12) 55%, transparent 72%);
-    opacity:0; transition:opacity .4s ease, left .45s ease; pointer-events:none; z-index:3;
+    position:absolute; top:-14px; width:230px; height:320px; margin-left:-115px;
+    background:radial-gradient(ellipse 110px 165px at 50% 42%, rgba(255,238,196,.46), rgba(255,232,175,.16) 48%, rgba(255,228,160,.05) 66%, transparent 78%);
+    filter:blur(2px);
+    opacity:0; transition:opacity .5s ease, left .45s ease; pointer-events:none; z-index:3;
   }
   .spotlight.on{opacity:1}
   .housedim{position:absolute; inset:0; background:#05030a; opacity:0; transition:opacity .8s ease; pointer-events:none; z-index:2}
   .housedim.on{opacity:.45}
+  /* House ambience: a warm vignette that makes the room feel
+     occupied — lamplight at the edges, never over the cast. */
+  .houseambience{position:absolute; inset:0; pointer-events:none; z-index:1;
+    background:
+      radial-gradient(ellipse 120% 90% at 50% 38%, transparent 52%, rgba(26,10,4,.30) 100%),
+      linear-gradient(180deg, rgba(255,190,90,.05), transparent 22%, transparent 78%, rgba(255,170,70,.06))}
+  /* Footlights: a row of warm bulbs along the stage lip with a
+     soft wash pooling on the boards. The flicker is barely
+     there — a candle's worth, not a neon sign's. */
+  .footlights{position:absolute; left:0; right:0; bottom:26px; height:34px; pointer-events:none; z-index:4;
+    background:
+      radial-gradient(circle 5px at 8px 22px, rgba(255,232,160,.95) 0 3px, rgba(255,190,90,.35) 5px, transparent 8px),
+      linear-gradient(0deg, rgba(255,180,80,.14), transparent 70%);
+    background-size:56px 34px, 100% 100%; background-repeat:repeat-x, no-repeat;
+    filter:drop-shadow(0 -2px 9px rgba(255,180,80,.35));
+    animation:footFlicker 4.2s ease-in-out infinite}
+  @keyframes footFlicker{0%,100%{opacity:.92}38%{opacity:1}62%{opacity:.95}78%{opacity:.99}}
+  /* Light motes for the Bravo moment: dust in the spotlight,
+     drifting up and away while the cast bows. Spawned by JS
+     (showBravoMotes) only for the finale, and never under
+     reduced-motion. */
+  .motes{position:absolute; inset:0; pointer-events:none; z-index:7; overflow:hidden}
+  .mote{position:absolute; bottom:36px; border-radius:50%;
+    background:radial-gradient(circle, rgba(255,240,200,.95), rgba(255,205,110,.35) 60%, transparent 72%);
+    animation:moteDrift linear forwards}
+  @keyframes moteDrift{
+    0%{transform:translate(0,0); opacity:0}
+    12%{opacity:.9}
+    70%{opacity:.55}
+    100%{transform:translate(var(--mx,14px),-190px); opacity:0}}
   .curtain{position:absolute; top:0; bottom:0; width:52%; z-index:8; transition:transform 1.15s ease-in-out; pointer-events:none;
-    background:repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
+    background:
+      linear-gradient(100deg, transparent 26%, rgba(255,216,160,.10) 44%, rgba(255,216,160,.03) 58%, transparent 72%),
+      repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
     box-shadow:inset 0 -30px 40px rgba(0,0,0,.45)}
   .curtain.left{left:0; border-right:6px solid #d9a441}
   .curtain.right{right:0; border-left:6px solid #d9a441}
   .curtain.left.open{transform:translateX(-92%)}
   .curtain.right.open{transform:translateX(92%)}
   .valance{position:absolute; top:0; left:0; right:0; height:34px; z-index:9; pointer-events:none;
-    background:repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
+    background:
+      linear-gradient(100deg, transparent 26%, rgba(255,216,160,.10) 44%, rgba(255,216,160,.03) 58%, transparent 72%),
+      repeating-linear-gradient(90deg, #7c1d2c 0 16px, #9c2739 16px 30px, #6d1826 30px 44px);
     border-bottom:5px solid #d9a441; border-radius:0 0 50% 50%/0 0 12px 12px}
   .captionbar{
     position:absolute; left:10px; right:10px; bottom:8px; z-index:10; text-align:center;
@@ -239,6 +274,8 @@
   @media (prefers-reduced-motion: reduce){
     .curtain, .actor, .actor svg, .bravobanner{transition:none !important}
     .actor svg{animation:none !important}
+    .footlights{animation:none !important}
+    .mote{display:none !important}
   }
 </style>
 </head>
@@ -312,9 +349,12 @@
     <div class="stageframe">
       <div class="stage" id="stage">
         <div class="backdrop" id="backdrop"></div>
+        <div class="houseambience" id="houseAmbience"></div>
         <div class="housedim" id="houseDim"></div>
         <div class="actors" id="actors"></div>
+        <div class="footlights" id="footlights"></div>
         <div class="spotlight" id="spotlight"></div>
+        <div class="motes" id="motes"></div>
         <div class="curtain left" id="curtainL"></div>
         <div class="curtain right" id="curtainR"></div>
         <div class="valance" id="valance"></div>
@@ -1468,6 +1508,38 @@ function applause() {
     src.start(t); src.stop(t + 0.12);
   }
 }
+/* Bravo motes: a soft drift of dust motes in the footlight glow
+   while the cast bows. Pure decoration, spawned fresh for each
+   finale and swept away with the stage effects; reduced-motion
+   audiences never see them move (the CSS hides them outright). */
+function prefersReducedMotion() {
+  return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+let moteTimer = 0;
+function showBravoMotes() {
+  const box = $("motes");
+  if (!box || prefersReducedMotion()) return;
+  box.innerHTML = "";
+  for (let i = 0; i < 26; i++) {
+    const m = document.createElement("span");
+    m.className = "mote";
+    const size = 3 + Math.random() * 4;
+    m.style.width = size + "px";
+    m.style.height = size + "px";
+    m.style.left = (4 + Math.random() * 92) + "%";
+    m.style.setProperty("--mx", (Math.random() * 56 - 28).toFixed(0) + "px");
+    m.style.animationDuration = (2.6 + Math.random() * 1.8).toFixed(2) + "s";
+    m.style.animationDelay = (Math.random() * 0.9).toFixed(2) + "s";
+    box.appendChild(m);
+  }
+  clearTimeout(moteTimer);
+  moteTimer = setTimeout(function () { box.innerHTML = ""; }, 5600);
+}
+function clearBravoMotes() {
+  const box = $("motes");
+  if (box) box.innerHTML = "";
+  clearTimeout(moteTimer);
+}
 function setCaption(html) {
   state.currentCaption = html || "";
   const c = $("caption");
@@ -1492,6 +1564,7 @@ function clearStageFx() {
   $("spotlight").classList.remove("on");
   $("houseDim").classList.remove("on");
   $("bravo").classList.remove("on");
+  clearBravoMotes();
   if (state.view3d) { state.view3d.clearSpeaking(); state.view3d.showBravo(false); }
   setCaption("");
 }
@@ -1780,6 +1853,7 @@ async function playScene(preView) {
       if (state.view3d) { state.view3d.tweenBow(1, 900); state.view3d.showBravo(true); }
       setCaption('<span class="who">The End</span> — “' + SCENE.title + '”');
       $("bravo").classList.add("on");
+      showBravoMotes();
       applause();
       await wait(3000);
     }

@@ -120,12 +120,12 @@
      a canvas — the show still goes on, on paper.
      ------------------------------------------------------------ */
   var PAPER_W = 2.05, PAPER_H = 3.28; // plane size: the 2D viewBox is 100x160
-  function paperSVGString(partKey, expr) {
+  function paperSVGString(partKey, expr, costumes) {
     try {
       var fn = (typeof window !== "undefined" && window.actorSVG) ||
                (typeof actorSVG === "function" ? actorSVG : null);
       if (!fn) return "";
-      var svg = fn(partKey, expr || "smile") || "";
+      var svg = ((costumes && costumes.length) ? fn(partKey, expr || "smile", costumes) : fn(partKey, expr || "smile")) || "";
       if (!svg || svg.indexOf("<svg") !== 0) return "";
       // An <img>-loaded SVG needs its own namespace + intrinsic size.
       return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="205" height="328" ');
@@ -152,8 +152,8 @@
     tex.userData = { loaded: true, paper: true, fallback: true };
     return tex;
   }
-  function paperTexture(THREE, partKey, color, expr) {
-    var svg = paperSVGString(partKey, expr);
+  function paperTexture(THREE, partKey, color, expr, costumes) {
+    var svg = paperSVGString(partKey, expr, costumes);
     if (!svg) return paperFallbackTexture(THREE, color);
     var img = new Image();
     var tex = new THREE.Texture(img);
@@ -172,6 +172,10 @@
     img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
     tex.needsUpdate = true;
     return tex;
+  }
+  function costumeListOf(f) {
+    var v = (f && f.userData && f.userData.costumes) || "";
+    return v ? v.split(",").filter(Boolean) : [];
   }
   function buildPaperFigure(THREE, partKey, color) {
     var g = new THREE.Group();
@@ -200,6 +204,7 @@
     g.userData.partKey = partKey || null;
     g.userData.partColor = color || null;
     g.userData.expr = "smile";
+    g.userData.costumes = "";
     g.userData.paper = true;
     return g;
   }
@@ -560,7 +565,25 @@
         if (f.userData.expr === e) return;
         f.userData.expr = e;
         var oldTex = f.userData.paperTex;
-        var tex = paperTexture(THREE, f.userData.partKey, f.userData.partColor, e);
+        var tex = paperTexture(THREE, f.userData.partKey, f.userData.partColor, e, costumeListOf(f));
+        f.userData.paperTex = tex;
+        if (f.userData.paperMat) { f.userData.paperMat.map = tex; f.userData.paperMat.needsUpdate = true; }
+        if (f.userData.mainMat && f.userData.mainMat !== f.userData.paperMat) { f.userData.mainMat.map = tex; f.userData.mainMat.needsUpdate = true; }
+        if (oldTex && oldTex.dispose) { try { oldTex.dispose(); } catch (err) {} }
+      },
+      // Wardrobe cues (D3): re-print this figure's paper wearing
+      // the given costume pieces — the same actorSVG artwork the
+      // Flat stage dresses in — keeping the figure's current face.
+      // The comma key skips no-change re-prints, like setExpression.
+      setCostume: function (idx, pieces) {
+        var f = figures[idx];
+        if (!f || !f.userData.paper) return;
+        var list = Array.isArray(pieces) ? pieces.slice() : [];
+        var key = list.join(",");
+        if ((f.userData.costumes || "") === key) return;
+        f.userData.costumes = key;
+        var oldTex = f.userData.paperTex;
+        var tex = paperTexture(THREE, f.userData.partKey, f.userData.partColor, f.userData.expr || "smile", list);
         f.userData.paperTex = tex;
         if (f.userData.paperMat) { f.userData.paperMat.map = tex; f.userData.paperMat.needsUpdate = true; }
         if (f.userData.mainMat && f.userData.mainMat !== f.userData.paperMat) { f.userData.mainMat.map = tex; f.userData.mainMat.needsUpdate = true; }
@@ -620,6 +643,7 @@
             paper: !!f.userData.paper,
             part: f.userData.partKey || null,
             expr: f.userData.expr || "smile",
+            costumes: f.userData.costumes || "",
             texLoaded: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.loaded),
             texFallback: !!(f.userData.paperTex && f.userData.paperTex.userData && f.userData.paperTex.userData.fallback),
             billboardYaw: f.userData.billboardYaw == null ? null : f.userData.billboardYaw,
@@ -925,6 +949,7 @@
       },
       playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
       setExpression: function (idx, expr) { if (stage.setExpression) stage.setExpression(idx, expr); },
+      setCostume: function (idx, pieces) { if (stage.setCostume) stage.setCostume(idx, pieces); },
       setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
         if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; caption._html = ""; return; }

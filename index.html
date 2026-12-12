@@ -166,6 +166,14 @@
   .dirchar .cmark{color:var(--gold); font-size:12px; font-weight:800}
   .dirpal{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:9px 0}
   .dirpal button.sel{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
+  /* Wardrobe trunk (D3): the armed piece glows, and while one is
+     armed (or being dragged) the cast can be tapped / dropped on —
+     the .actors row is pointer-events:none the rest of the time,
+     so ordinary stage taps still fall through exactly as before. */
+  .trunkpal button{cursor:grab}
+  .trunkpal button.armed{box-shadow:0 0 0 2px var(--gold) inset, 0 0 10px rgba(255,207,110,.55); border-color:var(--gold)}
+  .actors.trunk-armed{pointer-events:auto}
+  .actors.trunk-armed .actor{cursor:pointer}
   /* Director's notes (P3): the director's own pencil marks —
      gold-dashed, warm, and plainly labeled, so they never get
      mistaken for a mentor's notes (those live in their own
@@ -1150,6 +1158,55 @@
       <p class="small">Faces are direction too: the face you pick for a character plays on
       that line, on the Flat and Deep stages alike. No face picked means the house
       face — the warm smile everyone starts with.</p>
+      <div class="dirpal trunkpal" id="dirTrunk">
+        <span class="small" style="font-weight:700">🧳 Wardrobe trunk:</span>
+        <button class="small" type="button" data-piece="chefhat" draggable="true">👨‍🍳 Chef's hat</button>
+        <button class="small" type="button" data-piece="crown" draggable="true">👑 Crown</button>
+        <button class="small" type="button" data-piece="wizardhat" draggable="true">🧙 Wizard hat</button>
+        <button class="small" type="button" data-piece="piratehat" draggable="true">☠️ Pirate hat</button>
+        <button class="small" type="button" data-piece="flowercrown" draggable="true">🌸 Flower crown</button>
+        <button class="small" type="button" data-piece="halo" draggable="true">😇 Halo</button>
+        <button class="small" type="button" data-piece="glasses" draggable="true">👓 Glasses</button>
+        <button class="small" type="button" data-piece="bowtie" draggable="true">🎀 Bow tie</button>
+        <button class="small" type="button" data-piece="cape" draggable="true">🦸 Cape</button>
+        <button class="small" type="button" data-piece="scarf" draggable="true">🧣 Scarf</button>
+        <button class="small" type="button" data-piece="medal" draggable="true">🏅 Medal</button>
+        <button class="small" type="button" data-piece="starwand" draggable="true">🪄 Star wand</button>
+        <button class="small" type="button" data-piece="moonpendant" draggable="true">🌙 Moon pendant</button>
+        <button class="small" type="button" data-piece="sunpendant" draggable="true">☀️ Sun pendant</button>
+        <button class="small" type="button" data-piece="headphones" draggable="true">🎧 Headphones</button>
+        <button class="small" type="button" data-piece="mustache" draggable="true">🥸 Mustache</button>
+      </div>
+      <p class="small">The trunk dresses the whole show: tap a piece to pick it up, then tap a
+      character — on the stage above or in the character row — to put it on them (tap again to
+      take it off; on a desktop you can drag a piece onto a character instead). What a character
+      wears from the trunk is their costume for the whole show.</p>
+      <div class="row">
+        <button class="small ghost" type="button" id="dirBareBtn">Back to bare stage clothes</button>
+      </div>
+      <div class="dirpal" id="dirCostumes">
+        <span class="small" style="font-weight:700">Costume on this line:</span>
+        <button class="small" type="button" data-cpiece="chefhat">👨‍🍳 Chef's hat</button>
+        <button class="small" type="button" data-cpiece="crown">👑 Crown</button>
+        <button class="small" type="button" data-cpiece="wizardhat">🧙 Wizard hat</button>
+        <button class="small" type="button" data-cpiece="piratehat">☠️ Pirate hat</button>
+        <button class="small" type="button" data-cpiece="flowercrown">🌸 Flower crown</button>
+        <button class="small" type="button" data-cpiece="halo">😇 Halo</button>
+        <button class="small" type="button" data-cpiece="glasses">👓 Glasses</button>
+        <button class="small" type="button" data-cpiece="bowtie">🎀 Bow tie</button>
+        <button class="small" type="button" data-cpiece="cape">🦸 Cape</button>
+        <button class="small" type="button" data-cpiece="scarf">🧣 Scarf</button>
+        <button class="small" type="button" data-cpiece="medal">🏅 Medal</button>
+        <button class="small" type="button" data-cpiece="starwand">🪄 Star wand</button>
+        <button class="small" type="button" data-cpiece="moonpendant">🌙 Moon pendant</button>
+        <button class="small" type="button" data-cpiece="sunpendant">☀️ Sun pendant</button>
+        <button class="small" type="button" data-cpiece="headphones">🎧 Headphones</button>
+        <button class="small" type="button" data-cpiece="mustache">🥸 Mustache</button>
+        <button class="small ghost" type="button" id="dirCostumeHouse">⌂ House costume</button>
+      </div>
+      <p class="small">Costume cues dress a single line: a piece can come on just for this line,
+      or a trunk piece can come off for it — “at line 7, the crown comes off.” ⌂ House costume
+      clears this line's costume cue, back to whatever the trunk says.</p>
       <div class="dirpal">
         <span class="small" style="font-weight:700">Nudge:</span>
         <button class="small" type="button" data-nudge="left">◀ Left</button>
@@ -1694,6 +1751,7 @@ const state = {
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
   dirPart: null,            // the character selected in the director
+  trunkPiece: null,         // D3: the wardrobe piece currently picked up in the Director
   // Rehearsal playback (P2): "full" | "solo" | "duet". The focus
   // and partner stay null while they are automatic (the part this
   // device recorded most, and its most-recorded partner); picking
@@ -2446,10 +2504,144 @@ function cueOverride(i, part) {
   const l = state.cues.lines[String(i)];
   return (l && l[part]) || null;
 }
+
+/* ---------------- Wardrobe trunk (D3) ----------------
+   Costume customization as another kind of Director cue. The
+   trunk holds sixteen flat paper pieces in the house style,
+   each snapping to an anchor on a figure (head, shoulders,
+   chest, hand). Two layers, both stored in this same cues
+   payload — no schema change:
+   (a) a BASE costume per part for the whole show:
+       cues.costumes = { part: [pieceIds] };
+   (b) COSTUME CUES on the timeline: a line's cue entry gains an
+       optional `w: { on: [ids], off: [ids] }`, relative to the
+       base — a piece can appear, or come off, at a chosen line
+       ("at line 7, the crown comes off"). The effective costume
+       for a line is base − off + on. Only known parts and known
+       pieces are ever stored, deduped; a `w` is stored only when
+       it is non-empty. */
+const COSTUME_PIECES = [
+  { id: "chefhat", label: "Chef's hat", anchor: "head" },
+  { id: "crown", label: "Crown", anchor: "head" },
+  { id: "wizardhat", label: "Wizard hat", anchor: "head" },
+  { id: "piratehat", label: "Pirate hat", anchor: "head" },
+  { id: "flowercrown", label: "Flower crown", anchor: "head" },
+  { id: "halo", label: "Halo", anchor: "head" },
+  { id: "glasses", label: "Glasses", anchor: "head" },
+  { id: "bowtie", label: "Bow tie", anchor: "chest" },
+  { id: "cape", label: "Cape", anchor: "shoulders" },
+  { id: "scarf", label: "Scarf", anchor: "shoulders" },
+  { id: "medal", label: "Medal", anchor: "chest" },
+  { id: "starwand", label: "Star wand", anchor: "hand" },
+  { id: "moonpendant", label: "Moon pendant", anchor: "chest" },
+  { id: "sunpendant", label: "Sun pendant", anchor: "chest" },
+  { id: "headphones", label: "Headphones", anchor: "head" },
+  { id: "mustache", label: "Mustache", anchor: "head" }
+];
+const COSTUME_IDS = COSTUME_PIECES.map(function (p) { return p.id; });
+function costumeLabel(id) {
+  const p = COSTUME_PIECES.find(function (x) { return x.id === id; });
+  return p ? p.label : String(id || "");
+}
+function sanitizeCostumeList(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  v.forEach(function (id) {
+    if (COSTUME_IDS.indexOf(id) >= 0 && out.indexOf(id) < 0) out.push(id);
+  });
+  return out;
+}
+function sanitizeCostumesMap(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const out = {};
+  Object.keys(raw).forEach(function (part) {
+    if (!PARTS[part]) return;
+    const l = sanitizeCostumeList(raw[part]);
+    if (l.length) out[part] = l;
+  });
+  return Object.keys(out).length ? out : null;
+}
+function sanitizeCostumeCue(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const off = sanitizeCostumeList(raw.off);
+  const on = sanitizeCostumeList(raw.on).filter(function (id) { return off.indexOf(id) < 0; });
+  if (!on.length && !off.length) return null;
+  const out = {};
+  if (on.length) out.on = on;
+  if (off.length) out.off = off;
+  return out;
+}
+function baseCostume(part) {
+  if (!state.cues || !state.cues.costumes) return [];
+  return sanitizeCostumeList(state.cues.costumes[part]);
+}
+function costumeCue(i, part) {
+  const o = cueOverride(i, part);
+  return (o && o.w) ? sanitizeCostumeCue(o.w) : null;
+}
+function effectiveCostume(i, part) {
+  let list = baseCostume(part);
+  const w = costumeCue(i, part);
+  if (w) {
+    if (w.off) list = list.filter(function (id) { return w.off.indexOf(id) < 0; });
+    if (w.on) w.on.forEach(function (id) { if (list.indexOf(id) < 0) list.push(id); });
+  }
+  return list;
+}
+function toggleBaseCostume(part, id) {
+  if (!PARTS[part] || COSTUME_IDS.indexOf(id) < 0) return;
+  if (!state.cues) state.cues = emptyCueDoc();
+  const cur = baseCostume(part);
+  const ix = cur.indexOf(id);
+  if (ix >= 0) cur.splice(ix, 1); else cur.push(id);
+  if (!state.cues.costumes || typeof state.cues.costumes !== "object") state.cues.costumes = {};
+  if (cur.length) state.cues.costumes[part] = cur; else delete state.cues.costumes[part];
+  if (!Object.keys(state.cues.costumes).length) delete state.cues.costumes;
+  saveCues();
+}
+function clearBaseCostume(part) {
+  if (!PARTS[part]) return;
+  if (!state.cues) state.cues = emptyCueDoc();
+  if (state.cues.costumes && typeof state.cues.costumes === "object") {
+    delete state.cues.costumes[part];
+    if (!Object.keys(state.cues.costumes).length) delete state.cues.costumes;
+  }
+  saveCues();
+}
+/* One tap on the per-line costume palette walks the four states:
+   in the base and worn here -> take it off for this line (off);
+   off for this line -> wear it again (clear off); not in the
+   base and not cued on -> bring it on for this line (on); cued
+   on -> clear the cue (on removed). */
+function toggleLineCostume(i, part, id) {
+  if (!PARTS[part] || COSTUME_IDS.indexOf(id) < 0) return;
+  const base = baseCostume(part);
+  const w0 = costumeCue(i, part);
+  let on = w0 && w0.on ? w0.on.slice() : [];
+  let off = w0 && w0.off ? w0.off.slice() : [];
+  const inBase = base.indexOf(id) >= 0, inOn = on.indexOf(id) >= 0, inOff = off.indexOf(id) >= 0;
+  if (inBase && !inOff) { off.push(id); on = on.filter(function (x) { return x !== id; }); }
+  else if (inOff) { off = off.filter(function (x) { return x !== id; }); }
+  else if (!inBase && !inOn) { on.push(id); }
+  else if (inOn) { on = on.filter(function (x) { return x !== id; }); }
+  const w = {};
+  if (on.length) w.on = on;
+  if (off.length) w.off = off;
+  setCue(i, part, { w: Object.keys(w).length ? w : null });
+}
+function clearLineCostume(i, part) { setCue(i, part, { w: null }); }
+function hasCostumes() {
+  if (state.cues && sanitizeCostumesMap(state.cues.costumes)) return true;
+  if (!state.cues || !state.cues.lines) return false;
+  return Object.keys(state.cues.lines).some(function (k) {
+    const l = state.cues.lines[k];
+    return l && Object.keys(l).some(function (p) { return !!(l[p] && l[p].w); });
+  });
+}
 function cueFor(i, part) {
   const o = cueOverride(i, part);
-  if (o) return { g: o.g === "none" ? null : o.g, dx: o.dx || 0, dz: o.dz || 0, e: exprNorm(o.e), custom: true };
-  return { g: defaultGestureFor(i, part), dx: 0, dz: 0, e: "smile", custom: false };
+  if (o) return { g: o.g === "none" ? null : o.g, dx: o.dx || 0, dz: o.dz || 0, e: exprNorm(o.e), custom: true, costume: effectiveCostume(i, part) };
+  return { g: defaultGestureFor(i, part), dx: 0, dz: 0, e: "smile", custom: false, costume: effectiveCostume(i, part) };
 }
 function hasExpressionCues() {
   if (!state.cues || !state.cues.lines) return false;
@@ -2722,6 +2914,39 @@ window.__glExpr = function () {
   });
   return { list: EXPRESSIONS.slice(), labels: Object.assign({}, EXPRESSION_LABELS), cues: cues, faces: faces, svgs: svgs };
 };
+window.__glWardrobe = function () {
+  const base = {}, cues = {}, stage = {}, svgs = {}, eff0 = {};
+  PART_ORDER.forEach(function (p) {
+    const l = baseCostume(p);
+    if (l.length) base[p] = l;
+    const el = $("actor-" + p);
+    stage[p] = el ? (el.getAttribute("data-costume") || "") : "";
+    const svg = el ? el.querySelector("svg") : null;
+    svgs[p] = svg ? svg.innerHTML.length : 0;
+    eff0[p] = effectiveCostume(0, p);
+  });
+  if (state.cues && state.cues.lines) {
+    Object.keys(state.cues.lines).forEach(function (k) {
+      const l = state.cues.lines[k];
+      Object.keys(l || {}).forEach(function (p) {
+        if (l[p] && l[p].w) {
+          (cues[k] = cues[k] || {})[p] = {
+            on: (l[p].w.on || []).slice(), off: (l[p].w.off || []).slice()
+          };
+        }
+      });
+    });
+  }
+  return {
+    pieces: COSTUME_PIECES.map(function (p) { return { id: p.id, label: p.label, anchor: p.anchor }; }),
+    base: base, cues: cues, stage: stage, svgs: svgs, armed: state.trunkPiece || null,
+    effective: function (i) {
+      const m = {};
+      PART_ORDER.forEach(function (p) { m[p] = effectiveCostume(i, p); });
+      return m;
+    }
+  };
+};
 window.__glDirNotes = function () {
   const lines = {};
   SCENE.lines.forEach(function (_l, i) { const t = lineDirNote(i); if (t) lines[String(i)] = t; });
@@ -2769,6 +2994,8 @@ function sanitizeCueDoc(doc) {
   if (lb) out.linesBy = lb;
   const dn = sanitizeDirNotes(doc.notes);
   if (dn) out.notes = dn;
+  const cm = sanitizeCostumesMap(doc.costumes);
+  if (cm) out.costumes = cm;
   if (!doc.lines || typeof doc.lines !== "object") return out;
   Object.keys(doc.lines).forEach(function (k) {
     const i = parseInt(k, 10);
@@ -2787,6 +3014,8 @@ function sanitizeCueDoc(doc) {
       };
       const e = exprNorm(c.e);
       if (c.e && e !== "smile") cueEntry.e = e; // D2: only a picked face is stored
+      const w = sanitizeCostumeCue(c.w);
+      if (w) cueEntry.w = w; // D3: a costume cue rides the same entry
       out.lines[String(i)][part] = cueEntry;
     });
   });
@@ -2795,14 +3024,16 @@ function sanitizeCueDoc(doc) {
 function setCue(i, part, patch) {
   if (!state.cues) state.cues = emptyCueDoc();
   const cur = cueOverride(i, part);
-  const base = cur ? { g: cur.g, dx: cur.dx || 0, dz: cur.dz || 0, e: exprNorm(cur.e) }
-                   : { g: defaultGestureFor(i, part) || "none", dx: 0, dz: 0, e: "smile" };
+  const base = cur ? { g: cur.g, dx: cur.dx || 0, dz: cur.dz || 0, e: exprNorm(cur.e), w: sanitizeCostumeCue(cur.w) }
+                   : { g: defaultGestureFor(i, part) || "none", dx: 0, dz: 0, e: "smile", w: null };
   const next = Object.assign({}, base, patch);
   next.dx = Math.max(-CUE_DX_MAX, Math.min(CUE_DX_MAX, next.dx | 0));
   next.dz = Math.max(-CUE_DZ_MAX, Math.min(CUE_DZ_MAX, next.dz | 0));
   next.e = exprNorm(next.e);
+  next.w = sanitizeCostumeCue(next.w);
   const stored = { g: next.g, dx: next.dx, dz: next.dz };
   if (next.e !== "smile") stored.e = next.e; // the house face needs no ink
+  if (next.w) stored.w = next.w; // D3: an empty costume cue needs no ink either
   const key = String(i);
   if (!state.cues.lines[key]) state.cues.lines[key] = {};
   state.cues.lines[key][part] = stored;
@@ -2899,12 +3130,17 @@ async function resetAllCues() {
   const keepGazette = state.cues && state.cues.gazette ? state.cues.gazette : null;
   const keepLinesBy = state.cues ? cleanLinesBy(state.cues.linesBy) : "";
   const keepNotes = state.cues ? sanitizeDirNotes(state.cues.notes) : null;
+  // D3: the wardrobe is the cast's own clothes, not blocking —
+  // resetting the house blocking keeps every base costume (the
+  // line costume cues, being cues, clear with the rest).
+  const keepCostumes = state.cues ? sanitizeCostumesMap(state.cues.costumes) : null;
   state.cues = emptyCueDoc();
   if (keepCast) state.cues.cast = keepCast;
   if (keepGazette) state.cues.gazette = keepGazette;
   if (keepLinesBy) state.cues.linesBy = keepLinesBy;
   if (keepNotes) state.cues.notes = keepNotes;
-  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes;
+  if (keepCostumes) state.cues.costumes = keepCostumes;
+  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes || keepCostumes;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -3022,11 +3258,52 @@ function owlFace(expr, smileStr) {
     '<circle cx="44.2" cy="26.6" r="1.1" fill="#ffffff"/><circle cx="58.2" cy="26.6" r="1.1" fill="#ffffff"/>' + beak;
   return smileStr;
 }
-function actorSVG(part, expression) {
+
+/* ---------------- Wardrobe pieces (D3) ----------------
+   Sixteen flat paper costume pieces in the house style, drawn
+   in the figures' own 100x160 coordinate space (head ~cy26-30,
+   neck/shoulders ~y44, chest ~y60-90, hand ~x84,y70) and wrapped
+   in a <g data-piece="..."> so a dressed figure can be probed.
+   The cape is the one piece that goes BEHIND the figure;
+   actorSVG slips it in right after the opening <svg> tag and
+   appends every other piece before </svg>. With no costumes,
+   actorSVG returns exactly the artwork it always did. */
+function costumePieceSVG(id) {
+  switch (id) {
+    case "chefhat": return '<g data-piece="chefhat"><rect x="32" y="0" width="36" height="14" rx="7" fill="#fdfcf6"/><rect x="30" y="12" width="40" height="7" rx="3" fill="#f0ead8"/></g>';
+    case "crown": return '<g data-piece="crown"><path d="M34 15 L38 4 L45 11 L50 2 L55 11 L62 4 L66 15 Z" fill="#ffcf6e" stroke="#b8860b" stroke-width="1.5" stroke-linejoin="round"/><rect x="34" y="14" width="32" height="4.5" fill="#d9a441"/><circle cx="50" cy="11.5" r="1.8" fill="#b03047"/></g>';
+    case "wizardhat": return '<g data-piece="wizardhat"><path d="M50 0 L63 20 L37 20 Z" fill="#44548a"/><ellipse cx="50" cy="20.5" rx="19" ry="3.6" fill="#2c3550"/><path d="M46.5 7 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1z" fill="#ffeeb0"/></g>';
+    case "piratehat": return '<g data-piece="piratehat"><path d="M27 19 Q50 1 73 19 Q50 12 27 19 Z" fill="#2b2b33"/><circle cx="50" cy="9.5" r="3" fill="#fdf6e0"/><path d="M46.5 16 l7 4 M53.5 16 l-7 4" stroke="#fdf6e0" stroke-width="1.5" stroke-linecap="round"/></g>';
+    case "flowercrown": return '<g data-piece="flowercrown"><path d="M35 15 Q50 7 65 15" stroke="#1f7a44" stroke-width="2" fill="none"/><circle cx="36" cy="13.5" r="3" fill="#ff9ff3"/><circle cx="43" cy="10.5" r="3" fill="#ffdf6e"/><circle cx="50" cy="9.5" r="3.2" fill="#fdf6e0"/><circle cx="57" cy="10.5" r="3" fill="#ff9ff3"/><circle cx="64" cy="13.5" r="3" fill="#ffdf6e"/><circle cx="50" cy="9.5" r="1.2" fill="#f0a832"/></g>';
+    case "halo": return '<g data-piece="halo"><ellipse cx="50" cy="5.5" rx="13" ry="3.6" fill="none" stroke="#ffcf6e" stroke-width="2.6"/></g>';
+    case "glasses": return '<g data-piece="glasses"><circle cx="44.5" cy="26.5" r="5" fill="none" stroke="#241631" stroke-width="1.7"/><circle cx="55.5" cy="26.5" r="5" fill="none" stroke="#241631" stroke-width="1.7"/><path d="M49.5 25.5 H50.5 M39.5 25 L34 22 M60.5 25 L66 22" stroke="#241631" stroke-width="1.7" fill="none" stroke-linecap="round"/></g>';
+    case "bowtie": return '<g data-piece="bowtie"><path d="M41 46 L50 50.5 L41 55 Z M59 46 L50 50.5 L59 55 Z" fill="#d21f3c"/><circle cx="50" cy="50.5" r="2.5" fill="#8e2434"/></g>';
+    case "cape": return '<g data-piece="cape"><path d="M33 40 Q50 49 67 40 L75 140 Q50 129 25 140 Z" fill="#b03047" opacity=".94"/><path d="M33 40 Q50 49 67 40 L69 53 Q50 61 31 53 Z" fill="#8e2434"/></g>';
+    case "scarf": return '<g data-piece="scarf"><path d="M36 42.5 Q50 50.5 64 42.5 L64 49.5 Q50 57.5 36 49.5 Z" fill="#1f7a44"/><rect x="57" y="47" width="7.5" height="21" rx="3" fill="#1f7a44"/><path d="M57.5 62 h6.5" stroke="#ffcf6e" stroke-width="2"/></g>';
+    case "medal": return '<g data-piece="medal"><path d="M43.5 45 L50 59 L56.5 45 L60.5 45 L52.5 65 L47.5 65 L39.5 45 Z" fill="#b03047"/><circle cx="50" cy="71" r="6" fill="#ffcf6e" stroke="#b8860b" stroke-width="1.8"/><path d="M47.6 68.6 l.7 1.7 1.7.7 -1.7.7 -.7 1.7 -.7 -1.7 -1.7 -.7 1.7 -.7z" fill="#ffffff" opacity=".85"/></g>';
+    case "starwand": return '<g data-piece="starwand"><path d="M83 85 L93.5 61" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><path d="M94.5 48.5 l2.1 5.6 5.6 2.1 -5.6 2.1 -2.1 5.6 -2.1 -5.6 -5.6 -2.1 5.6 -2.1z" fill="#ffdf6e" stroke="#d9a441" stroke-width="1.2" stroke-linejoin="round"/></g>';
+    case "moonpendant": return '<g data-piece="moonpendant"><path d="M42 45 Q50 55 58 45" stroke="#8d7ba8" stroke-width="1.6" fill="none"/><path fill-rule="evenodd" fill="#ffe9a8" d="M50 57 a6.5 6.5 0 1 0 0 13 a6.5 6.5 0 1 0 0 -13 M52.7 59.7 a4.7 4.7 0 1 0 0 9.4 a4.7 4.7 0 1 0 0 -9.4"/></g>';
+    case "sunpendant": return '<g data-piece="sunpendant"><path d="M42 45 Q50 55 58 45" stroke="#8d7ba8" stroke-width="1.6" fill="none"/><circle cx="50" cy="64" r="5.2" fill="#ffd76e" stroke="#d9a441" stroke-width="1.4"/><path d="M50 55.5 v3 M50 69.5 v3 M41.5 64 h3 M55.5 64 h3 M44 58 l2 2 M54 68 l2 2 M56 58 l-2 2 M46 68 l-2 2" stroke="#f0a832" stroke-width="1.7" stroke-linecap="round"/></g>';
+    case "headphones": return '<g data-piece="headphones"><path d="M34.5 29 Q34.5 10 50 10 Q65.5 10 65.5 29" fill="none" stroke="#2b2b33" stroke-width="4"/><rect x="30" y="24" width="7.5" height="12.5" rx="3.2" fill="#b03047"/><rect x="62.5" y="24" width="7.5" height="12.5" rx="3.2" fill="#b03047"/></g>';
+    case "mustache": return '<g data-piece="mustache"><path d="M50 36.5 Q43 32.5 37 35.5 Q41 40.5 50 39.5 Q59 40.5 63 35.5 Q57 32.5 50 36.5 Z" fill="#3a2a1a"/></g>';
+  }
+  return "";
+}
+function actorSVG(part, expression, costumes) {
   const e = exprNorm(expression);
   const svg = actorSVGFace(part, e);
   if (!svg) return svg;
-  return svg.replace("<svg ", '<svg data-expr="' + e + '" ');
+  let out = svg.replace("<svg ", '<svg data-expr="' + e + '" ');
+  const list = sanitizeCostumeList(costumes);
+  if (!list.length) return out; // bare stage clothes: the artwork is untouched
+  const behind = list.filter(function (id) { return id === "cape"; }).map(costumePieceSVG).join("");
+  const front = list.filter(function (id) { return id !== "cape"; }).map(costumePieceSVG).join("");
+  if (behind) {
+    const ix = out.indexOf(">");
+    out = out.slice(0, ix + 1) + behind + out.slice(ix + 1);
+  }
+  if (front) out = out.replace("</svg>", front + "</svg>");
+  return out;
 }
 function actorSVGFace(part, expr) {
   const skin = "#f2c79b", ink = "#241631";
@@ -3358,6 +3635,7 @@ function backdropSVG(kind) {
 /* ---------------- Rendering ---------------- */
 function renderStage() {
   $("backdrop").innerHTML = backdropSVG(state.stage);
+  $("actors").classList.toggle("trunk-armed", !!state.trunkPiece);
   const withCurtains = !!(STAGES[state.stage] && STAGES[state.stage].curtains);
   $("curtainL").style.display = withCurtains ? "" : "none";
   $("curtainR").style.display = withCurtains ? "" : "none";
@@ -3369,9 +3647,26 @@ function renderStage() {
     d.className = "actor";
     d.id = "actor-" + part;
     d.setAttribute("data-expr", "smile");
+    // D3: the company takes the stage wearing its base costumes.
+    const base = baseCostume(part);
+    d.setAttribute("data-costume", base.join(","));
     // No inline left: the .actors flex row lays the company out
     // evenly, so the cast fits any stage width by construction.
-    d.innerHTML = actorSVG(part) + '<span class="aname">' + PARTS[part].name + "</span>";
+    d.innerHTML = actorSVG(part, "smile", base) + '<span class="aname">' + PARTS[part].name + "</span>";
+    // D3: with a trunk piece picked up, tapping this actor dresses
+    // (or undresses) them; a dropped piece does the same.
+    d.addEventListener("click", function () {
+      if (!state.trunkPiece) return;
+      toggleBaseCostume(part, state.trunkPiece);
+      renderDirector();
+    });
+    d.addEventListener("dragover", function (ev) { ev.preventDefault(); });
+    d.addEventListener("drop", function (ev) {
+      ev.preventDefault();
+      let id = "";
+      try { id = ev.dataTransfer.getData("text/plain"); } catch (err) {}
+      if (id && COSTUME_IDS.indexOf(id) >= 0) { toggleBaseCostume(part, id); renderDirector(); }
+    });
     box.appendChild(d);
   });
 }
@@ -3475,7 +3770,8 @@ function renderPlaybill() {
       '<span class="pb-costume">— ' + PARTS[part].costume + "</span>" +
       (state.myPart === part ? ' <span class="pb-costume">(your part)</span>' : "") +
       '</span><span class="pb-status">' + status + "</span></div>" +
-      '<div class="pb-rowname" data-pb-name="' + part + '"></div>';
+      '<div class="pb-rowname" data-pb-name="' + part + '"></div>' +
+      '<span data-pb-wardrobe="' + part + '"></span>';
   });
   el.innerHTML =
     '<svg class="pb-bulb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="13" fill="#ffcf6e" stroke="#b8860b"/><rect x="29" y="38" width="6" height="13" rx="2" fill="#8a6d3b"/><rect x="19" y="51" width="26" height="4" rx="2" fill="#8a6d3b"/></svg>' +
@@ -3503,6 +3799,12 @@ function renderPlaybill() {
   el.querySelectorAll("[data-pb-name]").forEach(function (row) {
     const n = castName(row.getAttribute("data-pb-name"));
     if (n) row.textContent = "played by " + n;
+    else row.remove();
+  });
+  // D3: a dressed part keeps its signature piece in the program.
+  el.querySelectorAll("[data-pb-wardrobe]").forEach(function (row) {
+    const l = baseCostume(row.getAttribute("data-pb-wardrobe"));
+    if (l.length) row.textContent = "· wearing the " + costumeLabel(l[0]);
     else row.remove();
   });
   // A3: clip the saved Gazette rave to the program, as text.
@@ -5825,17 +6127,39 @@ function playGesture2D(part, name) {
     if (el.classList.contains("dim")) el.classList.add("idle"); // still resting
   }, 980);
 }
+function currentCostumeListOf(el) {
+  const v = el ? (el.getAttribute("data-costume") || "") : "";
+  return v ? v.split(",").filter(Boolean) : [];
+}
 function setActorFace2D(part, expr) {
   // Swap the figure's artwork for the same figure wearing the
   // cued face. The .actor element itself (its classes, position,
   // speaking scale) is untouched — only the drawing inside it
   // changes, exactly as a paper actor's face would be repainted.
+  // D3: the swap keeps whatever costume the figure is wearing.
   const el = $("actor-" + part);
   if (!el) return;
   const e = exprNorm(expr);
-  if ((el.getAttribute("data-expr") || "smile") === e && el.querySelector("svg")) return;
+  const costumes = currentCostumeListOf(el);
+  if ((el.getAttribute("data-expr") || "smile") === e && el.querySelector("svg")) {
+    const have = Array.from(el.querySelectorAll("[data-piece]")).map(function (g) { return g.getAttribute("data-piece"); }).sort().join(",");
+    if (have === costumes.slice().sort().join(",")) return;
+  }
   el.setAttribute("data-expr", e);
-  el.innerHTML = actorSVG(part, e) + '<span class="aname">' + PARTS[part].name + "</span>";
+  el.innerHTML = actorSVG(part, e, costumes) + '<span class="aname">' + PARTS[part].name + "</span>";
+}
+function setActorCostume2D(part, pieces) {
+  // D3: dress (or undress) the Flat figure, keeping its face.
+  const el = $("actor-" + part);
+  if (!el) return;
+  const list = sanitizeCostumeList(pieces);
+  if (currentCostumeListOf(el).join(",") === list.join(",") && el.querySelector("svg")) {
+    const have = Array.from(el.querySelectorAll("[data-piece]")).map(function (g) { return g.getAttribute("data-piece"); }).join(",");
+    if (have === list.join(",")) return;
+  }
+  el.setAttribute("data-costume", list.join(","));
+  el.innerHTML = actorSVG(part, el.getAttribute("data-expr") || "smile", list) +
+    '<span class="aname">' + PARTS[part].name + "</span>";
 }
 function applyLineCues(i) {
   const line = SCENE.lines[i];
@@ -5843,6 +6167,7 @@ function applyLineCues(i) {
     const cue = cueFor(i, part);
     setActorPos2D(part, cue.dx, cue.dz);
     setActorFace2D(part, cue.e);
+    setActorCostume2D(part, cue.costume);
     const el = $("actor-" + part);
     if (el) el.classList.toggle("idle", part !== line.part && !cue.g);
     if (state.view3d) {
@@ -5851,6 +6176,9 @@ function applyLineCues(i) {
       }
       if (state.view3d.setExpression) {
         try { state.view3d.setExpression(PART_ORDER.indexOf(part), cue.e); } catch (e) {}
+      }
+      if (state.view3d.setCostume) {
+        try { state.view3d.setCostume(PART_ORDER.indexOf(part), cue.costume); } catch (e) {}
       }
       if (cue.g && state.view3d.playGesture) {
         try { state.view3d.playGesture(PART_ORDER.indexOf(part), cue.g); } catch (e) {}
@@ -5871,12 +6199,17 @@ function playCues3D(i) {
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
     if (state.view3d.setExpression) { try { state.view3d.setExpression(PART_ORDER.indexOf(part), cue.e); } catch (e) {} }
+    if (state.view3d.setCostume) { try { state.view3d.setCostume(PART_ORDER.indexOf(part), cue.costume); } catch (e) {} }
     if (cue.g && state.view3d.playGesture) { try { state.view3d.playGesture(PART_ORDER.indexOf(part), cue.g); } catch (e) {} }
   });
 }
 function resetActorPoses() {
   PART_ORDER.forEach(function (part) {
     setActorFace2D(part, "smile"); // the company rests on the house face
+    setActorCostume2D(part, baseCostume(part)); // …wearing their trunk costumes
+    if (state.view3d && state.view3d.setCostume) {
+      try { state.view3d.setCostume(PART_ORDER.indexOf(part), baseCostume(part)); } catch (e) {}
+    }
     const el = $("actor-" + part);
     if (!el) return;
     el.style.translate = "";
@@ -6298,6 +6631,7 @@ function previewLineBlocking(i) {
     const cue = cueFor(i, part);
     setActorPos2D(part, cue.dx, cue.dz);
     setActorFace2D(part, cue.e);
+    setActorCostume2D(part, cue.costume);
   });
 }
 function renderDirector() {
@@ -6316,7 +6650,12 @@ function renderDirector() {
     b.className = "dirchar" + (state.dirPart === part ? " sel" : "");
     b.innerHTML = '<span class="cdot" style="background:' + PARTS[part].color + '"></span>' +
       PARTS[part].name + (cueOverride(i, part) ? ' <span class="cmark" title="Your direction on this line">✎</span>' : "");
-    b.addEventListener("click", function () { state.dirPart = part; renderDirector(); });
+    b.addEventListener("click", function () {
+      // D3: with a trunk piece picked up, tapping a character
+      // dresses them from here too (and still selects them).
+      if (state.trunkPiece) toggleBaseCostume(part, state.trunkPiece);
+      state.dirPart = part; renderDirector();
+    });
     box.appendChild(b);
   });
   const cue = cueFor(i, state.dirPart);
@@ -6326,6 +6665,21 @@ function renderDirector() {
   document.querySelectorAll("#dirExpressions [data-e]").forEach(function (b) {
     b.classList.toggle("sel", cue.e === b.getAttribute("data-e"));
   });
+  // D3 wardrobe: the trunk shows what the selected character
+  // wears for the whole show, and which piece is picked up; the
+  // line palette shows what they effectively wear on this line.
+  const dirBase = baseCostume(state.dirPart);
+  document.querySelectorAll("#dirTrunk [data-piece]").forEach(function (b) {
+    const id = b.getAttribute("data-piece");
+    b.classList.toggle("sel", dirBase.indexOf(id) >= 0);
+    b.classList.toggle("armed", state.trunkPiece === id);
+  });
+  const effCostume = effectiveCostume(i, state.dirPart);
+  document.querySelectorAll("#dirCostumes [data-cpiece]").forEach(function (b) {
+    b.classList.toggle("sel", effCostume.indexOf(b.getAttribute("data-cpiece")) >= 0);
+  });
+  const actorsBox = $("actors");
+  if (actorsBox) actorsBox.classList.toggle("trunk-armed", !!state.trunkPiece);
   $("dirHouseBtn").classList.toggle("sel", !cue.custom);
   const pos = [];
   if (cue.dx) pos.push(Math.abs(cue.dx) + (cue.dx > 0 ? " right" : " left"));
@@ -6333,6 +6687,7 @@ function renderDirector() {
   $("dirCueLabel").textContent = PARTS[state.dirPart].name + " on this line — gesture: " +
     (cue.g ? GESTURE_LABELS[cue.g] : "Still") + (cue.custom ? " (yours)" : " (house)") +
     " · face: " + EXPRESSION_LABELS[cue.e] +
+    (effCostume.length ? " · wearing: " + effCostume.map(costumeLabel).join(", ") : " · costume: bare stage clothes") +
     " · spot: " + (pos.length ? pos.join(", ") : "home");
   // Director's notes (P3): the scene note and this line's note.
   // Typing in these boxes never calls renderDirector (the input
@@ -6619,6 +6974,38 @@ $("dirGestures").addEventListener("click", function (e) {
 $("dirHouseBtn").addEventListener("click", function () {
   if (!state.production || state.playing) return;
   clearCue(state.dirLine, state.dirPart);
+  renderDirector();
+});
+$("dirTrunk").addEventListener("click", function (e) {
+  const b = e.target.closest("[data-piece]");
+  if (!b) return;
+  const id = b.getAttribute("data-piece");
+  state.trunkPiece = state.trunkPiece === id ? null : id; // tap again to put the piece back
+  renderDirector();
+});
+$("dirTrunk").addEventListener("dragstart", function (e) {
+  const b = e.target.closest("[data-piece]");
+  if (!b) return;
+  try { e.dataTransfer.setData("text/plain", b.getAttribute("data-piece")); e.dataTransfer.effectAllowed = "copy"; } catch (err) {}
+  const ab = $("actors"); if (ab) ab.classList.add("trunk-armed");
+});
+document.addEventListener("dragend", function () {
+  if (!state.trunkPiece) { const ab = $("actors"); if (ab) ab.classList.remove("trunk-armed"); }
+});
+$("dirCostumes").addEventListener("click", function (e) {
+  const b = e.target.closest("[data-cpiece]");
+  if (b) {
+    toggleLineCostume(state.dirLine, state.dirPart, b.getAttribute("data-cpiece"));
+    renderDirector();
+    return;
+  }
+  if (e.target.closest("#dirCostumeHouse")) {
+    clearLineCostume(state.dirLine, state.dirPart);
+    renderDirector();
+  }
+});
+$("dirBareBtn").addEventListener("click", function () {
+  clearBaseCostume(state.dirPart);
   renderDirector();
 });
 $("dirExpressions").addEventListener("click", function (e) {

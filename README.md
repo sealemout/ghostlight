@@ -347,7 +347,19 @@ pick a line, tap a character, give them a gesture (wave, hop,
 spin, bow, point, shake — or stillness), pick the face they make
 on that line (smile, wow, sleepy, brave, or proud — the warm
 smile is the house face when no face is picked), or nudge them
-left, right, forward, or back. Directions play on both the Flat and Deep
+left, right, forward, or back. The **🧳 Wardrobe trunk** dresses
+the cast from sixteen flat paper pieces — chef's hat, crown,
+wizard hat, pirate hat, flower crown, halo, glasses, bow tie,
+cape, scarf, medal, star wand, moon pendant, sun pendant,
+headphones, and mustache: tap a piece, then tap a character (or
+drag the piece onto them on a desktop) to set their base costume
+for the whole show, and use the per-line costume palette to bring
+a piece on — or take one off — at a chosen line ("at line 7, the
+crown comes off"). Costumes play on the Flat and Deep stages
+alike and save with the production's cues like the rest of the
+direction; a dressed part keeps its signature piece in the
+printed playbill ("· wearing the Crown"), and "Back to bare
+stage clothes" undresses one part at a time. Directions play on both the Flat and Deep
 stages, save with the production (the `gl_cues` table in cloud
 mode, local storage otherwise), travel inside exported
 performance files, and can be reset to the house defaults at any

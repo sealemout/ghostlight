@@ -351,6 +351,24 @@
   body.watchmode #marquee{display:none !important}
   #watchCard{display:none}
   body.watchmode #watchCard{display:block}
+  /* ---------- public playbills (F3) ----------
+     A per-person public shelf at /playbill/<token>: the page
+     lists the shelved productions as posters, and tapping one
+     plays it read-only through gl_get_playbill_takes — shelf
+     membership is the authorization, so removing a production
+     unshares it for real. The production codes the shelf RPC
+     returns are used only as lookup keys and never displayed.
+     Playback borrows the watch page's read-only stage dress. */
+  body.playbillmode #production .card:not(#playbillPlayCard){display:none !important}
+  body.playbillmode #stageMapPanel, body.playbillmode #btnEntrance, body.playbillmode #btnStageMap,
+  body.playbillmode #btnFullscreen, body.playbillmode .watchhide{display:none !important}
+  body.playbillmode #marquee{display:none !important}
+  #playbillPlayCard{display:none}
+  body.playbillmode #playbillPlayCard{display:block}
+  /* Title fields are ordinary text — not the code field's
+     uppercase, letter-spaced styling. */
+  input[type=text].titleinput{text-transform:none; letter-spacing:0}
+  input[type=text].titleinput::placeholder{text-transform:none; letter-spacing:0}
   /* ---------- names in lights (M1) ----------
      Each part can carry a "Played by" name, saved per production
      inside the cues payload (a cast map). The names light up a
@@ -542,6 +560,40 @@
       goes straight to the performance; <strong>Open</strong> takes you back to rehearsing it.</p>
       <div class="libgrid" id="libraryShelf"></div>
     </div>
+    <div class="card hidden" id="publicPlaybillCard">
+      <h2>📖 My public playbill</h2>
+      <p class="small">Your own public shelf: choose a few of this device's productions,
+      and they get <strong>one</strong> link you can send to anyone — grandparents, teachers,
+      the whole cast list. Each poster's <strong>Add to my playbill</strong> button shelves it;
+      <strong>Remove</strong> takes it off, and a production taken off the shelf can no
+      longer be watched through the playbill link at all.</p>
+      <div class="sharewarn"><strong>Read this before sharing:</strong> anyone with the
+      playbill link can watch <strong>everything on the shelf</strong> — anyone at all, not
+      just people you sent it to. A young star is in these shows, so a grown-up should
+      decide what goes on the shelf.</div>
+      <div id="pbCreate">
+        <p class="small">Give your playbill a title — it is the name at the top of the public page.</p>
+        <div class="row">
+          <div class="grow"><input type="text" class="titleinput" id="pbTitleInput" placeholder="e.g. Paul &amp; Racquel's Playbill" maxlength="60" autocomplete="off"></div>
+          <button class="gold" id="btnCreatePlaybill" type="button">✦ Create my playbill</button>
+        </div>
+        <p class="small" id="pbCreateMsg"></p>
+      </div>
+      <div id="pbManage" class="hidden">
+        <p style="margin-top:2px"><strong id="pbManageTitle"></strong></p>
+        <div class="sharelink" id="pbLink"></div>
+        <div class="row">
+          <button class="small gold" id="btnCopyPlaybill" type="button">Copy the playbill link</button>
+          <button class="small ghost" id="btnDeletePlaybill" type="button">Delete this playbill</button>
+        </div>
+        <p class="small" id="pbShelfStatus"></p>
+        <p class="small" style="margin-top:10px">Retitle it any time — the link stays the same:</p>
+        <div class="row">
+          <div class="grow"><input type="text" class="titleinput" id="pbRenameInput" placeholder="New title" maxlength="60" autocomplete="off"></div>
+          <button class="small" id="btnRenamePlaybill" type="button">Save the new title</button>
+        </div>
+      </div>
+    </div>
     <div class="card installcard hidden" id="installCard">
       <img src="icon-192.png" alt="" width="58" height="58">
       <div class="grow">
@@ -589,6 +641,16 @@
       <p class="small" id="watchMeta"></p>
       <p class="small">You're watching a shared performance — pull up a seat. This page is
       read-only: the cast's private production stays private, and nothing here can record or join.</p>
+    </div>
+
+    <div class="card" id="playbillPlayCard">
+      <h2 id="pbPlayTitle">🎭 A Ghost Light performance</h2>
+      <p id="pbPlayFlavor"></p>
+      <p class="small" id="pbPlayMeta"></p>
+      <p class="small">You're watching from a shared playbill shelf — pull up a seat. This
+      page is read-only: the cast's private production stays private, and nothing here
+      can record or join.</p>
+      <div class="row"><button class="small" id="btnBackToShelf" type="button">← Back to the playbill</button></div>
     </div>
 
     <div class="marquee hidden" id="marquee" aria-live="off">
@@ -744,6 +806,17 @@
 
   <!-- Printable playbill (print only; filled by renderPlaybill) -->
   <section id="playbill" class="playbill" aria-hidden="true"></section>
+
+  <section id="playbillShelf" class="hidden">
+    <div class="card">
+      <h2 id="pbShelfTitle">🎭 A Ghost Light playbill</h2>
+      <p class="small">A shelf of shared performances, chosen by the person who made
+      this playbill. Tap one to watch it — every performance here is read-only:
+      no recording, no joining.</p>
+      <div class="libgrid" id="pbShelfList"></div>
+      <p class="small" id="pbShelfEmpty"></p>
+    </div>
+  </section>
 
   <section id="watchOff" class="hidden">
     <div class="card">
@@ -975,6 +1048,10 @@ const state = {
   publicToken: null,        // F2: the watch link's own token while sharing is on (never the code)
   watchMode: false,         // F2: this page load is a read-only /watch/<token> visit
   watchToken: null,
+  playbillMode: false,      // F3: this page load is a read-only /playbill/<token> visit
+  playbillToken: null,
+  playbillTitle: "",        // F3: the shelf's title, on a public playbill visit
+  playbillItems: [],        // F3: the shelf rows (codes are lookup keys only, never shown)
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
@@ -1196,6 +1273,37 @@ const Cloud = {
     const rows = await this.rpc("gl_get_public_takes", { p_token: token });
     return this._downloadTakes(rows);
   },
+  /* F3: public playbills. Reads go through gl_get_playbill_info
+     (the shelf's title) and gl_get_playbill (its productions, in
+     shelf order, each with its recorded-line count); playback
+     goes through gl_get_playbill_takes, where shelf membership
+     itself is the authorization. Writes go through the keyed
+     SECURITY DEFINER functions Genie added and REST-verified
+     Dec 12, 2026 (create / retitle / set items / delete), all
+     keyed by the playbill's own token — never a production code. */
+  async createPlaybill(token, title) {
+    await this.rpc("gl_create_playbill", { p_token: token, p_title: title });
+  },
+  async getPlaybillInfo(token) {
+    const rows = await this.rpc("gl_get_playbill_info", { p_token: token });
+    return rows.length ? rows[0] : null;
+  },
+  async getPlaybillItems(token) {
+    return this.rpc("gl_get_playbill", { p_token: token });
+  },
+  async setPlaybillTitle(token, title) {
+    await this.rpc("gl_set_playbill_title", { p_token: token, p_title: title });
+  },
+  async setPlaybillItems(token, codes) {
+    await this.rpc("gl_set_playbill_items", { p_token: token, p_codes: codes });
+  },
+  async deletePlaybill(token) {
+    await this.rpc("gl_delete_playbill", { p_token: token });
+  },
+  async loadPlaybillTakes(token, code) {
+    const rows = await this.rpc("gl_get_playbill_takes", { p_token: token, p_code: code });
+    return this._downloadTakes(rows);
+  },
   async deleteTake(code, part, idx, path) {
     // F2b: a table DELETE silently no-ops without row visibility.
     // gl_delete_take removes the row as its owner and returns the
@@ -1263,6 +1371,63 @@ const Local = {
       if (doc && doc.is_public && doc.public_token === token) return this.loadTakes(doc.code);
     }
     return {};
+  },
+  /* F3: rehearsal-mode playbills live in the same localStorage
+     document the device-side manager keeps (key
+     "ghostlight:myplaybill": { token, title, codes }) — a shelf
+     only this device can open, exactly like rehearsal-mode watch
+     links. Cloud mode uses the rpc functions on Cloud instead. */
+  _pbDoc() {
+    try { return JSON.parse(localStorage.getItem("ghostlight:myplaybill") || "null"); }
+    catch (e) { return null; }
+  },
+  _pbWrite(doc) {
+    try {
+      if (doc) localStorage.setItem("ghostlight:myplaybill", JSON.stringify(doc));
+      else localStorage.removeItem("ghostlight:myplaybill");
+    } catch (e) {}
+  },
+  async createPlaybill(token, title) {
+    this._pbWrite({ token: token, title: title, codes: [] });
+  },
+  async getPlaybillInfo(token) {
+    const doc = this._pbDoc();
+    if (!doc || doc.token !== token) return null;
+    return { token: doc.token, title: doc.title || "" };
+  },
+  async getPlaybillItems(token) {
+    const doc = this._pbDoc();
+    if (!doc || doc.token !== token) return [];
+    const out = [];
+    const codes = Array.isArray(doc.codes) ? doc.codes : [];
+    for (let i = 0; i < codes.length; i++) {
+      const pdoc = this._read(codes[i]);
+      out.push({
+        production_code: codes[i],
+        scene_id: pdoc ? (pdoc.scene_id || "oz-scarecrow") : "oz-scarecrow",
+        sort_order: i + 1,
+        takes_count: pdoc ? Object.keys(pdoc.takes || {}).length : 0
+      });
+    }
+    return out;
+  },
+  async setPlaybillTitle(token, title) {
+    const doc = this._pbDoc();
+    if (doc && doc.token === token) { doc.title = title; this._pbWrite(doc); }
+  },
+  async setPlaybillItems(token, codes) {
+    const doc = this._pbDoc();
+    if (doc && doc.token === token) { doc.codes = codes.slice(); this._pbWrite(doc); }
+  },
+  async deletePlaybill(token) {
+    const doc = this._pbDoc();
+    if (doc && doc.token === token) this._pbWrite(null);
+  },
+  async loadPlaybillTakes(token, code) {
+    const doc = this._pbDoc();
+    if (!doc || doc.token !== token) return {};
+    if (!Array.isArray(doc.codes) || doc.codes.indexOf(code) < 0) return {};
+    return this.loadTakes(code);
   },
   async saveTake(code, part, idx, blob) {
     const doc = this._read(code) || { code: code, scene_id: SCENE.id, takes: {} };
@@ -2116,6 +2281,8 @@ function renderLibrary() {
       '<div class="row">' +
       '<button class="gold small" type="button" data-lib-watch="' + entry.code + '">▶ Watch</button>' +
       '<button class="small" type="button" data-lib-open="' + entry.code + '">Open — rehearse</button>' +
+      '<button class="small" type="button" data-lib-shelf="' + entry.code + '">' +
+      (myPlaybillHas(entry.code) ? "Remove from my playbill" : "Add to my playbill") + "</button>" +
       "</div>";
     // M1: a Starring line when this production has names —
     // filled as text, and the row is dropped when it doesn't.
@@ -2139,6 +2306,10 @@ function renderLibrary() {
       playScene();
     });
   });
+  shelf.querySelectorAll("[data-lib-shelf]").forEach(function (b) {
+    b.addEventListener("click", function () { togglePlaybillItem(b.getAttribute("data-lib-shelf")); });
+  });
+  renderMyPlaybill();
 }
 function watchLink() {
   return state.publicToken ? location.origin + "/watch/" + state.publicToken : "";
@@ -2176,6 +2347,141 @@ async function setShare(val) {
     toast("Couldn't save the sharing choice. " + e.message, true);
   }
   renderShare();
+}
+
+/* ================================================================
+   Public playbills (F3) — the device side.
+   A playbill is one person's public shelf: a title, one link
+   (/playbill/<token>), and the productions shelved on it, in the
+   order they were added. The token is the playbill's management
+   credential and is remembered ONLY on this device, in
+   localStorage as { token, title, codes } — the same trust shape
+   as a production code, no accounts. In cloud mode the server
+   (the gl_*_playbill rpc functions) is the truth and this entry
+   is its mirror; in rehearsal mode this entry IS the playbill.
+   The shelf order follows add order, and removing a production
+   calls gl_set_playbill_items with the shorter list, which
+   unshares it through the playbill for real — its own per-
+   production public link (F2), if it has one, is a separate,
+   independent door and is untouched.
+   ================================================================ */
+const MY_PB_KEY = "ghostlight:myplaybill";
+function cleanPlaybillTitle(v) {
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, 60);
+}
+function myPlaybillRead() {
+  try {
+    const pb = JSON.parse(localStorage.getItem(MY_PB_KEY) || "null");
+    if (!pb || typeof pb.token !== "string" || !pb.token) return null;
+    return { token: pb.token, title: cleanPlaybillTitle(pb.title), codes: Array.isArray(pb.codes) ? pb.codes.filter(function (c) { return typeof c === "string" && c; }) : [] };
+  } catch (e) { return null; }
+}
+function myPlaybillWrite(pb) {
+  try {
+    if (pb) localStorage.setItem(MY_PB_KEY, JSON.stringify(pb));
+    else localStorage.removeItem(MY_PB_KEY);
+  } catch (e) {}
+}
+function myPlaybillHas(code) {
+  const pb = myPlaybillRead();
+  return !!pb && pb.codes.indexOf(code) >= 0;
+}
+function playbillLink() {
+  const pb = myPlaybillRead();
+  return pb ? location.origin + "/playbill/" + pb.token : "";
+}
+function renderMyPlaybill() {
+  const card = $("publicPlaybillCard");
+  if (!card) return;
+  const pb = myPlaybillRead();
+  if (!pb && !libraryRead().length) { card.classList.add("hidden"); return; }
+  card.classList.remove("hidden");
+  $("pbCreate").classList.toggle("hidden", !!pb);
+  $("pbManage").classList.toggle("hidden", !pb);
+  if (!pb) return;
+  // The title is plain text here, never markup.
+  $("pbManageTitle").textContent = pb.title || "Your playbill";
+  $("pbLink").textContent = playbillLink();
+  const n = pb.codes.length;
+  $("pbShelfStatus").textContent = n === 0
+    ? "Your shelf is empty. Add a production with its poster's “Add to my playbill” button, and it will play for anyone with this link."
+    : n + (n === 1 ? " production is" : " productions are") + " on your shelf. Anyone with the playbill link can watch " + (n === 1 ? "it" : "them") + " — removing one below unshares it through this link at once.";
+  const rename = $("pbRenameInput");
+  if (rename && document.activeElement !== rename) rename.value = "";
+}
+async function createMyPlaybill() {
+  const title = cleanPlaybillTitle($("pbTitleInput").value) || "My Playbill";
+  const token = makePublicToken();
+  try {
+    await Store().createPlaybill(token, title);
+  } catch (e) {
+    $("pbCreateMsg").textContent = "Couldn't create the playbill. " + e.message;
+    return;
+  }
+  myPlaybillWrite({ token: token, title: title, codes: [] });
+  $("pbCreateMsg").textContent = "";
+  renderLibrary();
+  renderMyPlaybill();
+  toast("Your public playbill is made. Add productions from their posters, then send the link to your audience.");
+}
+async function renameMyPlaybill() {
+  const pb = myPlaybillRead();
+  if (!pb) return;
+  const title = cleanPlaybillTitle($("pbRenameInput").value);
+  if (!title) { toast("Type the new title first.", true); return; }
+  try { await Store().setPlaybillTitle(pb.token, title); }
+  catch (e) { toast("Couldn't save the new title. " + e.message, true); return; }
+  pb.title = title;
+  myPlaybillWrite(pb);
+  renderMyPlaybill();
+  toast("Playbill retitled — the link is the same.");
+}
+async function deleteMyPlaybill() {
+  const pb = myPlaybillRead();
+  if (!pb) return;
+  try { await Store().deletePlaybill(pb.token); }
+  catch (e) { toast("Couldn't delete the playbill. " + e.message, true); return; }
+  myPlaybillWrite(null);
+  renderLibrary();
+  renderMyPlaybill();
+  toast("Playbill deleted. Its link no longer works.");
+}
+async function togglePlaybillItem(code) {
+  const pb = myPlaybillRead();
+  if (!pb) {
+    toast("Create your public playbill first — it's the card right below the shelf.", true);
+    const card = $("publicPlaybillCard");
+    if (card) card.scrollIntoView({ block: "center" });
+    return;
+  }
+  const adding = pb.codes.indexOf(code) < 0;
+  const codes = adding ? pb.codes.concat([code]) : pb.codes.filter(function (c) { return c !== code; });
+  try { await Store().setPlaybillItems(pb.token, codes); }
+  catch (e) { toast("Couldn't update the shelf. " + e.message, true); return; }
+  pb.codes = codes;
+  myPlaybillWrite(pb);
+  renderLibrary();
+  renderMyPlaybill();
+  toast(adding ? "Added to your public playbill." : "Removed from your playbill — it no longer plays through the playbill link.");
+}
+/* Cloud is the truth for a playbill this device manages: once
+   the mode is known, refresh the local mirror (title + shelf)
+   from the server, so a shelf edited elsewhere — or a playbill
+   deleted elsewhere — doesn't linger here. Quiet on failure:
+   the mirror is a fine fallback for one visit. */
+async function refreshMyPlaybill() {
+  const pb = myPlaybillRead();
+  if (!pb || state.mode !== "cloud") { renderMyPlaybill(); return; }
+  try {
+    const info = await Cloud.getPlaybillInfo(pb.token);
+    if (!info) { myPlaybillWrite(null); renderLibrary(); renderMyPlaybill(); return; }
+    const items = await Cloud.getPlaybillItems(pb.token);
+    pb.title = cleanPlaybillTitle(info.title);
+    pb.codes = items.map(function (r) { return r.production_code; }).filter(Boolean);
+    myPlaybillWrite(pb);
+  } catch (e) { /* keep the mirror */ }
+  renderLibrary();
+  renderMyPlaybill();
 }
 
 /* ---------------- Production flow ---------------- */
@@ -3285,6 +3591,11 @@ $("btnExport").addEventListener("click", exportPerformance);
 $("btnPlaybill").addEventListener("click", function () { renderPlaybill(); window.print(); });
 $("shareToggle").addEventListener("change", function () { setShare(this.checked); });
 $("btnCopyShare").addEventListener("click", function () { if (watchLink()) copyText(watchLink(), "Watch link copied — anyone with it can watch, read-only."); });
+$("btnCreatePlaybill").addEventListener("click", createMyPlaybill);
+$("btnRenamePlaybill").addEventListener("click", renameMyPlaybill);
+$("btnDeletePlaybill").addEventListener("click", deleteMyPlaybill);
+$("btnCopyPlaybill").addEventListener("click", function () { if (playbillLink()) copyText(playbillLink(), "Playbill link copied — anyone with it can watch everything on the shelf."); });
+$("btnBackToShelf").addEventListener("click", backToPlaybillShelf);
 $("btnImport").addEventListener("click", function () { $("importFile").click(); });
 $("importFile").addEventListener("change", function () {
   if (this.files && this.files[0]) importPerformance(this.files[0]);
@@ -3404,6 +3715,133 @@ async function initWatch(token) {
   window.scrollTo(0, 0);
 }
 
+/* ---------------- The public playbill page (F3) ----------------
+   /playbill/<token> is rewritten to this page by Netlify (see
+   _redirects). The token resolves through gl_get_playbill_info +
+   gl_get_playbill to a titled shelf of productions; tapping a
+   poster plays that production read-only through
+   gl_get_playbill_takes, where shelf membership is the
+   authorization — a production removed from the shelf returns
+   no takes through it at all. The production codes the shelf
+   RPC hands back are lookup keys only: they are never shown on
+   this page, never put in a link, and never stored. (For the
+   Starring line and the poster's date, the page also reads the
+   production's own cues/production rows by that key — the same
+   keyed reads the cast uses; nothing extra is displayed.) */
+function playbillTokenFromPath() {
+  const m = location.pathname.match(/^\/playbill\/([A-Za-z0-9_-]{8,80})\/?$/);
+  return m ? m[1] : null;
+}
+async function initPlaybill(token) {
+  state.playbillMode = true;
+  state.playbillToken = token;
+  document.body.classList.add("playbillmode");
+  document.title = "Ghost Light — a shared playbill";
+  $("landing").classList.add("hidden");
+  const cloud = GL_CONFIG.cloudEnabled && GL_CONFIG.supabaseAnonKey.indexOf("__GL_") !== 0 && (await Cloud.probe());
+  state.mode = cloud ? "cloud" : "local";
+  const badge = $("modeBadge");
+  badge.textContent = cloud ? "☁ shared playbill" : "shared playbill";
+  badge.className = "modebadge cloud";
+  let info = null, items = [];
+  try {
+    info = await Store().getPlaybillInfo(token);
+    if (info) items = await Store().getPlaybillItems(token);
+  } catch (e) { info = null; }
+  if (!info) {
+    $("production").classList.add("hidden");
+    $("playbillShelf").classList.add("hidden");
+    $("watchOff").classList.remove("hidden");
+    return;
+  }
+  state.playbillTitle = cleanPlaybillTitle(info.title) || "A Ghost Light playbill";
+  state.playbillItems = Array.isArray(items) ? items : [];
+  $("pbShelfTitle").textContent = "🎭 " + state.playbillTitle;
+  const list = $("pbShelfList");
+  list.innerHTML = "";
+  $("pbShelfEmpty").textContent = state.playbillItems.length ? "" : "This playbill's shelf is empty right now — the cast hasn't shelved a performance yet.";
+  for (const item of state.playbillItems) {
+    const sc = SCENES[item.scene_id] || SCENES["oz-scarecrow"];
+    const total = sc.lines.length;
+    const done = typeof item.takes_count === "number" ? item.takes_count : 0;
+    // Enrichment, best-effort: the cast names (for the Starring
+    // line) and the production's date, read by its key.
+    let castMap = null, when = "";
+    try {
+      const doc = state.mode === "cloud" ? await CueCloud.load(item.production_code) : await CueLocal.load(item.production_code);
+      if (doc && doc.cast && typeof doc.cast === "object") castMap = doc.cast;
+    } catch (e) {}
+    if (state.mode === "cloud") {
+      try {
+        const row = await Cloud._productionRow(item.production_code);
+        if (row && row.created_at) {
+          const d = new Date(row.created_at);
+          if (!isNaN(d)) when = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+        }
+      } catch (e) {}
+    }
+    const div = document.createElement("div");
+    div.className = "libcard";
+    div.innerHTML =
+      '<div class="poster-top"><span class="actbadge">' + sceneAct(sc) + "</span>" +
+      '<span class="postermeta">' + sceneMeta(sc) + "</span></div>" +
+      "<strong>“" + sc.title + "”</strong>" +
+      '<div class="libstarring" data-pb-starring></div>' +
+      '<div class="libmeta">' + done + " of " + total + " lines recorded" + (when ? " · " + when : "") + "</div>" +
+      '<div class="row"><button class="gold small" type="button" data-pb-play>▶ Watch this performance</button></div>';
+    const starEl = div.querySelector("[data-pb-starring]");
+    const partIds = Object.keys(sc.parts);
+    const anyName = !!castMap && partIds.some(function (p) { return !!cleanCastName(castMap[p]); });
+    if (anyName) {
+      starEl.textContent = "Starring " + partIds.map(function (p) {
+        return cleanCastName(castMap[p]) || sc.parts[p].name;
+      }).join(" · ");
+    } else if (starEl) starEl.remove();
+    const btn = div.querySelector("[data-pb-play]");
+    btn.addEventListener("click", function () { playFromPlaybill(item.production_code); });
+    list.appendChild(div);
+  }
+  $("playbillShelf").classList.remove("hidden");
+  window.scrollTo(0, 0);
+}
+async function playFromPlaybill(code) {
+  const item = state.playbillItems.find(function (r) { return r.production_code === code; });
+  if (!item) return;
+  let takes = {};
+  try { takes = await Store().loadPlaybillTakes(state.playbillToken, code); }
+  catch (e) { takes = {}; }
+  setScene(item.scene_id || "oz-scarecrow");
+  state.takes = takes;
+  // The production's own direction and cast names travel with
+  // the performance, read by its key; house defaults otherwise.
+  state.cues = emptyCueDoc();
+  try {
+    const doc = state.mode === "cloud" ? await CueCloud.load(code) : await CueLocal.load(code);
+    if (doc) state.cues = sanitizeCueDoc(doc);
+  } catch (e) { /* house blocking is a fine default */ }
+  state.stage = "grand";
+  state.stageView = "2d";
+  renderViewSeg();
+  $("playbillShelf").classList.add("hidden");
+  $("production").classList.remove("hidden");
+  document.body.classList.add("pb-playing");
+  $("pbPlayTitle").textContent = "🎭 “" + SCENE.title + "”";
+  $("pbPlayFlavor").textContent = sceneFlavor(SCENE);
+  const n = Object.keys(takes).length;
+  $("pbPlayMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · from “" + state.playbillTitle + "” · Grand Theater";
+  renderStage();
+  window.scrollTo(0, 0);
+  playScene();
+}
+function backToPlaybillShelf() {
+  stopScene(true);
+  state.takes = {};
+  $("production").classList.add("hidden");
+  document.body.classList.remove("pb-playing");
+  $("playbillShelf").classList.remove("hidden");
+  window.scrollTo(0, 0);
+}
+
 (async function init() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
@@ -3433,6 +3871,9 @@ async function initWatch(token) {
   }
   const wtoken = watchTokenFromPath();
   if (wtoken) { await initWatch(wtoken); return; }
+  const pbtoken = playbillTokenFromPath();
+  if (pbtoken) { await initPlaybill(pbtoken); return; }
+  await refreshMyPlaybill();
   const last = localStorage.getItem("ghostlight:last");
   if (last) {
     if (state.mode === "cloud" && !(await Cloud.productionExists(last))) {

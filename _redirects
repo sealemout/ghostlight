@@ -3,3 +3,8 @@
 # the token is resolved by the gl_get_public RPCs and the page
 # never sees a production code. Everything else is untouched.
 /watch/*  /index.html  200
+# Public playbills (F3)
+# /playbill/<token> serves the studio page as a public shelf;
+# the token is resolved by the gl_get_playbill RPCs and shelf
+# membership is the authorization for playback.
+/playbill/*  /index.html  200

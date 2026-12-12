@@ -55,6 +55,25 @@ poster on the shelf has two doors back in: **Watch**, which opens
 the production and goes straight to the performance, and **Open**,
 which returns to rehearsing it.
 
+**Public playbills** — from the library, a grown-up can create one
+public playbill per device: title it, shelve productions with each
+poster's **Add to my playbill** button (the shelf keeps add order),
+and send out the single link, `/playbill/<token>`. The public page
+shows the shelved productions as posters — the scene, the date, a
+Starring line when the cast is named, and how many lines are
+recorded — and tapping one plays it read-only. Shelf membership
+*is* the authorization: playback runs through the
+`gl_get_playbill_takes` function keyed by the playbill token, so
+removing a production from the shelf unshares it through that link
+for real (its own per-production watch link, if it has one, is a
+separate door). The playbill's token is remembered only on the
+managing device — no accounts — and the public page never displays
+a production code. The wording stays plain: anyone with the
+playbill link can watch everything on the shelf. All playbill
+reads and writes go through SECURITY DEFINER rpc functions (see
+`supabase/schema.sql`); the playbill tables have no direct
+anonymous access at all, so shelves can't be enumerated.
+
 **Names in lights** — every part in a production can carry a
 "Played by" name, typed once on its cast card and saved with the
 production (inside the same cues payload as the director's

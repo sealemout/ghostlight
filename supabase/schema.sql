@@ -229,6 +229,104 @@ create policy "gl cues anon update" on public.gl_cues for update to anon using (
 create policy "gl cues anon delete" on public.gl_cues for delete to anon using (true);
 
 -- ================================================================
+-- Public playbills (F3, live Dec 12, 2026).
+-- A playbill is one person's public shelf, keyed by its own
+-- unguessable token (generated client-side, remembered only on
+-- the managing device — no accounts). Tables gl_playbills +
+-- gl_playbill_items exist with NO anon SELECT policies (a direct
+-- table list returns []), so shelves can't be enumerated: reads
+-- and writes alike go through the SECURITY DEFINER functions
+-- below, keyed by the playbill token. Genie added the four write
+-- functions and REST-verified a full round trip Dec 12, 2026
+-- (create -> shelve a production -> read -> rename -> clear
+-- items -> delete, all correct); the read functions were
+-- verified the same morning. Membership is the authorization:
+-- gl_get_playbill_takes answers only while the production sits
+-- on the shelf, so removing it unshares it for real. The items
+-- ordering column is sort_order (add order). The read functions
+-- as deployed return, for gl_get_playbill_info, (token, title,
+-- created_at); for gl_get_playbill, (production_code, scene_id,
+-- sort_order, takes_count) per shelved production; and
+-- gl_get_playbill_takes returns the take rows of one shelved
+-- production (the page reads only part / line_index /
+-- storage_path from them and never displays a production code).
+-- ================================================================
+create table if not exists public.gl_playbills (
+  token      text primary key,
+  title      text not null default '',
+  created_at timestamptz not null default now()
+);
+create table if not exists public.gl_playbill_items (
+  playbill_token  text not null references public.gl_playbills(token) on delete cascade,
+  production_code text not null,
+  sort_order      int  not null,
+  primary key (playbill_token, production_code)
+);
+alter table public.gl_playbills       enable row level security;
+alter table public.gl_playbill_items  enable row level security;
+-- No anon policies on either table, on purpose: no direct reads
+-- or writes for the public key at all — functions only.
+
+create or replace function public.gl_get_playbill_info(p_token text)
+  returns table(token text, title text, created_at timestamptz)
+  language sql security definer set search_path = public stable as $$
+  select b.token, b.title, b.created_at from public.gl_playbills b where b.token = p_token;
+$$;
+create or replace function public.gl_get_playbill(p_token text)
+  returns table(production_code text, scene_id text, sort_order int, takes_count int)
+  language sql security definer set search_path = public stable as $$
+  select i.production_code, p.scene_id, i.sort_order,
+         (select count(*)::int from public.gl_takes t where t.production_code = i.production_code)
+    from public.gl_playbill_items i
+    join public.gl_productions p on p.code = i.production_code
+   where i.playbill_token = p_token
+   order by i.sort_order asc;
+$$;
+create or replace function public.gl_get_playbill_takes(p_token text, p_code text)
+  returns setof public.gl_takes
+  language sql security definer set search_path = public stable as $$
+  select t.* from public.gl_takes t
+   where t.production_code = p_code
+     and exists (select 1 from public.gl_playbill_items i
+                  where i.playbill_token = p_token and i.production_code = p_code)
+   order by t.line_index asc;
+$$;
+create or replace function public.gl_create_playbill(p_token text, p_title text)
+  returns text
+  language sql security definer set search_path = public as $$
+  insert into public.gl_playbills (token, title) values (p_token, p_title) returning token;
+$$;
+create or replace function public.gl_set_playbill_title(p_token text, p_title text)
+  returns boolean
+  language sql security definer set search_path = public as $$
+  update public.gl_playbills set title = p_title where token = p_token returning true;
+$$;
+create or replace function public.gl_set_playbill_items(p_token text, p_codes text[])
+  returns int
+  language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  delete from public.gl_playbill_items where playbill_token = p_token;
+  insert into public.gl_playbill_items (playbill_token, production_code, sort_order)
+  select p_token, c, ord from unnest(p_codes) with ordinality as u(c, ord);
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+create or replace function public.gl_delete_playbill(p_token text)
+  returns boolean
+  language sql security definer set search_path = public as $$
+  delete from public.gl_playbills where token = p_token returning true;
+$$;
+grant execute on function public.gl_get_playbill_info(text)              to anon;
+grant execute on function public.gl_get_playbill(text)                   to anon;
+grant execute on function public.gl_get_playbill_takes(text, text)       to anon;
+grant execute on function public.gl_create_playbill(text, text)          to anon;
+grant execute on function public.gl_set_playbill_title(text, text)       to anon;
+grant execute on function public.gl_set_playbill_items(text, text[])     to anon;
+grant execute on function public.gl_delete_playbill(text)                to anon;
+
+-- ================================================================
 -- POLICY DROPS — APPLIED by Genie Dec 12, 2026, after the F2
 -- rpc client shipped and was verified live. Dropping the three
 -- anon read policies closes direct REST enumeration of

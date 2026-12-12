@@ -55,6 +55,21 @@ poster on the shelf has two doors back in: **Watch**, which opens
 the production and goes straight to the performance, and **Open**,
 which returns to rehearsing it.
 
+**Names in lights** — every part in a production can carry a
+"Played by" name, typed once on its cast card and saved with the
+production (inside the same cues payload as the director's
+blocking — no extra storage). The names update everything live
+as you type: a bulb-lit marquee over the stage shows the scene
+title and the **Starring** line (with a stage-styled banner on
+the other stages), the 3D entrance marquee gains the title and
+starring line when the entrance is launched from a production,
+every performance opens with a title card ("Ghost Light
+presents… Starring…") and rolls credits pairing each part with
+its actor as the cast bows, the printed playbill lists the cast
+with their real names, and library posters carry a Starring line
+when names exist. Leave a name blank and the part name stands in
+its place, exactly as before.
+
 **Share with the world** — every production carries a sharing
 switch, **off by default**, with plain wording about what public
 sharing means: anyone with the public watch link — anyone at all —

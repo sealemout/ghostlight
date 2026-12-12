@@ -1305,7 +1305,8 @@
   /* ------------------------------------------------------------
      GhostLightEntrance — the camera flight.
      ------------------------------------------------------------ */
-  function marqueeTexture(THREE) {
+  function marqueeTexture(THREE, opts) {
+    opts = opts || {};
     var cv = document.createElement("canvas");
     cv.width = 1024; cv.height = 256;
     var x = cv.getContext("2d");
@@ -1318,13 +1319,43 @@
       x.fillStyle = i % 2 ? "#ffdf8a" : "#f0a832";
       x.fill();
     }
-    x.fillStyle = "#ffcf6e";
-    x.font = "bold 104px Georgia, serif";
     x.textAlign = "center";
-    x.fillText("GHOST LIGHT", 512, 138);
-    x.fillStyle = "#f6ecd9";
-    x.font = "30px Georgia, serif";
-    x.fillText("★  A  PLAYWRIGHT  STUDIO  ★", 512, 196);
+    // Fit a line of text to the marquee's width by shrinking
+    // the font until it fits — long starring lines stay whole.
+    function fit(text, size, weight) {
+      var s = size;
+      x.font = (weight || "") + " " + s + "px Georgia, serif";
+      while (s > 15 && x.measureText(text).width > 940) {
+        s -= 3;
+        x.font = (weight || "") + " " + s + "px Georgia, serif";
+      }
+      return s;
+    }
+    var starring = typeof opts.starring === "string" && opts.starring ? opts.starring : null;
+    x.fillStyle = "#ffcf6e";
+    if (starring) {
+      // M1: launched from a production, the marquee gains the
+      // show's title and its starring line under the studio name.
+      fit("GHOST LIGHT", 76, "bold");
+      x.fillText("GHOST LIGHT", 512, 104);
+      x.fillStyle = "#f6ecd9";
+      fit("★  A  PLAYWRIGHT  STUDIO  ★", 24);
+      x.fillText("★  A  PLAYWRIGHT  STUDIO  ★", 512, 142);
+      if (opts.title) {
+        x.fillStyle = "#ffdf8a";
+        fit("“" + opts.title + "”", 30);
+        x.fillText("“" + opts.title + "”", 512, 182);
+      }
+      x.fillStyle = "#f6ecd9";
+      fit(starring.toUpperCase(), 27, "bold");
+      x.fillText(starring.toUpperCase(), 512, 218);
+    } else {
+      fit("GHOST LIGHT", 104, "bold");
+      x.fillText("GHOST LIGHT", 512, 138);
+      x.fillStyle = "#f6ecd9";
+      fit("★  A  PLAYWRIGHT  STUDIO  ★", 30);
+      x.fillText("★  A  PLAYWRIGHT  STUDIO  ★", 512, 196);
+    }
     var tex = new THREE.CanvasTexture(cv);
     return tex;
   }
@@ -1525,7 +1556,7 @@
       marquee.position.set(0, 10.6, -37.5);
       theater.add(marquee);
       var marqueeFace = new THREE.Mesh(new THREE.PlaneGeometry(23, 4.6),
-        new THREE.MeshBasicMaterial({ map: marqueeTexture(THREE) }));
+        new THREE.MeshBasicMaterial({ map: marqueeTexture(THREE, opts) }));
       marqueeFace.position.set(0, 10.6, -34.9);
       theater.add(marqueeFace);
       var doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 8.6),
@@ -1632,6 +1663,7 @@
   }
 
   window.GhostLightEntrance = {
+    _marqueeTexture: marqueeTexture, // exposed for the headless checks (M1)
     play: function (done, opts) { playEntrance(done, opts || {}); },
     playToStage: function (opts, cb) {
       var o = {};

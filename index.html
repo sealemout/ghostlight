@@ -348,8 +348,77 @@
   body.watchmode #production .card:not(#watchCard){display:none !important}
   body.watchmode #stageMapPanel, body.watchmode #btnEntrance, body.watchmode #btnStageMap,
   body.watchmode #btnFullscreen, body.watchmode .watchhide{display:none !important}
+  body.watchmode #marquee{display:none !important}
   #watchCard{display:none}
   body.watchmode #watchCard{display:block}
+  /* ---------- names in lights (M1) ----------
+     Each part can carry a "Played by" name, saved per production
+     inside the cues payload (a cast map). The names light up a
+     marquee over the stage, the printed playbill, the library
+     posters, the 3D entrance marquee, and the opening title card
+     + bow credits of every performance. Blank names fall back to
+     the part names everywhere, so nothing changes until a name
+     is typed. */
+  .marquee{
+    position:relative; text-align:center; overflow:hidden;
+    border:1px solid var(--gold2); border-radius:14px; margin:0 0 12px;
+    padding:15px 14px 13px; background:linear-gradient(180deg,#3d0f1e,#2a0f18);
+    box-shadow:0 0 22px rgba(240,168,50,.22) inset, 0 6px 18px rgba(0,0,0,.35);
+  }
+  .marquee::before, .marquee::after{
+    content:""; position:absolute; left:8px; right:8px; height:9px; pointer-events:none;
+    background-image:radial-gradient(circle 3.5px at 6px 50%, #ffe9a8 0 3.5px, rgba(240,168,50,.35) 5px, transparent 7px);
+    background-size:26px 9px; background-repeat:repeat-x;
+    animation:marqueeChase .9s steps(1) infinite;
+  }
+  .marquee::before{top:4px}
+  .marquee::after{bottom:4px}
+  @keyframes marqueeChase{
+    0%,49%{background-position-x:0}
+    50%,100%{background-position-x:13px}
+  }
+  .marquee .mq-title{font-family:Georgia, serif; font-size:21px; color:var(--gold); letter-spacing:.5px}
+  .marquee .mq-starring{font-size:12.5px; font-weight:800; letter-spacing:2.2px; text-transform:uppercase;
+    color:var(--ink); margin-top:3px; overflow-wrap:anywhere}
+  .marquee .mq-stage{font-size:11.5px; color:var(--muted); letter-spacing:1.4px; text-transform:uppercase; margin-top:2px}
+  /* Stage-styled banners: the same marquee, dressed for the
+     stage the production is playing on. */
+  .marquee.mq-plaza{background:linear-gradient(180deg,#16224a,#101a38); border-color:#7ec8ff}
+  .marquee.mq-school{background:linear-gradient(180deg,#6e5236,#54381e); border-color:#d9c9a8}
+  .marquee.mq-emerald{background:linear-gradient(180deg,#0d5c33,#052e1b); border-color:#3fae6a}
+  .marquee.mq-seaside{background:linear-gradient(180deg,#2e7fb8,#1c5a86); border-color:#bfe6fb}
+  /* The opening title card + the bow credits, over the stage. */
+  .titlecard{
+    position:absolute; inset:0; z-index:12; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:18px;
+    background:radial-gradient(ellipse 90% 80% at 50% 45%, rgba(10,5,18,.88), rgba(10,5,18,.96));
+    opacity:0; pointer-events:none; transition:opacity .5s ease;
+  }
+  .titlecard.on{opacity:1}
+  .titlecard .tc-presents{font-size:13px; letter-spacing:3.5px; text-transform:uppercase; color:var(--muted)}
+  .titlecard .tc-title{font-family:Georgia, serif; font-size:34px; color:var(--gold); margin:8px 0 4px; line-height:1.15}
+  .titlecard .tc-starring{font-size:13.5px; font-weight:800; letter-spacing:2px; text-transform:uppercase; color:var(--ink); overflow-wrap:anywhere}
+  .credits{
+    position:absolute; left:0; right:0; bottom:44px; z-index:11; text-align:center;
+    pointer-events:none; opacity:0; transition:opacity .6s ease; overflow:hidden; max-height:46%;
+  }
+  .credits.on{opacity:1}
+  .credits .cr-head{font-size:11.5px; font-weight:800; letter-spacing:3px; text-transform:uppercase; color:var(--gold);
+    text-shadow:0 1px 6px #000; margin-bottom:4px}
+  .credits .cr-roll{animation:creditsRoll 2.8s ease-out forwards}
+  @keyframes creditsRoll{from{transform:translateY(38%)}to{transform:translateY(-6%)}}
+  .credits .cr-row{font-size:14.5px; color:#fff; text-shadow:0 1px 6px #000; padding:1.5px 10px}
+  .credits .cr-row b{color:var(--gold)}
+  /* "Played by" name field on each cast card. Names are ordinary
+     text here — never the code-field's uppercase styling. */
+  .castname{margin:2px 0 8px}
+  .castname label{font-size:11.5px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); display:block; margin-bottom:3px}
+  .castname input{
+    font:inherit; width:100%; padding:8px 10px; border-radius:9px; font-size:14px;
+    border:1px solid var(--line); background:#1d1229; color:var(--ink);
+  }
+  .castname input::placeholder{color:#8d7ba8}
+  .libcard .libstarring{font-size:12.5px; color:var(--gold); margin:2px 0 3px; overflow-wrap:anywhere}
   .sharewarn{border:1px solid var(--gold2); background:#3a2a10; color:#ffe1a1;
     border-radius:12px; padding:10px 12px; font-size:13.5px; margin:10px 0}
   /* The playbill exists only on paper (or in a saved PDF):
@@ -378,6 +447,8 @@
     .playbill .pb-row{display:flex; justify-content:space-between; align-items:baseline; gap:12px;
       border-bottom:1px dotted #a5936d; padding:6px 2px; font-size:14.5px}
     .playbill .pb-part{font-weight:700}
+    .playbill .pb-rowname{font-size:13px; font-style:italic; color:#7a5a12; text-align:left;
+      padding:1px 2px 5px; margin-top:-3px}
     .playbill .pb-costume{color:#555; font-style:italic; font-size:13px}
     .playbill .pb-status{white-space:nowrap; font-size:13px; color:#333}
     .playbill .pb-code{font-family:ui-monospace, Menlo, Consolas, monospace; font-size:19px; letter-spacing:1.5px;
@@ -417,6 +488,9 @@
     .captionbar.turn{animation:none !important}
     .bd-twinkle, .bd-snow, .bd-wave, .bd-wave2, .bd-gull-bob, .bd-shimmer, .bd-shimmer-soft, .bd-sway, .bd-chand-glow{animation:none !important}
     .bd-gull{display:none !important}
+    .marquee::before, .marquee::after{animation:none !important}
+    .credits .cr-roll{animation:none !important}
+    .titlecard{transition:none !important}
   }
 </style>
 </head>
@@ -517,6 +591,12 @@
       read-only: the cast's private production stays private, and nothing here can record or join.</p>
     </div>
 
+    <div class="marquee hidden" id="marquee" aria-live="off">
+      <div class="mq-title" id="marqueeTitle"></div>
+      <div class="mq-starring" id="marqueeStarring"></div>
+      <div class="mq-stage" id="marqueeStage"></div>
+    </div>
+
     <div class="stageframe">
       <div class="stage" id="stage">
         <div class="backdrop" id="backdrop"></div>
@@ -530,6 +610,12 @@
         <div class="curtain right" id="curtainR"></div>
         <div class="valance" id="valance"></div>
         <div class="bravobanner" id="bravo">Bravo!</div>
+        <div class="credits" id="credits" aria-hidden="true"></div>
+        <div class="titlecard" id="titleCard" aria-hidden="true">
+          <div class="tc-presents">Ghost Light presents</div>
+          <div class="tc-title" id="titleCardTitle"></div>
+          <div class="tc-starring" id="titleCardStarring"></div>
+        </div>
         <div class="captionbar" id="caption"></div>
       </div>
       <div class="stagebar">
@@ -558,7 +644,8 @@
       <h2>The cast</h2>
       <p class="small">Pick your part, then record your lines below. To bring in a castmate,
       copy their invite code and send it to them — they open Ghost Light, tap “Join a scene,”
-      and their part is waiting for them.</p>
+      and their part is waiting for them. Type a name under “Played by” and it goes up in
+      lights — on the marquee, in the playbill, and in the credits when the cast bows.</p>
       <div class="castgrid" id="castGrid"></div>
     </div>
 
@@ -887,7 +974,7 @@ const state = {
   publicToken: null,        // F2: the watch link's own token while sharing is on (never the code)
   watchMode: false,         // F2: this page load is a read-only /watch/<token> visit
   watchToken: null,
-  cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } } }
+  cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
   dirPart: null             // the character selected in the director
@@ -1240,9 +1327,58 @@ function cueFor(i, part) {
 function hasCustomCues() {
   return !!(state.cues && state.cues.lines && Object.keys(state.cues.lines).length);
 }
+/* ---------------- Names in lights (M1) ----------------
+   A production's cast can be named: each part gets an optional
+   "Played by" name, typed once in the cast cards and saved per
+   production inside this same cues payload as a `cast` map
+   (part -> name) — cloud and local mirror alike, no schema
+   change. Names are plain text everywhere: trimmed, capped at
+   CAST_NAME_MAX characters, and only ever rendered through
+   textContent. A blank name falls back to the part name. */
+const CAST_NAME_MAX = 24;
+function cleanCastName(v) {
+  return String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, CAST_NAME_MAX);
+}
+function castName(part) {
+  if (!state.cues || !state.cues.cast) return "";
+  return cleanCastName(state.cues.cast[part]);
+}
+function actorLabel(part) { return castName(part) || PARTS[part].name; }
+function hasCastNames() {
+  return PART_ORDER.some(function (p) { return !!castName(p); });
+}
+function starringText() {
+  return "Starring " + PART_ORDER.map(actorLabel).join(" · ");
+}
+function setCastName(part, raw) {
+  if (!PARTS[part]) return;
+  if (!state.cues) state.cues = emptyCueDoc();
+  const name = cleanCastName(raw);
+  if (!state.cues.cast || typeof state.cues.cast !== "object") state.cues.cast = {};
+  if (name) state.cues.cast[part] = name; else delete state.cues.cast[part];
+  if (!Object.keys(state.cues.cast).length) delete state.cues.cast;
+  saveCues();
+  // Everything the name touches updates live, as you type —
+  // except the cast cards themselves (rebuilding them would
+  // steal the keyboard's focus mid-word).
+  renderMarquee();
+  renderPlaybill();
+  if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
+}
+
 function sanitizeCueDoc(doc) {
   const out = emptyCueDoc();
-  if (!doc || typeof doc !== "object" || !doc.lines || typeof doc.lines !== "object") return out;
+  if (!doc || typeof doc !== "object") return out;
+  if (doc.cast && typeof doc.cast === "object") {
+    const cast = {};
+    Object.keys(doc.cast).forEach(function (part) {
+      if (!PARTS[part]) return;
+      const n = cleanCastName(doc.cast[part]);
+      if (n) cast[part] = n;
+    });
+    if (Object.keys(cast).length) out.cast = cast;
+  }
+  if (!doc.lines || typeof doc.lines !== "object") return out;
   Object.keys(doc.lines).forEach(function (k) {
     const i = parseInt(k, 10);
     if (isNaN(i) || i < 0 || i >= SCENE.lines.length) return;
@@ -1359,10 +1495,15 @@ async function persistCues() {
 }
 async function resetAllCues() {
   if (!state.production) return;
+  // House blocking resets; the cast's names in lights stay —
+  // they are billing, not blocking.
+  const keepCast = state.cues && state.cues.cast ? state.cues.cast : null;
   state.cues = emptyCueDoc();
+  if (keepCast) state.cues.cast = keepCast;
   try {
-    if (state.cueSource === "cloud") await CueCloud.clear(state.production.code);
-    else await CueLocal.clear(state.production.code);
+    if (state.cueSource === "cloud" && !keepCast) await CueCloud.clear(state.production.code);
+    else if (state.cueSource !== "cloud" && !keepCast) await CueLocal.clear(state.production.code);
+    else await persistCues();
     const el = $("dirSaveState");
     if (el) el.textContent = "Saved ✓";
   } catch (e) {
@@ -1689,6 +1830,20 @@ function renderStage() {
     box.appendChild(d);
   });
 }
+/* The marquee over the stage: the scene title in lights and
+   the starring line, dressed for the current stage (the Grand
+   Theater gets the bulb-lit original; the other stages get a
+   banner in their own colors). Names render as text only. */
+function renderMarquee() {
+  const m = $("marquee");
+  if (!m) return;
+  if (!state.production || state.watchMode) { m.classList.add("hidden"); return; }
+  m.classList.remove("hidden");
+  m.className = "marquee mq-" + state.stage;
+  $("marqueeTitle").textContent = "“" + SCENE.title + "”";
+  $("marqueeStarring").textContent = starringText();
+  $("marqueeStage").textContent = "on the " + STAGES[state.stage].name + " stage";
+}
 function renderStageMap() {
   const g = $("stageGrid");
   if (g) {
@@ -1716,6 +1871,7 @@ function chooseStage(id) {
   renderStage();
   renderStageMap();
   renderPlaybill();
+  renderMarquee();
 }
 function sceneAct(sc) { return sc.act || (sc.label ? sc.label.split("·")[0].trim() : "One act"); }
 function sceneFlavor(sc) { return sc.flavor || sc.blurb; }
@@ -1773,7 +1929,8 @@ function renderPlaybill() {
     cast += '<div class="pb-row"><span><span class="pb-part">' + PARTS[part].name + "</span> " +
       '<span class="pb-costume">— ' + PARTS[part].costume + "</span>" +
       (state.myPart === part ? ' <span class="pb-costume">(your part)</span>' : "") +
-      '</span><span class="pb-status">' + status + "</span></div>";
+      '</span><span class="pb-status">' + status + "</span></div>" +
+      '<div class="pb-rowname" data-pb-name="' + part + '"></div>';
   });
   el.innerHTML =
     '<svg class="pb-bulb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="13" fill="#ffcf6e" stroke="#b8860b"/><rect x="29" y="38" width="6" height="13" rx="2" fill="#8a6d3b"/><rect x="19" y="51" width="26" height="4" rx="2" fill="#8a6d3b"/></svg>' +
@@ -1793,6 +1950,12 @@ function renderPlaybill() {
     '<p class="pb-date">' + dateStr + "</p>" +
     '<p class="pb-foot">Keep this code in the cast — anyone who has it can open the production. ' +
     "Ghost Light: the stage stays lit, wherever you are.</p>";
+  // "Played by" names go in as text, never markup (M1 craft rule).
+  el.querySelectorAll("[data-pb-name]").forEach(function (row) {
+    const n = castName(row.getAttribute("data-pb-name"));
+    if (n) row.textContent = "played by " + n;
+    else row.remove();
+  });
 }
 function linesRecordedFor(part) {
   return SCENE.lines.filter(function (l, i) { return l.part === part && state.takes[takeKey(part, i)]; }).length;
@@ -1817,11 +1980,18 @@ function renderCast() {
       '<div class="pname" style="color:' + PARTS[part].color + '">' + PARTS[part].name + "</div>" +
       '<div class="small">' + PARTS[part].costume + "</div>" +
       '<div class="pstatus' + (done === total && total > 0 ? " done" : "") + '">' + status + "</div>" +
+      '<div class="castname"><label for="castname-' + part + '">Played by</label>' +
+      '<input type="text" id="castname-' + part + '" data-castname="' + part + '" maxlength="' + CAST_NAME_MAX +
+      '" autocomplete="off" placeholder="' + PARTS[part].name.replace(/^The /, "") + '’s real name"></div>' +
       '<div class="invite" title="Invite code">' + invite + "</div>" +
       '<div class="row">' +
       '<button class="small" data-copy="' + invite + '">Copy invite</button>' +
       (state.myPart === part ? "" : '<button class="small ghost" data-mine="' + part + '">This is my part</button>') +
       "</div>";
+    // The name is set as a value, never as markup.
+    const inp = card.querySelector("[data-castname]");
+    inp.value = castName(part);
+    inp.addEventListener("input", function () { setCastName(part, inp.value); });
     g.appendChild(card);
   });
   g.querySelectorAll("[data-copy]").forEach(function (b) {
@@ -1862,7 +2032,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -1904,7 +2074,13 @@ function libraryRemember(code, sceneId, recorded) {
   if (sceneId) entry.sceneId = sceneId;
   entry.date = new Date().toISOString();
   if (typeof recorded === "number") entry.lines = recorded;
-  if (state.production && state.production.code === code) entry.isPublic = !!state.isPublic;
+  if (state.production && state.production.code === code) {
+    entry.isPublic = !!state.isPublic;
+    // M1: the shelf poster carries the production's starring
+    // line, so the device remembers its cast names alongside.
+    if (state.cues && state.cues.cast && Object.keys(state.cues.cast).length) entry.cast = Object.assign({}, state.cues.cast);
+    else delete entry.cast;
+  }
   list.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
   libraryWrite(list);
   renderLibrary();
@@ -1932,6 +2108,7 @@ function renderLibrary() {
       '<div class="poster-top"><span class="actbadge">' + sceneAct(sc) + "</span>" +
       '<span class="postermeta">' + sceneMeta(sc) + "</span></div>" +
       "<strong>“" + sc.title + "”</strong>" +
+      '<div class="libstarring" data-lib-starring></div>' +
       '<div class="libmeta">' + done + " of " + total + " lines recorded" + (when ? " · " + when : "") + "</div>" +
       '<span class="libcode">' + entry.code + "</span>" +
       (entry.isPublic ? ' <span class="libpub">Sharing on</span>' : "") +
@@ -1939,6 +2116,17 @@ function renderLibrary() {
       '<button class="gold small" type="button" data-lib-watch="' + entry.code + '">▶ Watch</button>' +
       '<button class="small" type="button" data-lib-open="' + entry.code + '">Open — rehearse</button>' +
       "</div>";
+    // M1: a Starring line when this production has names —
+    // filled as text, and the row is dropped when it doesn't.
+    const starEl = div.querySelector("[data-lib-starring]");
+    const castMap = entry.cast && typeof entry.cast === "object" ? entry.cast : null;
+    const partIds = Object.keys(sc.parts);
+    const anyName = !!castMap && partIds.some(function (p) { return !!cleanCastName(castMap[p]); });
+    if (anyName) {
+      starEl.textContent = "Starring " + partIds.map(function (p) {
+        return cleanCastName(castMap[p]) || sc.parts[p].name;
+      }).join(" · ");
+    } else if (starEl) starEl.remove();
     shelf.appendChild(div);
   });
   shelf.querySelectorAll("[data-lib-open]").forEach(function (b) {
@@ -2288,6 +2476,53 @@ function moveSpotlight(part) {
   spot.style.left = (ar.left - sr.left + ar.width / 2) + "px";
   spot.classList.add("on");
 }
+/* M1: the opening title card and the bow credits. Both are
+   built with textContent only, and both fall back to part
+   names when no "Played by" names are set. */
+function showTitleCard() {
+  const tc = $("titleCard");
+  if (!tc) return;
+  $("titleCardTitle").textContent = "“" + SCENE.title + "”";
+  $("titleCardStarring").textContent = starringText();
+  tc.classList.add("on");
+  tc.setAttribute("aria-hidden", "false");
+}
+function hideTitleCard() {
+  const tc = $("titleCard");
+  if (!tc) return;
+  tc.classList.remove("on");
+  tc.setAttribute("aria-hidden", "true");
+}
+function showCredits() {
+  const c = $("credits");
+  if (!c) return;
+  c.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "cr-head";
+  head.textContent = "The cast";
+  const roll = document.createElement("div");
+  roll.className = "cr-roll";
+  PART_ORDER.forEach(function (part) {
+    const row = document.createElement("div");
+    row.className = "cr-row";
+    const b = document.createElement("b");
+    b.textContent = PARTS[part].name;
+    row.appendChild(b);
+    const n = castName(part);
+    if (n) row.appendChild(document.createTextNode(" — played by " + n));
+    roll.appendChild(row);
+  });
+  c.appendChild(head);
+  c.appendChild(roll);
+  c.classList.add("on");
+  c.setAttribute("aria-hidden", "false");
+}
+function hideCredits() {
+  const c = $("credits");
+  if (!c) return;
+  c.classList.remove("on");
+  c.setAttribute("aria-hidden", "true");
+}
 function clearStageFx() {
   PART_ORDER.forEach(function (p) {
     const a = $("actor-" + p);
@@ -2296,6 +2531,8 @@ function clearStageFx() {
   $("spotlight").classList.remove("on");
   $("houseDim").classList.remove("on");
   $("bravo").classList.remove("on");
+  hideTitleCard();
+  hideCredits();
   clearBravoMotes();
   if (state.view3d) { state.view3d.clearSpeaking(); state.view3d.showBravo(false); }
   setCaption("");
@@ -2531,6 +2768,14 @@ async function playScene(preView) {
     } else {
       setCurtains(true);
     }
+    // M1: every performance opens with its title card —
+    // "Ghost Light presents… Starring…" — then the play begins.
+    showTitleCard();
+    if (state.view3d && state.view3d.setCaption) {
+      try { state.view3d.setCaption("Ghost Light presents “" + SCENE.title + "” · " + starringText()); } catch (e) {}
+    }
+    await wait(perf ? 2000 : 1400); if (!alive()) return;
+    hideTitleCard();
     state.playPhase = "lines";
     for (let i = 0; i < SCENE.lines.length; i++) {
       if (!alive()) return;
@@ -2586,6 +2831,7 @@ async function playScene(preView) {
       if (state.view3d) { state.view3d.tweenBow(1, 900); state.view3d.showBravo(true); }
       setCaption('<span class="who">The End</span> — “' + SCENE.title + '”');
       $("bravo").classList.add("on");
+      showCredits();
       showBravoMotes();
       applause();
       await wait(3000);
@@ -2745,10 +2991,10 @@ async function importPerformance(file) {
   let cuesCame = false;
   if (data.cues && typeof data.cues === "object") {
     state.cues = sanitizeCueDoc(data.cues);
-    cuesCame = hasCustomCues();
+    cuesCame = hasCustomCues() || hasCastNames();
     saveCues();
   }
-  renderCast(); renderScript(); renderDirector();
+  renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast(added ? "Imported " + added + " line" + (added === 1 ? "" : "s") + " into this production." +
                (cuesCame ? " Its direction came along too." : "")
@@ -2787,12 +3033,13 @@ function startEntrance() {
       try {
         window.GhostLightEntrance.playToStage({
           parts: PART_ORDER.slice(),
+          title: SCENE.title, starring: starringText(),
           onStop: cb.onStop, onBackTo2D: cb.onBackTo2D
         }, function (ctl) { ctl ? playScene(ctl) : fallback(); });
       } catch (e) { fallback(); }
       return;
     }
-    try { window.GhostLightEntrance.play(function (ok) { ok ? go() : fallback(); }, { parts: PART_ORDER.slice() }); }
+    try { window.GhostLightEntrance.play(function (ok) { ok ? go() : fallback(); }, { parts: PART_ORDER.slice(), title: SCENE.title, starring: starringText() }); }
     catch (e) { fallback(); }
   };
   if (window.GhostLightEntrance) { launch(); return; }

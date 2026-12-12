@@ -13,7 +13,7 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — three original scenes, five
+Live at **https://ghostlightstage.com** — four original scenes, five
 stages, a 3D Grand Entrance, and a full 3D stage view for performances,
 with record and playback in the browser.
 Productions are private: only people with a production's code (or a
@@ -27,6 +27,9 @@ per-part invite code) can open it. Nothing is public.
 - **"The Wizard's Gifts"** (Act II) — the Wizard keeps his promises: a
   diploma, a heart, a medal, and a surprise about all three. The same
   five friends, 14 lines.
+- **"The Road Home"** (Act III) — the road home: a gate that was never
+  really locked, a shadow the size of a house, a small rescue in a
+  ditch, and a goodbye. The same five friends, 14 lines.
 - **"The Chef's Big Night"** — an original kitchen farce: a pompous
   chef, a lobster who refuses to be dinner, a waiter, a feared critic,
   and a cat who causes the final chaos. Five parts, 14 lines.
@@ -47,7 +50,7 @@ when the entrance is tapped or a performance starts in 3D view.
 Performance Mode switch (remembered per device). Rehearsing and
 recording always happen on the 2D stage; in 3D view, pressing Play
 performs the scene inside a 3D theater instead — costumed low-poly
-figures for every part in all three scenes, the spotlight following
+figures for every part in all four scenes, the spotlight following
 whoever is speaking while the rest of the cast dims, the same captions
 as an overlay, the same curtain ceremony when Performance Mode is on,
 and the bow-and-Bravo finale. A "⇤ 2D stage" button switches back

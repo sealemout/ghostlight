@@ -121,6 +121,19 @@ the production (inside the same cues payload — no extra storage).
 The date is shown on the call sheet for the company to see and
 never sent anywhere: Ghost Light doesn't send reminders.
 
+**Rehearsal playback** — beside the Play button, a **Hear** toggle
+chooses who a run-through listens to: **Full cast** (everyone, as
+recorded), **Solo** (only one part is heard), or **Duet** (that
+part plus one chosen partner). It is a rehearsal tool, not a
+remix: a silenced line still plays for its take's full duration —
+as silence — so the scene's rhythm and cue timing survive, and
+its caption still shows, because that caption is the cue the
+chosen part is listening for. The part to hear defaults to the
+part this device has recorded most, and both it and the Duet
+partner are changeable right in the toggle; the choice is
+remembered on the device. Audiences on the read-only watch,
+playbill, and mentor pages always hear the full cast.
+
 **Share with the world** — every production carries a sharing
 switch, **off by default**, with plain wording about what public
 sharing means: anyone with the public watch link — anyone at all —

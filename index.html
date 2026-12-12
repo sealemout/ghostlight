@@ -260,6 +260,10 @@
   .seg{display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden}
   .seg button{border:0; border-radius:0; background:transparent; padding:8px 14px; font-size:13.5px}
   .seg button.sel{background:var(--gold); color:#2a1a05}
+  /* Rehearsal playback (P2): the Solo / Duet / Full cast picker */
+  select.rhsel{font:inherit; padding:7px 9px; border-radius:9px; font-size:13.5px;
+    background:#160d21; color:var(--ink, #f3ead8); border:1px solid var(--line)}
+  .rh-note{color:var(--muted); font-size:12.5px}
   /* ---------- cast & script ---------- */
   .castgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px}
   .partcard{border:1px solid var(--line); border-radius:14px; padding:10px; background:#241636}
@@ -894,6 +898,21 @@
           <button id="viewBtn2d" class="sel" type="button">2D</button>
           <button id="viewBtn3d" type="button">3D</button>
         </span>
+        <span class="small watchhide" style="font-weight:700">Hear:</span>
+        <span class="seg watchhide" role="group" aria-label="Rehearsal playback" id="rehearsalSeg">
+          <button id="rhBtnFull" class="sel" type="button">Full cast</button>
+          <button id="rhBtnSolo" type="button">Solo</button>
+          <button id="rhBtnDuet" type="button">Duet</button>
+        </span>
+        <span class="watchhide" id="rehearsalParts">
+          <label class="small">My part
+            <select class="rhsel" id="rhMyPart" aria-label="The part to hear in Solo and Duet"></select>
+          </label>
+          <label class="small" id="rhPartnerWrap">Partner
+            <select class="rhsel" id="rhPartner" aria-label="The partner part to hear in Duet"></select>
+          </label>
+        </span>
+        <span class="rh-note watchhide" id="rehearsalNote"></span>
         <button id="btnFullscreen" type="button" aria-pressed="false">⛶ Full screen</button>
       </div>
     </div>
@@ -1407,7 +1426,15 @@ const state = {
   cues: null,               // { v: 1, lines: { "<lineIndex>": { part: {g, dx, dz} } }, cast: { part: "Played by name" } }
   cueSource: "local",       // "cloud" | "local" — follows the mode, with a local fallback
   dirLine: 0,               // the line open in the director
-  dirPart: null             // the character selected in the director
+  dirPart: null,            // the character selected in the director
+  // Rehearsal playback (P2): "full" | "solo" | "duet". The focus
+  // and partner stay null while they are automatic (the part this
+  // device recorded most, and its most-recorded partner); picking
+  // one in the toggle makes it explicit. Client-side only.
+  rehearsalMode: "full",
+  rehearsalPart: null,
+  rehearsalPartner: null,
+  rehearsalPlayed: []       // P2: { line, part, audible, at } for the running show
 };
 const $ = (id) => document.getElementById(id);
 const takeKey = (part, idx) => part + ":" + idx;
@@ -2872,7 +2899,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); renderRehearsal(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -4497,13 +4524,126 @@ async function toggleRecord(idx, btn) {
     } catch (e) {
       toast("Couldn't save that take (" + e.message + "). Your recording wasn't kept.", true);
     }
-    renderCast(); renderScript(); renderPlaybill(); renderCallSheet();
+    renderCast(); renderScript(); renderPlaybill(); renderCallSheet(); renderRehearsal();
     if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   };
   recorder.start();
   btn.classList.add("recording");
   btn.textContent = "■ Stop & save";
 }
+/* ---------------- Rehearsal playback (P2) ----------------
+   A three-way toggle on playback: Full cast hears everyone,
+   Solo hears only the chosen part, Duet hears that part plus
+   one chosen partner. It is a rehearsal tool, not a remix:
+   a silenced line still plays for its take's full duration —
+   the audio runs muted — so the scene's rhythm and cue timing
+   survive, and its caption still shows (it is the cue you are
+   listening for). The chosen part defaults to the part this
+   device has recorded most, and is changeable in the toggle.
+   Read-only pages (watch / playbill / mentor / imports) always
+   play the full cast: the audience hears the whole show. */
+function rehearsalCounts() {
+  const counts = {};
+  PART_ORDER.forEach(function (p) { counts[p] = 0; });
+  Object.keys(state.takes).forEach(function (k) {
+    const part = k.split(":")[0];
+    if (part in counts) counts[part]++;
+  });
+  return counts;
+}
+function mostRecordedPart(exclude) {
+  const counts = rehearsalCounts();
+  let best = null, bestN = -1;
+  PART_ORDER.forEach(function (p) {
+    if (p === exclude) return;
+    if (counts[p] > bestN) { best = p; bestN = counts[p]; }
+  });
+  return best;
+}
+function rehearsalFocusPart() {
+  if (state.rehearsalPart && PARTS[state.rehearsalPart]) return state.rehearsalPart;
+  return mostRecordedPart(null) || state.myPart;
+}
+function rehearsalPartnerPart() {
+  const focus = rehearsalFocusPart();
+  if (state.rehearsalPartner && PARTS[state.rehearsalPartner] && state.rehearsalPartner !== focus) return state.rehearsalPartner;
+  return mostRecordedPart(focus) || PART_ORDER.find(function (p) { return p !== focus; }) || focus;
+}
+function audiencePlayback() {
+  return !!(state.watchMode || state.playbillMode || state.mentorMode || state.importMode || state.playbillPlaying || state.importPlaying);
+}
+function effectiveRehearsalMode() {
+  return audiencePlayback() ? "full" : state.rehearsalMode;
+}
+function rehearsalAudible(part) {
+  const mode = effectiveRehearsalMode();
+  if (mode === "solo") return part === rehearsalFocusPart();
+  if (mode === "duet") return part === rehearsalFocusPart() || part === rehearsalPartnerPart();
+  return true;
+}
+function saveRehearsalPref() {
+  try {
+    localStorage.setItem("ghostlight:rehearsal", JSON.stringify({
+      mode: state.rehearsalMode, part: state.rehearsalPart, partner: state.rehearsalPartner
+    }));
+  } catch (e) {}
+}
+function renderRehearsal() {
+  const seg = $("rehearsalSeg");
+  if (!seg) return;
+  const mode = state.rehearsalMode;
+  $("rhBtnFull").classList.toggle("sel", mode === "full");
+  $("rhBtnSolo").classList.toggle("sel", mode === "solo");
+  $("rhBtnDuet").classList.toggle("sel", mode === "duet");
+  const focus = rehearsalFocusPart(), partner = rehearsalPartnerPart();
+  const fill = function (sel, value) {
+    if (!sel) return;
+    sel.innerHTML = "";
+    PART_ORDER.forEach(function (p) {
+      const o = document.createElement("option");
+      o.value = p; o.textContent = PARTS[p].name;
+      sel.appendChild(o);
+    });
+    sel.value = value;
+  };
+  fill($("rhMyPart"), focus);
+  fill($("rhPartner"), partner);
+  $("rehearsalParts").style.display = mode === "full" ? "none" : "";
+  $("rhPartnerWrap").style.display = mode === "duet" ? "" : "none";
+  const note = $("rehearsalNote");
+  if (note) {
+    note.textContent = mode === "solo"
+      ? "Only " + PARTS[focus].name + " is heard — the other lines play as silence, captions and all, so the cues keep their timing."
+      : mode === "duet"
+        ? "Only " + PARTS[focus].name + " and " + PARTS[partner].name + " are heard — the other lines play as silence, captions and all."
+        : "Everyone is heard, just as recorded.";
+  }
+}
+function setRehearsalMode(mode) {
+  state.rehearsalMode = (mode === "solo" || mode === "duet") ? mode : "full";
+  saveRehearsalPref();
+  renderRehearsal();
+}
+window.__glRehearsal = function () {
+  return {
+    mode: state.rehearsalMode,
+    effectiveMode: effectiveRehearsalMode(),
+    focus: rehearsalFocusPart(),
+    partner: rehearsalPartnerPart(),
+    audible: PART_ORDER.filter(function (p) { return rehearsalAudible(p); }),
+    played: state.rehearsalPlayed.slice(),
+    muted: sharedAudio.muted
+  };
+};
+try {
+  const rh = JSON.parse(localStorage.getItem("ghostlight:rehearsal") || "null");
+  if (rh) {
+    if (rh.mode === "solo" || rh.mode === "duet" || rh.mode === "full") state.rehearsalMode = rh.mode;
+    if (typeof rh.part === "string") state.rehearsalPart = rh.part;
+    if (typeof rh.partner === "string") state.rehearsalPartner = rh.partner;
+  }
+} catch (e) {}
+
 const sharedAudio = new Audio();
 sharedAudio.preload = "auto";
 function playTake(idx) {
@@ -4517,7 +4657,7 @@ async function deleteTake(idx) {
   const line = SCENE.lines[idx];
   try { await Store().deleteTake(state.production.code, line.part, idx); } catch (e) { /* keep UI simple */ }
   delete state.takes[takeKey(line.part, idx)];
-  renderCast(); renderScript(); renderPlaybill(); renderCallSheet();
+  renderCast(); renderScript(); renderPlaybill(); renderCallSheet(); renderRehearsal();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
   toast("Take deleted for line " + (idx + 1) + ".");
 }
@@ -5049,6 +5189,7 @@ async function playScene(preView) {
   }
   primeAudio();
   state.playing = true;
+  state.rehearsalPlayed = []; // P2: this show's line-by-line audibility log
   state.lastGazette = null; // A3: tonight's rave is filed fresh at the bows
   const gc = $("gazetteCard"); if (gc) gc.classList.add("hidden");
   const token = ++state.playToken;
@@ -5127,13 +5268,21 @@ async function playScene(preView) {
       if (row) row.classList.add("playing");
       const take = state.takes[takeKey(line.part, i)];
       if (take) {
-        setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text);
+        // P2: in Solo / Duet rehearsal playback a line outside
+        // the chosen cast still performs — muted, for its take's
+        // full duration — and its caption still shows: it is the
+        // cue the chosen part is listening for.
+        const audible = rehearsalAudible(line.part);
+        state.rehearsalPlayed.push({ line: i, part: line.part, audible: audible, at: Date.now() });
+        setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text +
+          (audible ? "" : ' <span class="missing">(silent in ' + effectiveRehearsalMode() + ' rehearsal — listening for the cue)</span>'));
         await playClip(take.url, alive, function () {
           // ~55% through the line: the 3D camera begins easing
           // toward the next speaker.
           if (state.view3d && state.view3d.anticipate) { try { state.view3d.anticipate(); } catch (e) {} }
-        });
+        }, !audible);
       } else {
+        state.rehearsalPlayed.push({ line: i, part: line.part, audible: rehearsalAudible(line.part), missing: true, at: Date.now() });
         setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text +
           ' <span class="missing">(not recorded yet)</span>');
         setTimeout(function () {
@@ -5168,11 +5317,15 @@ async function playScene(preView) {
     if (state.playToken === token) stopScene(true);
   }
 }
-function playClip(url, alive, onProgress) {
+function playClip(url, alive, onProgress, muted) {
   return new Promise(function (resolve) {
     let done = false, progDone = false;
     const started = Date.now();
-    const finish = function () { if (!done) { done = true; clearInterval(iv); resolve(); } };
+    const finish = function () { if (!done) { done = true; clearInterval(iv); sharedAudio.muted = false; resolve(); } };
+    // P2: a silenced rehearsal line plays through this same
+    // element, muted — so it lasts exactly as long as its take,
+    // and the watchdog below guards it exactly the same way.
+    sharedAudio.muted = !!muted;
     sharedAudio.src = url;
     sharedAudio.onended = finish;
     sharedAudio.onerror = finish;
@@ -5201,6 +5354,7 @@ function stopScene(finished) {
   state.playToken++;
   houseAmbienceStop();
   try { sharedAudio.pause(); } catch (e) {}
+  sharedAudio.muted = false; // P2: a stopped silent line never leaves the stage muted
   $("btnPlay").classList.remove("hidden");
   $("btnStop").classList.add("hidden");
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
@@ -5406,6 +5560,13 @@ $("houseToggle").addEventListener("change", function () {
 $("btnStop").addEventListener("click", function () { stopScene(false); });
 $("viewBtn2d").addEventListener("click", function () { chooseView("2d"); });
 $("viewBtn3d").addEventListener("click", function () { chooseView("3d"); });
+// P2: rehearsal playback toggle — Full cast / Solo / Duet, with
+// the focus part and duet partner picked right beside it.
+$("rhBtnFull").addEventListener("click", function () { setRehearsalMode("full"); });
+$("rhBtnSolo").addEventListener("click", function () { setRehearsalMode("solo"); });
+$("rhBtnDuet").addEventListener("click", function () { setRehearsalMode("duet"); });
+$("rhMyPart").addEventListener("change", function () { state.rehearsalPart = this.value; saveRehearsalPref(); renderRehearsal(); });
+$("rhPartner").addEventListener("change", function () { state.rehearsalPartner = this.value; saveRehearsalPref(); renderRehearsal(); });
 
 /* ---------------- Full screen (stage bar) ----------------
    The stage frame goes full screen via the standard Fullscreen

@@ -153,6 +153,18 @@ remembers the night's peak ("The meter hit 'Deafening' at the
 bows"), and in local rehearsals the cast's own claps move the
 needle too, so they can play with it before anyone is watching.
 
+**The Gazette rave** — after Bravo, the house critic files a
+review: a framed newspaper card ("The Ghost Light Gazette")
+composed entirely from that night's real facts — the play, the
+cast names in lights, the stage, the audience's reaction totals
+and bouquets, and the applause meter's peak — with varied
+templates and a rotating critic byline, so no two nights read
+alike. The critic only raves; there is no pan in the building.
+The rave is saved with the production (inside the cues payload —
+no schema change), waits in the **Your audience** card for the
+cast to re-read, and prints on the playbill like a review
+clipped to the program.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, and Seaside Boardwalk. The scenery

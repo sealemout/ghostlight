@@ -24,9 +24,15 @@
    2) GhostLightStageView — the 3D performance view: a fullscreen
       theater (the stage from (1), house seats, a caption overlay,
       Stop / back-to-2D controls) that the playback engine drives
-      through a small controller object. If WebGL or the Three.js
-      CDN is unavailable, open() resolves null and the page falls
-      back to the 2D performance with a friendly note.
+      through a small controller object. The controller also
+      directs the camera: it frames whoever is speaking (a
+      two-shot with the next speaker when they fit, a drift toward
+      them as a line runs out, a pull-back for the finale),
+      re-spaces the cast for the viewport's shape, and offers a
+      fullscreen toggle (the Fullscreen API, or a fill-the-window
+      fallback where the API doesn't exist). If WebGL or the
+      Three.js CDN is unavailable, open() resolves null and the
+      page falls back to the 2D performance with a friendly note.
 
    3) GhostLightEntrance — the showpiece camera glide over a
       stylized Rockefeller plaza, toward a theater marquee,

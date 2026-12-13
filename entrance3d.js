@@ -269,7 +269,24 @@
     rat: function (THREE) { return buildPaperFigure(THREE, "rat"); },
     kid: function (THREE) { return buildPaperFigure(THREE, "kid"); },
     grownup: function (THREE) { return buildPaperFigure(THREE, "grownup"); },
-    builder: function (THREE) { return buildPaperFigure(THREE, "builder"); }
+    builder: function (THREE) { return buildPaperFigure(THREE, "builder"); },
+    keeper: function (THREE) { return buildPaperFigure(THREE, "keeper"); },
+    daughter: function (THREE) { return buildPaperFigure(THREE, "daughter"); },
+    gull: function (THREE) { return buildPaperFigure(THREE, "gull"); },
+    sailor: function (THREE) { return buildPaperFigure(THREE, "sailor"); },
+    fog: function (THREE) { return buildPaperFigure(THREE, "fog"); },
+    substitute: function (THREE) { return buildPaperFigure(THREE, "substitute"); },
+    clown: function (THREE) { return buildPaperFigure(THREE, "clown"); },
+    principal: function (THREE) { return buildPaperFigure(THREE, "principal"); },
+    plant: function (THREE) { return buildPaperFigure(THREE, "plant"); },
+    bossowl: function (THREE) { return buildPaperFigure(THREE, "bossowl"); },
+    elephant: function (THREE) { return buildPaperFigure(THREE, "elephant"); },
+    penguin: function (THREE) { return buildPaperFigure(THREE, "penguin"); },
+    firefly: function (THREE) { return buildPaperFigure(THREE, "firefly"); },
+    zookeeper: function (THREE) { return buildPaperFigure(THREE, "zookeeper"); },
+    skater: function (THREE) { return buildPaperFigure(THREE, "skater"); },
+    snowman: function (THREE) { return buildPaperFigure(THREE, "snowman"); },
+    shaker: function (THREE) { return buildPaperFigure(THREE, "shaker"); }
   };
   function placeholderFigure(THREE, color) {
     return buildPaperFigure(THREE, null, color);

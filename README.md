@@ -13,7 +13,7 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — eight original scenes, five
+Live at **https://ghostlightstage.com** — ten original scenes, five
 stages, a 3D Grand Entrance, and a Deep stage view for performances,
 with record and playback in the browser.
 Productions are private by default: only people with a production's
@@ -64,10 +64,21 @@ code (or a per-part invite code) can open it.
   the laughter with a serious face, and the Classroom Plant, who
   has been in the corner eleven years and has seen things. Four
   parts, 14 lines.
+- **"Dessert!"** — the sequel to *The Chef's Big Night*: the Lobster
+  returns, not as dinner but as a guest of honor with his own spoon,
+  the evening's soufflé must not fall, and the Cat holds the floor
+  still by sitting on it. The same five parts, 13 lines.
+- **"The Zoo After Dark"** — an ensemble farce: the zookeeper has
+  the night off, so the Owl (Manager) runs the zoo with a visor and
+  a clipboard, the Elephant gives away every ticket, the Penguin's
+  snack stand serves only fish, and a little lost Firefly needs
+  guiding home before the gates open at dawn. Five parts (the Owl
+  (Manager), the Elephant, the Penguin, the Firefly, the
+  Zookeeper), 14 lines.
 
 **Tonight's program & the playbill** — the landing page presents the
 scenes as poster cards (an act label, the part and line counts, and
-one line of flavor each), and the program lists all eight scenes the
+one line of flavor each), and the program lists all ten scenes the
 same way. Every production also gets a **printable playbill**: one
 keepsake page with the scene, the whole cast of parts and how much
 of each part is recorded, the stage it plays on, the date, and the

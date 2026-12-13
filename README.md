@@ -359,7 +359,12 @@ crown comes off"). Costumes play on the Flat and Deep stages
 alike and save with the production's cues like the rest of the
 direction; a dressed part keeps its signature piece in the
 printed playbill ("· wearing the Crown"), and "Back to bare
-stage clothes" undresses one part at a time. Directions play on both the Flat and Deep
+stage clothes" undresses one part at a time. Direction can also be
+placed by hand: the Director's timeline strip shows every line,
+and a gesture or face chip can be dragged onto a line (or tapped
+to pick it up, then put down with a tap on the line) — it lands
+on the picked character on that line, writing the very same cues
+the buttons set. Directions play on both the Flat and Deep
 stages, save with the production (the `gl_cues` table in cloud
 mode, local storage otherwise), travel inside exported
 performance files, and can be reset to the house defaults at any

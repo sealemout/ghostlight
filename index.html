@@ -166,6 +166,20 @@
   .dirchar .cmark{color:var(--gold); font-size:12px; font-weight:800}
   .dirpal{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:9px 0}
   .dirpal button.sel{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
+  /* Drag-onto-timeline directing (D4): gesture and face chips
+     can be dragged onto a line in the timeline strip below (or
+     picked up with a tap and put down with a tap on a line).
+     A picked-up chip glows like a trunk piece; the line under
+     a drag glows too. Same cue data as the buttons — this is
+     only another way to place it. */
+  .dirpal button[draggable="true"]{cursor:grab}
+  .dirpal button.armed{box-shadow:0 0 0 2px var(--gold) inset, 0 0 10px rgba(255,207,110,.55); border-color:var(--gold)}
+  .dirtimeline{display:flex; gap:6px; flex-wrap:wrap; margin:10px 0 4px}
+  .dirtline{border:1px solid var(--line); background:#241636; color:var(--ink); border-radius:999px; padding:7px 11px; font-size:13px; font-weight:700}
+  .dirtline.sel{border-color:var(--gold); box-shadow:0 0 0 1px var(--gold) inset}
+  .dirtline.dragover{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
+  .dirtline .tl-cue{color:var(--gold); font-weight:800}
+  .dirtline.dragover .tl-cue{color:#2a1a05}
   /* Wardrobe trunk (D3): the armed piece glows, and while one is
      armed (or being dragged) the cast can be tapped / dropped on —
      the .actors row is pointer-events:none the rest of the time,
@@ -1135,25 +1149,31 @@
         </div>
         <button class="small" id="dirNext" type="button">Next ▶</button>
       </div>
+      <div class="dirtimeline" id="dirTimeline" aria-label="Timeline — every line in the show"></div>
+      <p class="small">The timeline is every line in the show. Tap a line to step to it — or
+      put direction straight onto a line: drag a gesture or a face onto it (desktop), or tap a
+      gesture or face to pick it up and then tap the line it belongs on. It lands on the
+      character picked above, on that line — the same direction the buttons set, just placed
+      by hand. The Prev / Next buttons stay for stepping one line at a time.</p>
       <div class="dirchars" id="dirChars"></div>
       <div class="dirpal" id="dirGestures">
         <span class="small" style="font-weight:700">Gesture:</span>
-        <button class="small" type="button" data-g="wave">👋 Wave</button>
-        <button class="small" type="button" data-g="hop">🐇 Hop</button>
-        <button class="small" type="button" data-g="spin">🌀 Spin</button>
-        <button class="small" type="button" data-g="bow">🙇 Bow</button>
-        <button class="small" type="button" data-g="point">👉 Point</button>
-        <button class="small" type="button" data-g="shake">🫨 Shake</button>
-        <button class="small" type="button" data-g="none">Still</button>
+        <button class="small" type="button" data-g="wave" draggable="true">👋 Wave</button>
+        <button class="small" type="button" data-g="hop" draggable="true">🐇 Hop</button>
+        <button class="small" type="button" data-g="spin" draggable="true">🌀 Spin</button>
+        <button class="small" type="button" data-g="bow" draggable="true">🙇 Bow</button>
+        <button class="small" type="button" data-g="point" draggable="true">👉 Point</button>
+        <button class="small" type="button" data-g="shake" draggable="true">🫨 Shake</button>
+        <button class="small" type="button" data-g="none" draggable="true">Still</button>
         <button class="small ghost" type="button" id="dirHouseBtn">⌂ House</button>
       </div>
       <div class="dirpal" id="dirExpressions">
         <span class="small" style="font-weight:700">Face:</span>
-        <button class="small" type="button" data-e="smile">😊 Smile</button>
-        <button class="small" type="button" data-e="wow">😲 Wow</button>
-        <button class="small" type="button" data-e="sleepy">😴 Sleepy</button>
-        <button class="small" type="button" data-e="brave">😤 Brave</button>
-        <button class="small" type="button" data-e="proud">😎 Proud</button>
+        <button class="small" type="button" data-e="smile" draggable="true">😊 Smile</button>
+        <button class="small" type="button" data-e="wow" draggable="true">😲 Wow</button>
+        <button class="small" type="button" data-e="sleepy" draggable="true">😴 Sleepy</button>
+        <button class="small" type="button" data-e="brave" draggable="true">😤 Brave</button>
+        <button class="small" type="button" data-e="proud" draggable="true">😎 Proud</button>
       </div>
       <p class="small">Faces are direction too: the face you pick for a character plays on
       that line, on the Flat and Deep stages alike. No face picked means the house
@@ -1752,6 +1772,7 @@ const state = {
   dirLine: 0,               // the line open in the director
   dirPart: null,            // the character selected in the director
   trunkPiece: null,         // D3: the wardrobe piece currently picked up in the Director
+  dirArmed: null,           // D4: a gesture/face chip picked up for the timeline {kind:"g"|"e", value}
   // Rehearsal playback (P2): "full" | "solo" | "duet". The focus
   // and partner stay null while they are automatic (the part this
   // device recorded most, and its most-recorded partner); picking
@@ -2913,6 +2934,39 @@ window.__glExpr = function () {
     svgs[p] = svg ? (svg.getAttribute("data-expr") || "") : "";
   });
   return { list: EXPRESSIONS.slice(), labels: Object.assign({}, EXPRESSION_LABELS), cues: cues, faces: faces, svgs: svgs };
+};
+/* ---------------- Drag-onto-timeline directing (D4) ----------------
+   The gesture and face palettes gain a second way to place a
+   cue: drag a chip onto a line in the timeline strip (desktop),
+   or tap a chip to pick it up and tap a line to put it down
+   (touch). Both routes call applyDirChip, which writes through
+   the very same setCue as the palette buttons — same cue data,
+   no new storage — and steps the Director to the line it landed
+   on so the result previews at once. The Prev / Next stepper
+   and the palette buttons stay exactly as they were. */
+function applyDirChip(kind, value, lineIdx) {
+  if (!state.production || state.playing) return false;
+  const i = Math.max(0, Math.min(lineIdx | 0, SCENE.lines.length - 1));
+  const part = state.dirPart && PARTS[state.dirPart] ? state.dirPart : SCENE.lines[i].part;
+  state.dirPart = part;
+  if (kind === "g") setCue(i, part, { g: value });
+  else if (kind === "e") setCue(i, part, { e: value });
+  else return false;
+  state.dirLine = i;
+  state.dirArmed = null;
+  renderDirector();
+  if (kind === "g" && value !== "none") playGesture2D(part, value);
+  return true;
+}
+window.__glDirTimeline = function () {
+  return {
+    armed: state.dirArmed ? { kind: state.dirArmed.kind, value: state.dirArmed.value } : null,
+    line: state.dirLine, part: state.dirPart,
+    lines: SCENE.lines.map(function (l, idx) {
+      return { i: idx, part: l.part, sel: idx === state.dirLine,
+               cue: state.dirPart ? !!cueOverride(idx, state.dirPart) : false };
+    })
+  };
 };
 window.__glWardrobe = function () {
   const base = {}, cues = {}, stage = {}, svgs = {}, eff0 = {};
@@ -6658,12 +6712,34 @@ function renderDirector() {
     });
     box.appendChild(b);
   });
+  // D4: the timeline strip — one chip per line; the open line is
+  // lit, and a chip carries a pencil when the picked character
+  // already has direction on that line.
+  const tl = $("dirTimeline");
+  if (tl) {
+    tl.innerHTML = "";
+    SCENE.lines.forEach(function (ln, idx) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "dirtline" + (idx === i ? " sel" : "");
+      b.setAttribute("data-tline", String(idx));
+      b.textContent = (idx + 1) + ". " + PARTS[ln.part].name;
+      if (cueOverride(idx, state.dirPart)) {
+        const m = document.createElement("span");
+        m.className = "tl-cue"; m.textContent = " ✎"; m.title = "Your direction on this line";
+        b.appendChild(m);
+      }
+      tl.appendChild(b);
+    });
+  }
   const cue = cueFor(i, state.dirPart);
   document.querySelectorAll("#dirGestures [data-g]").forEach(function (b) {
     b.classList.toggle("sel", (cue.g || "none") === b.getAttribute("data-g"));
+    b.classList.toggle("armed", !!state.dirArmed && state.dirArmed.kind === "g" && state.dirArmed.value === b.getAttribute("data-g"));
   });
   document.querySelectorAll("#dirExpressions [data-e]").forEach(function (b) {
     b.classList.toggle("sel", cue.e === b.getAttribute("data-e"));
+    b.classList.toggle("armed", !!state.dirArmed && state.dirArmed.kind === "e" && state.dirArmed.value === b.getAttribute("data-e"));
   });
   // D3 wardrobe: the trunk shows what the selected character
   // wears for the whole show, and which piece is picked up; the
@@ -6968,12 +7044,68 @@ $("dirGestures").addEventListener("click", function (e) {
   if (!b || !state.production || state.playing) return;
   const g = b.getAttribute("data-g");
   setCue(state.dirLine, state.dirPart, { g: g });
+  // D4: the tapped chip also stays picked up, so a tap on a
+  // timeline line puts the same gesture down there too.
+  state.dirArmed = { kind: "g", value: g };
   if (g !== "none") playGesture2D(state.dirPart, g);
   renderDirector();
+});
+// D4 drag sources: dragging a gesture or face chip carries its
+// kind:value as text, and picks the chip up like a tap does.
+[["dirGestures", "data-g", "g"], ["dirExpressions", "data-e", "e"]].forEach(function (cfg) {
+  const box = $(cfg[0]);
+  if (!box) return;
+  box.addEventListener("dragstart", function (e) {
+    const b = e.target.closest ? e.target.closest("[" + cfg[1] + "]") : null;
+    if (!b) return;
+    const v = b.getAttribute(cfg[1]);
+    state.dirArmed = { kind: cfg[2], value: v };
+    try { e.dataTransfer.setData("text/plain", cfg[2] + ":" + v); e.dataTransfer.effectAllowed = "copy"; } catch (err) {}
+    renderDirector();
+  });
+});
+// D4 timeline targets: a tap steps here (or puts a picked-up
+// chip down); a drop lands the dragged chip on that line.
+$("dirTimeline").addEventListener("click", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-tline]") : null;
+  if (!b || !state.production || state.playing) return;
+  const idx = parseInt(b.getAttribute("data-tline"), 10);
+  if (state.dirArmed) { applyDirChip(state.dirArmed.kind, state.dirArmed.value, idx); return; }
+  state.dirLine = idx;
+  renderDirector();
+});
+$("dirTimeline").addEventListener("dragover", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-tline]") : null;
+  if (!b) return;
+  e.preventDefault();
+  try { e.dataTransfer.dropEffect = "copy"; } catch (err) {}
+  document.querySelectorAll("#dirTimeline .dirtline.dragover").forEach(function (x) { if (x !== b) x.classList.remove("dragover"); });
+  b.classList.add("dragover");
+});
+$("dirTimeline").addEventListener("dragleave", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-tline]") : null;
+  if (b) b.classList.remove("dragover");
+});
+$("dirTimeline").addEventListener("drop", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-tline]") : null;
+  if (!b) return;
+  e.preventDefault();
+  b.classList.remove("dragover");
+  let chip = state.dirArmed;
+  try {
+    const t = e.dataTransfer.getData("text/plain") || "";
+    const m = t.match(/^([ge]):(.+)$/);
+    if (m) chip = { kind: m[1], value: m[2] };
+  } catch (err) {}
+  if (chip) applyDirChip(chip.kind, chip.value, parseInt(b.getAttribute("data-tline"), 10));
+});
+document.addEventListener("dragend", function () {
+  document.querySelectorAll("#dirTimeline .dirtline.dragover").forEach(function (x) { x.classList.remove("dragover"); });
 });
 $("dirHouseBtn").addEventListener("click", function () {
   if (!state.production || state.playing) return;
   clearCue(state.dirLine, state.dirPart);
+  state.dirArmed = null; // D4: house blocking puts the picked-up chip down too
   renderDirector();
 });
 $("dirTrunk").addEventListener("click", function (e) {
@@ -7011,7 +7143,9 @@ $("dirBareBtn").addEventListener("click", function () {
 $("dirExpressions").addEventListener("click", function (e) {
   const b = e.target.closest ? e.target.closest("[data-e]") : null;
   if (!b || !state.production || state.playing) return;
-  setCue(state.dirLine, state.dirPart, { e: b.getAttribute("data-e") });
+  const v = b.getAttribute("data-e");
+  setCue(state.dirLine, state.dirPart, { e: v });
+  state.dirArmed = { kind: "e", value: v }; // D4: picked up for the timeline, like a gesture chip
   renderDirector();
 });
 document.querySelectorAll("[data-nudge]").forEach(function (b) {

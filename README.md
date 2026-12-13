@@ -297,15 +297,18 @@ scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, Seaside Boardwalk, the Moonlit
 Amphitheater — an outdoor stone semicircle under a night sky, the
 Broadway Palace — a grand gold-and-red marquee theater on a city
-night, red carpet out — and the Cozy Living Room, the
+night, red carpet out — the Cozy Living Room, the
 playing-at-home stage with a rug, a sofa, a bookshelf, and a lamp
-glowing warm. The scenery
+glowing warm — and Lighthouse Point, a rocky point at night
+where the lighthouse beam sweeps slowly past, made for the
+keeper's daughter. The scenery
 is alive, quietly: the plaza tree twinkles in drifting snow, seaside
 waves roll under a gull that crosses now and then, Emerald City
 shimmers, the school stars sway on their strings, the Grand
 Theater's chandelier glows warm, fireflies drift over the
 amphitheater's stone steps, the Palace marquee bulbs twinkle over
-the street, and the living-room lamp breathes its glow — all of it still for
+the street, the living-room lamp breathes its glow, and the
+lighthouse beam sweeps slowly past the point — all of it still for
 reduced-motion audiences.
 
 **The Grand Entrance** — an optional showpiece opener for Performance

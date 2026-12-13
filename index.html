@@ -589,6 +589,20 @@
   .marquee.mq-broadway{background:linear-gradient(180deg,#9c2739,#5d1420); border-color:#ffcf6e}
   .marquee.mq-living{background:linear-gradient(180deg,#7c4a2d,#4f2d1a); border-color:#ffb37a}
   .marquee.mq-point{background:linear-gradient(180deg,#17384a,#0d2436); border-color:#ffe9a8}
+  /* ---------- the lobby (L0) ----------
+     A small entrance at the bare domain, shown once per device:
+     the marquee, two warm lines about the ghost light itself,
+     and one door. It is a door, not a directory — no codes, no
+     lists, nothing private, and nothing that pitches. While it
+     is up, the studio waits behind it; entering (or already
+     having entered, or arriving by any invited link) opens the
+     studio directly, forever after. */
+  body.lobbymode #landing, body.lobbymode #localBanner, body.lobbymode footer{display:none}
+  .lobby-inner{max-width:540px; margin:5vh auto 0; text-align:center; padding:0 4px}
+  .lobby-bulb{width:76px; height:76px; filter:drop-shadow(0 0 16px rgba(255,207,110,.9)); margin-bottom:16px}
+  .lobby-line{font-size:16.5px; line-height:1.6; color:var(--ink); margin:14px auto; max-width:460px}
+  .lobby-line.dim{color:var(--muted)}
+  .lobby-enter{font-size:17px; padding:14px 32px; margin-top:12px}
   /* The opening title card + the bow credits, over the stage. */
   .titlecard{
     position:absolute; inset:0; z-index:12; display:flex; flex-direction:column;
@@ -841,6 +855,23 @@
     other phones can't join this production until cloud storage is on.
     Export a performance file to share your lines meanwhile.
   </div>
+
+  <!-- The lobby (L0): the theater's front door. Shown once per
+       device at the bare domain only; every invited route walks
+       straight past it. See maybeShowLobby() below. -->
+  <section id="lobby" class="hidden">
+    <div class="lobby-inner">
+      <svg class="lobby-bulb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="13" fill="#ffcf6e"/><rect x="29" y="38" width="6" height="13" rx="2" fill="#8a6d3b"/><rect x="19" y="51" width="26" height="4" rx="2" fill="#8a6d3b"/></svg>
+      <div class="marquee">
+        <div class="mq-title">Ghost Light</div>
+      </div>
+      <p class="lobby-line">When the house empties, one bulb stays burning on the bare
+      stage — the ghost light — so the theater is never quite dark.</p>
+      <p class="lobby-line dim">It holds the stage for whoever comes next.
+      The light is on, and your seat is saved.</p>
+      <p><button class="gold lobby-enter" id="btnEnterStudio" type="button">Enter the studio</button></p>
+    </div>
+  </section>
 
   <!-- Landing -->
   <section id="landing">
@@ -8816,6 +8847,53 @@ $("btnInstallDismiss").addEventListener("click", function () {
   $("installCard").classList.add("hidden");
 });
 
+/* ---------------- The lobby (L0) ----------------
+   The bare domain opens on the lobby ONCE per device
+   (localStorage ghostlight:lobbySeen). Entering sets the flag,
+   and the bare domain opens the studio directly ever after —
+   nobody pays a tap toll at every rehearsal. Every invited
+   route bypasses the lobby exactly as it always has: the
+   /watch/<token>, /playbill/<token> and /mentor/<token> pages,
+   any link carrying a destination (a query string or a hash),
+   and a device with a production already under way
+   (ghostlight:last, which the studio reopens on arrival).
+   Arriving by an invited route also sets the flag, so the
+   lobby never steps in front of a guest later either. The
+   lobby holds no codes, no lists of shows, nothing private. */
+const LOBBY_KEY = "ghostlight:lobbySeen";
+function lobbySeen() {
+  try { return !!localStorage.getItem(LOBBY_KEY); } catch (e) { return false; }
+}
+function markLobbySeen() {
+  try { localStorage.setItem(LOBBY_KEY, "1"); } catch (e) {}
+}
+function lobbyHasDestination() {
+  if (watchTokenFromPath() || mentorTokenFromPath() || playbillTokenFromPath()) return true;
+  if (location.search || location.hash) return true;
+  try { if (localStorage.getItem("ghostlight:last")) return true; } catch (e) {}
+  return false;
+}
+function maybeShowLobby() {
+  if (lobbySeen() || lobbyHasDestination()) return false;
+  document.body.classList.add("lobbymode");
+  $("lobby").classList.remove("hidden");
+  $("landing").classList.add("hidden");
+  return true;
+}
+function enterStudio() {
+  markLobbySeen();
+  document.body.classList.remove("lobbymode");
+  $("lobby").classList.add("hidden");
+  if (!state.watchMode && !state.mentorMode && !state.playbillMode) {
+    $("landing").classList.remove("hidden");
+  }
+  window.scrollTo(0, 0);
+}
+$("btnEnterStudio").addEventListener("click", enterStudio);
+window.__glLobby = function () {
+  return { shown: document.body.classList.contains("lobbymode"), seen: lobbySeen() };
+};
+
 /* ---------------- The public watch page (F2) ----------------
    /watch/<token> is rewritten to this page by Netlify (see
    _redirects). The token is the ONLY credential here: the two
@@ -9095,6 +9173,7 @@ function backToPlaybillShelf() {
   // Start with curtains open so the cast is visible before the first performance.
   $("curtainL").classList.add("open"); $("curtainR").classList.add("open");
   renderInstallCard();
+  maybeShowLobby();
   // The service worker exists only so the studio is installable; it
   // caches nothing and passes every fetch through to the network.
   if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
@@ -9120,11 +9199,11 @@ function backToPlaybillShelf() {
     $("localBanner").classList.remove("hidden");
   }
   const wtoken = watchTokenFromPath();
-  if (wtoken) { await initWatch(wtoken); return; }
+  if (wtoken) { markLobbySeen(); await initWatch(wtoken); return; }
   const mtoken = mentorTokenFromPath();
-  if (mtoken) { await initMentor(mtoken); return; }
+  if (mtoken) { markLobbySeen(); await initMentor(mtoken); return; }
   const pbtoken = playbillTokenFromPath();
-  if (pbtoken) { await initPlaybill(pbtoken); return; }
+  if (pbtoken) { markLobbySeen(); await initPlaybill(pbtoken); return; }
   await refreshMyPlaybill();
   const last = localStorage.getItem("ghostlight:last");
   if (last) {

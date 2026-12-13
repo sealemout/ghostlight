@@ -100,6 +100,17 @@ poster on the shelf has two doors back in: **Watch**, which opens
 the production and goes straight to the performance, and **Open**,
 which returns to rehearsing it.
 
+**The lobby** — the bare domain opens on a small lobby, once per
+device: the Ghost Light marquee, two warm lines about the bulb that
+stays burning so the theater is never dark, and one door — **Enter
+the studio**. After that first entry the domain opens the studio
+directly, and every invited link (`/watch/<token>`,
+`/playbill/<token>`, `/mentor/<token>`), any link carrying a
+destination, and a device with a production already under way all
+walk straight past the lobby to their own page. The lobby is a
+door, never a directory: no production codes, no lists of shows,
+nothing private on it, and the maker's name nowhere on it.
+
 **Imported performances — from performance files** — beside the
 library, an **Add a performance file** button shelves the keepsake
 files a production exports (`ghostlight-performance-*.json`, v1 and

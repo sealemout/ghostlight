@@ -428,7 +428,13 @@ stays safe. Props scale and flip, always stand behind the cast,
 and are saved per production in the same cues payload (the set
 map plus set cues: a placed piece can rise or vanish at a chosen
 line — "the moon rises at line 9" — and holds from that line on).
-"Strike the set" clears a scene's set. Sets render on the Flat
+"Strike the set" clears a scene's set. A **🎲 Mix the set**
+button clicks through ready-made sets built from the same props
+— Forest, Night Sky, Snow Day, By the Sea, Town, and back to
+Empty — each one a starting point that stays fully editable
+piece by piece afterward: a selected piece wears a gold ring,
+and the panel's standing hint reads "Tap a piece to pick it up,
+tap where it goes." Sets render on the Flat
 and Deep stages and in every playback that carries the
 production's cues, and the printed playbill lists the set with a
 "Sets by …" credit drawn from the cast's names in lights (blank

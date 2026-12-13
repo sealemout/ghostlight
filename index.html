@@ -286,6 +286,11 @@
   @keyframes bdSway{from{transform:rotate(-2.3deg)}to{transform:rotate(2.3deg)}}
   .bd-chand-glow{animation:bdChand 5.4s ease-in-out infinite alternate}
   @keyframes bdChand{from{opacity:.32}to{opacity:.6}}
+  /* Moonlit Amphitheater (T1): fireflies drift and glow over
+     the stone steps — transform/opacity only, slow and quiet,
+     and still under reduced-motion like every bd-* life. */
+  .bd-firefly{animation:bdFirefly 5.5s ease-in-out infinite alternate}
+  @keyframes bdFirefly{0%{transform:translate(0,0); opacity:.25}50%{opacity:.95}100%{transform:translate(9px,-11px); opacity:.4}}
   .curtain{position:absolute; top:0; bottom:0; width:52%; z-index:8; transition:transform 1.15s ease-in-out; pointer-events:none;
     background:
       linear-gradient(100deg, transparent 26%, rgba(255,216,160,.10) 44%, rgba(255,216,160,.03) 58%, transparent 72%),
@@ -547,6 +552,7 @@
   .marquee.mq-school{background:linear-gradient(180deg,#6e5236,#54381e); border-color:#d9c9a8}
   .marquee.mq-emerald{background:linear-gradient(180deg,#0d5c33,#052e1b); border-color:#3fae6a}
   .marquee.mq-seaside{background:linear-gradient(180deg,#2e7fb8,#1c5a86); border-color:#bfe6fb}
+  .marquee.mq-moonlit{background:linear-gradient(180deg,#232a52,#141b3d); border-color:#ffe9a8}
   /* The opening title card + the bow credits, over the stage. */
   .titlecard{
     position:absolute; inset:0; z-index:12; display:flex; flex-direction:column;
@@ -767,7 +773,7 @@
     .footlights{animation:none !important}
     .mote{display:none !important}
     .captionbar.turn{animation:none !important}
-    .bd-twinkle, .bd-snow, .bd-wave, .bd-wave2, .bd-gull-bob, .bd-shimmer, .bd-shimmer-soft, .bd-sway, .bd-chand-glow{animation:none !important}
+    .bd-twinkle, .bd-snow, .bd-wave, .bd-wave2, .bd-gull-bob, .bd-shimmer, .bd-shimmer-soft, .bd-sway, .bd-chand-glow, .bd-firefly{animation:none !important}
     .bd-gull{display:none !important}
     .marquee::before, .marquee::after{animation:none !important}
     .credits .cr-roll{animation:none !important}
@@ -1786,6 +1792,34 @@ const SCENES = {
       { part: "zookeeper", text: "Good morning, everyone. I had the night off — did anything happen? …Why is the Elephant wearing tickets? And why is there a lantern in the fish?" },
       { part: "bossowl",   text: "Nothing to report, Keeper. The zoo ran itself beautifully. Same time tomorrow — I shall bring my own visor." }
     ]
+  },
+  "snow-globe": {
+    id: "snow-globe",
+    title: "The Snow Globe",
+    label: "One act · The Snow Globe",
+    act: "One act",
+    flavor: "Two tiny friends inside a snow globe wonder about the giant, warm world outside the glass.",
+    blurb: "A quiet two-hander for the season — a Skater and a Snowman who live inside a snow globe wonder about the giant, warm world outside the glass, until somebody shakes the globe and they decide home is wherever the dance is. Three parts, twelve lines.",
+    parts: {
+      skater:  { name: "The Skater",  color: "#7ec8ff", costume: "a striped scarf & skates that never quite stop" },
+      snowman: { name: "The Snowman", color: "#e8eef4", costume: "a carrot nose that keeps slipping & a coal smile" },
+      shaker:  { name: "The Shaker",  color: "#ffcf6e", costume: "a giant, kindly voice from outside the glass" }
+    },
+    order: ["skater", "snowman", "shaker"],
+    lines: [
+      { part: "skater",  text: "Do you ever wonder about out there? Past the glass, where the giant world is warm?" },
+      { part: "snowman", text: "Every day. Mostly I wonder whether my nose is pointing at it. It slips. It has ambitions." },
+      { part: "skater",  text: "They say out there the snow falls up sometimes. And the houses are as big as — well, as big as everything." },
+      { part: "snowman", text: "And the hands. Have you seen the hands? Gentle, mostly. Except — oh. Oh no. Hold on to your scarf." },
+      { part: "shaker",  text: "Oops. Sorry, little ones. Just dusting the shelf. Is everybody still standing?" },
+      { part: "skater",  text: "The sky is falling sideways! Snowman — catch my hand! We are dancing whether we like it or not!" },
+      { part: "snowman", text: "I am spinning! My nose is spinning separately! Is this what out there feels like?" },
+      { part: "shaker",  text: "There you are. Safe and sound. I do love watching you two in the snow." },
+      { part: "skater",  text: "Wait. Look. The snow is settling… and it is beautiful. It always lands different, and it is always ours." },
+      { part: "snowman", text: "My nose landed pointing home. Even my nose knows. Out there can be giant and warm all it likes." },
+      { part: "skater",  text: "Home is not the glass, is it? Home is wherever the dance is — and you, mid-spin, laughing." },
+      { part: "snowman", text: "Then let them shake the world whenever they like. We will hold hands, we will spin, and we will call it weather." }
+    ]
   }
 };
 let SCENE = SCENES["oz-scarecrow"];
@@ -1891,9 +1925,10 @@ const STAGES = {
   plaza:   { name: "Rockefeller Plaza", vibe: "the tree, the rink & the gold statue", curtains: false },
   school:  { name: "School Auditorium", vibe: "wood stage & a play-night banner",     curtains: true },
   emerald: { name: "Emerald City",      vibe: "green & gold & glittering",            curtains: false },
-  seaside: { name: "Seaside Boardwalk", vibe: "string lights over the sea",           curtains: false }
+  seaside: { name: "Seaside Boardwalk", vibe: "string lights over the sea",           curtains: false },
+  moonlit: { name: "Moonlit Amphitheater", vibe: "stone steps, night sky & fireflies", curtains: false }
 };
-const STAGE_ORDER = ["grand", "plaza", "school", "emerald", "seaside"];
+const STAGE_ORDER = ["grand", "plaza", "school", "emerald", "seaside", "moonlit"];
 
 /* ---------------- State ---------------- */
 const state = {
@@ -3902,6 +3937,58 @@ function penguinFace(expr, smileStr) {
   return smileStr;
 }
 
+function snowmanFace(expr, smileStr) {
+  // The Snowman (S6): a snow head and a carrot nose that never
+  // moves (it has slipped, and it stays slipped) — the variants
+  // redraw only the coal eyes, brows, and the coal-dot mouth.
+  if (expr === "smile" || !expr) return smileStr;
+  const ink = "#241631";
+  const nose = '<path d="M46 30 L64 39 L47 37 Z" fill="#f07f1f" stroke="#c95f0e" stroke-width="1"/>';
+  if (expr === "wow") return '<path d="M37 17 Q44 13.5 49 17 M51 17 Q56 13.5 63 17" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="44" cy="26" r="3.4" fill="#ffffff"/><circle cx="56" cy="26" r="3.4" fill="#ffffff"/>' +
+    '<circle cx="44" cy="26.3" r="1.7" fill="' + ink + '"/><circle cx="56" cy="26.3" r="1.7" fill="' + ink + '"/>' + nose +
+    '<circle cx="50" cy="41" r="2" fill="' + ink + '"/>';
+  if (expr === "sleepy") return '<path d="M40.5 26 Q44 29.5 47.5 26 M52.5 26 Q56 29.5 59.5 26" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' + nose +
+    '<circle cx="50" cy="41" r="1.2" fill="' + ink + '"/>' +
+    '<path d="M68 8 l5 0 l-5 5 l5 0" stroke="#8d7ba8" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (expr === "brave") return '<path d="M40 18 L48 21.5 M60 18 L52 21.5" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="44" cy="26" r="2" fill="' + ink + '"/><circle cx="56" cy="26" r="2" fill="' + ink + '"/>' + nose +
+    '<path d="M45 41 h10" stroke="' + ink + '" stroke-width="1.6" stroke-linecap="round"/>';
+  if (expr === "proud") return '<path d="M40.5 19.5 Q44 16 47.5 19.5 M52.5 19.5 Q56 16 59.5 19.5" stroke="' + ink + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M40.5 27 Q44 23.5 47.5 27 M52.5 27 Q56 23.5 59.5 27" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' + nose +
+    '<circle cx="43" cy="38.5" r="1.2" fill="' + ink + '"/><circle cx="46.5" cy="40.8" r="1.2" fill="' + ink + '"/><circle cx="50" cy="41.8" r="1.2" fill="' + ink + '"/><circle cx="53.5" cy="40.8" r="1.2" fill="' + ink + '"/><circle cx="57" cy="38.5" r="1.2" fill="' + ink + '"/>';
+  return smileStr;
+}
+function shakerVoice(expr) {
+  // The Shaker (S6) has no figure — a giant, kindly presence
+  // heard from outside the glass: a warm glow and the rings of
+  // a voice arriving through the sky. The Director's faces
+  // still land here, as the voice's weather: the same five
+  // expressions, drawn as glow and rings instead of a face.
+  const gold = "#ffcf6e", pale = "#ffe9a8";
+  if (expr === "wow") return '<circle cx="50" cy="56" r="34" fill="' + gold + '" opacity=".14"/><circle cx="50" cy="56" r="22" fill="' + gold + '" opacity=".22"/>' +
+    '<circle cx="50" cy="56" r="9" fill="' + pale + '"/>' +
+    '<path d="M22 56 a28 28 0 0 1 56 0 M29 56 a21 21 0 0 1 42 0 M36 56 a14 14 0 0 1 28 0" stroke="' + gold + '" stroke-width="2.6" fill="none" stroke-linecap="round" transform="rotate(180 50 56)"/>' +
+    '<path d="M50 12 v7 M50 93 v7 M6 56 h7 M87 56 h7" stroke="' + gold + '" stroke-width="2.6" stroke-linecap="round"/>';
+  if (expr === "sleepy") return '<circle cx="50" cy="60" r="26" fill="' + gold + '" opacity=".08"/><circle cx="50" cy="60" r="15" fill="' + gold + '" opacity=".14"/>' +
+    '<circle cx="50" cy="60" r="6" fill="' + pale + '" opacity=".75"/>' +
+    '<path d="M33 60 a17 17 0 0 1 34 0" stroke="' + gold + '" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".6" transform="rotate(180 50 60)"/>' +
+    '<path d="M64 22 l5 0 l-5 5 l5 0 M73 14 l6 0 l-6 6 l6 0" stroke="#8d7ba8" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (expr === "brave") return '<circle cx="50" cy="56" r="30" fill="' + gold + '" opacity=".16"/><circle cx="50" cy="56" r="19" fill="' + gold + '" opacity=".24"/>' +
+    '<circle cx="50" cy="56" r="8" fill="' + pale + '"/>' +
+    '<path d="M26 56 a24 24 0 0 1 48 0 M33 56 a17 17 0 0 1 34 0" stroke="' + gold + '" stroke-width="3" fill="none" stroke-linecap="round" transform="rotate(180 50 56)"/>' +
+    '<path d="M50 16 v8 M50 88 v8 M10 56 h8 M82 56 h8 M22 28 l6 6 M72 78 l6 6 M78 28 l-6 6 M28 78 l-6 6" stroke="' + gold + '" stroke-width="2.6" stroke-linecap="round"/>';
+  if (expr === "proud") return '<circle cx="50" cy="56" r="32" fill="' + gold + '" opacity=".2"/><circle cx="50" cy="56" r="20" fill="' + gold + '" opacity=".28"/>' +
+    '<circle cx="50" cy="56" r="8.5" fill="' + pale + '"/>' +
+    '<path d="M24 56 a26 26 0 0 1 52 0 M31 56 a19 19 0 0 1 38 0 M38 56 a12 12 0 0 1 24 0" stroke="' + gold + '" stroke-width="2.8" fill="none" stroke-linecap="round" transform="rotate(180 50 56)"/>' +
+    '<path d="M22 24 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z M78 84 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2z" fill="' + pale + '"/>';
+  // smile (the house voice): a soft glow and three gentle rings
+  return '<circle cx="50" cy="56" r="30" fill="' + gold + '" opacity=".15"/><circle cx="50" cy="56" r="19" fill="' + gold + '" opacity=".22"/>' +
+    '<circle cx="50" cy="56" r="7.5" fill="' + pale + '"/>' +
+    '<path d="M25 56 a25 25 0 0 1 50 0 M32 56 a18 18 0 0 1 36 0 M39 56 a11 11 0 0 1 22 0" stroke="' + gold + '" stroke-width="2.4" fill="none" stroke-linecap="round" transform="rotate(180 50 56)"/>' +
+    '<path d="M26 26 l1 2.4 2.4 1 -2.4 1 -1 2.4 -1 -2.4 -2.4 -1 2.4 -1z" fill="' + pale + '" opacity=".8"/>';
+}
+
 /* ---------------- Wardrobe pieces (D3) ----------------
    Sixteen flat paper costume pieces in the house style, drawn
    in the figures' own 100x160 coordinate space (head ~cy26-30,
@@ -4270,6 +4357,29 @@ function actorSVGFace(part, expr) {
       '<circle cx="86" cy="74" r="4.5" fill="none" stroke="#9aa7b4" stroke-width="2.2"/><path d="M86 78.5 v8 M86 83 h4.5" stroke="#9aa7b4" stroke-width="2" stroke-linecap="round"/>' +
       '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#6b5a43" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="M29 142 h15 M57 142 h15" stroke="#3a2a1a" stroke-width="6" stroke-linecap="round"/></svg>';
+    case "skater": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Skater">' +
+      '<path d="M34 20 Q50 2 66 20 L66 25 L34 25 Z" fill="#b03047"/>' +
+      '<circle cx="50" cy="4" r="5" fill="#fdf6e0"/>' + common.head +
+      '<path d="M36 46 L64 46 L69 104 L31 104 Z" fill="#2e7fb8"/>' +
+      '<path d="M35 43.5 h30 v7.5 h-30 Z" fill="#f2b705"/><path d="M41 43.5 h5 v7.5 h-5 M54 43.5 h5 v7.5 h-5" fill="#b03047"/>' +
+      '<rect x="55" y="50" width="8.5" height="21" rx="3" fill="#f2b705"/><path d="M55.5 60 h7.5 M55.5 66 h7.5" stroke="#b03047" stroke-width="2.4"/>' +
+      '<path d="M34 56 L15 72 M66 56 L84 66" stroke="#2e7fb8" stroke-width="9" stroke-linecap="round"/>' +
+      '<circle cx="14" cy="74" r="4.2" fill="#7a4a22"/><circle cx="85" cy="68" r="4.2" fill="#7a4a22"/>' +
+      '<path d="M40 104 L37 132 M60 104 L71 124" stroke="#3c2450" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M30 133 h13 M65 121 l12 5" stroke="#2b2b33" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M27 139 h19 M61 127 l17 7" stroke="#9aa7b4" stroke-width="2.6" stroke-linecap="round"/></svg>';
+    case "snowman": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Snowman">' +
+      '<ellipse cx="50" cy="124" rx="25" ry="25" fill="#e8eff6"/>' +
+      '<ellipse cx="50" cy="86" rx="19" ry="20" fill="#f4f7fa"/>' +
+      '<path d="M32 80 L13 66 M13 66 l-5 -7 M13 66 l-8 0 M68 80 L87 66 M87 66 l5 -7 M87 66 l8 0" stroke="#6b4a2f" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="80" r="2.2" fill="#241631"/><circle cx="50" cy="92" r="2.2" fill="#241631"/><circle cx="50" cy="118" r="2.2" fill="#241631"/>' +
+      '<circle cx="50" cy="28" r="15" fill="#f7fafc"/>' +
+      snowmanFace(expr, '<circle cx="44" cy="26" r="2" fill="#241631"/><circle cx="56" cy="26" r="2" fill="#241631"/><path d="M46 30 L64 39 L47 37 Z" fill="#f07f1f" stroke="#c95f0e" stroke-width="1"/><circle cx="43.5" cy="38" r="1.1" fill="#241631"/><circle cx="46.8" cy="40.3" r="1.1" fill="#241631"/><circle cx="50" cy="41.2" r="1.1" fill="#241631"/><circle cx="53.2" cy="40.3" r="1.1" fill="#241631"/><circle cx="56.5" cy="38" r="1.1" fill="#241631"/>') +
+      '<path d="M35 42.5 Q50 49.5 65 42.5 L65 48.5 Q50 55.5 35 48.5 Z" fill="#b03047"/>' +
+      '<g transform="rotate(-7 50 12)"><path d="M39 13 L41 1 L59 1 L61 13 Z" fill="#2b2b33"/><rect x="32" y="12" width="36" height="5" rx="2.5" fill="#2b2b33"/><rect x="39" y="8" width="22" height="4.5" fill="#b03047"/></g></svg>';
+    case "shaker": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Shaker (a voice from outside the glass)" data-voice="shaker">' +
+      shakerVoice(expr) +
+      '<ellipse cx="50" cy="146" rx="20" ry="3.5" fill="#ffcf6e" opacity=".18"/></svg>';
   }
   return "";
 }
@@ -4378,6 +4488,36 @@ function backdropSVG(kind) {
         return '<path d="M' + (30 + i * 80) + ' 246 L' + (18 + i * 80) + ' 340" stroke="#8a6538" stroke-width="2" opacity=".6"/>';
       }).join("") +
       '<path d="M706 246 l10 -52 h64 l10 52z" fill="#b03047"/><path d="M716 194 h64 l-6 14 h-52z" fill="#fdf6e0"/></svg>';
+  }
+  if (kind === "moonlit") {
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="moonbg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#0d1330"/><stop offset=".62" stop-color="#232a52"/><stop offset="1" stop-color="#2c3358"/></linearGradient></defs>' +
+      '<rect width="800" height="340" fill="url(#moonbg)"/>' +
+      Array.from({length: 46}, function (_, i) {
+        return '<circle cx="' + ((i * 173 + 30) % 800) + '" cy="' + ((i * 41) % 120) + '" r="' + (1 + (i % 3) * 0.5).toFixed(1) + '" fill="#ffeeb0" opacity=".75"/>';
+      }).join("") +
+      Array.from({length: 6}, function (_, i) {
+        return '<circle class="bd-twinkle" cx="' + ((i * 211 + 90) % 800) + '" cy="' + (18 + (i * 29) % 90) + '" r="1.9" fill="#fff7d6" style="animation-delay:-' + ((i * 0.53) % 2.9).toFixed(2) + 's;animation-duration:' + (2.6 + (i % 4) * 0.4).toFixed(2) + 's"/>';
+      }).join("") +
+      '<circle cx="648" cy="58" r="44" fill="#ffe9a8" opacity=".16"/>' +
+      '<circle cx="648" cy="58" r="29" fill="#fdf6e0"/>' +
+      '<circle cx="638" cy="50" r="5" fill="#e8ddba" opacity=".8"/><circle cx="657" cy="66" r="3.6" fill="#e8ddba" opacity=".8"/><circle cx="644" cy="70" r="2.6" fill="#e8ddba" opacity=".7"/>' +
+      '<path d="M60 236 v-64 M740 236 v-64" stroke="#565a68" stroke-width="13"/>' +
+      '<path d="M47 172 h26 M727 172 h26" stroke="#6b6f7e" stroke-width="7"/>' +
+      '<circle cx="60" cy="162" r="5" fill="#ffdf8a" opacity=".9"/><circle cx="740" cy="162" r="5" fill="#ffdf8a" opacity=".9"/>' +
+      '<path d="M-20 340 L-20 268 Q400 208 820 268 L820 340 Z" fill="#454a5c"/>' +
+      '<path d="M-20 292 Q400 236 820 292" stroke="#5b6070" stroke-width="7" fill="none"/>' +
+      '<path d="M-20 316 Q400 264 820 316" stroke="#5b6070" stroke-width="7" fill="none"/>' +
+      '<path d="M40 340 L40 282 Q400 230 760 282 L760 340 Z" fill="#565a68"/>' +
+      '<path d="M40 308 Q400 260 760 308" stroke="#6b6f7e" stroke-width="6" fill="none"/>' +
+      '<ellipse cx="400" cy="322" rx="300" ry="20" fill="#7d8191"/>' +
+      '<ellipse cx="400" cy="320" rx="300" ry="20" fill="none" stroke="#9aa0b0" stroke-width="2.5" opacity=".7"/>' +
+      Array.from({length: 14}, function (_, i) {
+        const fx = 60 + (i * 53) % 680, fy = 128 + (i * 37) % 120;
+        return '<circle class="bd-firefly" cx="' + fx + '" cy="' + fy + '" r="2.6" fill="#e8ff9a" style="animation-delay:-' + ((i * 0.83) % 5.4).toFixed(2) + 's;animation-duration:' + (4.4 + (i % 5) * 0.55).toFixed(2) + 's"/>';
+      }).join("") +
+      '</svg>';
   }
   // grand stage
   return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +

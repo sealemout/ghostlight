@@ -13,7 +13,7 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — ten original scenes, five
+Live at **https://ghostlightstage.com** — eleven original scenes, six
 stages, a 3D Grand Entrance, and a Deep stage view for performances,
 with record and playback in the browser.
 Productions are private by default: only people with a production's
@@ -75,10 +75,17 @@ code (or a per-part invite code) can open it.
   guiding home before the gates open at dawn. Five parts (the Owl
   (Manager), the Elephant, the Penguin, the Firefly, the
   Zookeeper), 14 lines.
+- **"The Snow Globe"** — a quiet two-hander for the season: a
+  Skater and a Snowman who live inside a snow globe wonder about
+  the giant, warm world outside the glass; then somebody shakes
+  the globe, the snow flies, and they decide home is wherever
+  the dance is. The Shaker — a giant, kindly presence heard
+  from outside the glass — has no figure, only a voice. Three
+  parts (the Skater, the Snowman, the Shaker), 12 lines.
 
 **Tonight's program & the playbill** — the landing page presents the
 scenes as poster cards (an act label, the part and line counts, and
-one line of flavor each), and the program lists all ten scenes the
+one line of flavor each), and the program lists all eleven scenes the
 same way. Every production also gets a **printable playbill**: one
 keepsake page with the scene, the whole cast of parts and how much
 of each part is recorded, the stage it plays on, the date, and the
@@ -287,11 +294,13 @@ clipped to the program.
 
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
-School Auditorium, Emerald City, and Seaside Boardwalk. The scenery
+School Auditorium, Emerald City, Seaside Boardwalk, and the Moonlit
+Amphitheater — an outdoor stone semicircle under a night sky. The scenery
 is alive, quietly: the plaza tree twinkles in drifting snow, seaside
 waves roll under a gull that crosses now and then, Emerald City
-shimmers, the school stars sway on their strings, and the Grand
-Theater's chandelier glows warm — all of it still for
+shimmers, the school stars sway on their strings, the Grand
+Theater's chandelier glows warm, and fireflies drift over the
+amphitheater's stone steps — all of it still for
 reduced-motion audiences.
 
 **The Grand Entrance** — an optional showpiece opener for Performance

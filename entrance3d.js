@@ -913,6 +913,30 @@
        whip-pan), and reduced-motion audiences get clean cuts.
        ------------------------------------------------------------ */
     var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    /* X3 — Audience view: an optional very slow camera sway,
+       like sitting in a seat and leaning while the show plays.
+       OFF by default (the stage-bar toggle is the only way in;
+       the preference is read here as a fallback so a view opened
+       before the page wires it still honors the device choice).
+       The sway is a small offset layered over the director's
+       solved framing each frame — a gentle lean (26s period,
+       +/-0.38) with a smaller rise and fall (37s, +/-0.16) and a
+       whisper of look drift — and reduced-motion audiences never
+       sway. Turning it off settles the camera straight back. */
+    var swayOn = false;
+    try { swayOn = !!(window.localStorage && window.localStorage.getItem("ghostlight:audienceSway") === "1"); } catch (err) {}
+    var swayCur = { x: 0, y: 0, lookX: 0 };
+    function swayOffset(now) {
+      if (!swayOn || REDUCED) { swayCur = { x: 0, y: 0, lookX: 0 }; return swayCur; }
+      var t = now || performance.now();
+      var lean = Math.sin(t * (Math.PI * 2 / 26000));
+      swayCur = {
+        x: lean * 0.38,
+        y: Math.sin(t * (Math.PI * 2 / 37000) + 1.35) * 0.16,
+        lookX: Math.sin(t * (Math.PI * 2 / 26000) - 0.35) * 0.14
+      };
+      return swayCur;
+    }
     var camPos = camera.position.clone();
     var camLook = (function () {
       var d = new THREE.Vector3();
@@ -1026,6 +1050,13 @@
       if (stage.setViewCamera) { try { stage.setViewCamera(camera); } catch (e) {} }
       if (stage.update) { try { stage.update(now || performance.now()); } catch (e) {} }
       stepCam(now || performance.now());
+      // X3: layer the audience sway over the director's framing.
+      var sw = swayOffset(now || performance.now());
+      if (sw.x || sw.y || sw.lookX) {
+        camera.position.x += sw.x;
+        camera.position.y += sw.y;
+        camera.lookAt(camLook.x + sw.lookX, camLook.y, camLook.z);
+      }
       try { renderer.render(scene, camera); }
       catch (e) { close(); return; }
       raf = requestAnimationFrame(frame);
@@ -1038,6 +1069,7 @@
       tweenHouse: function (v, ms) { tween("house", v, ms == null ? 700 : ms); },
       bowAll: function (v) { tween("bow", v, 0); },
       tweenBow: function (v, ms) { tween("bow", v, ms == null ? 900 : ms); },
+      setAudienceSway: function (on) { swayOn = !!on; if (!swayOn) swayCur = { x: 0, y: 0, lookX: 0 }; },
       setSpeaking: function (idx) { speakingIdx = idx; stage.setSpeaking(idx); focusSpeaker(); },
       clearSpeaking: function () {
         speakingIdx = -1; upNextIdx = -1;
@@ -1113,6 +1145,7 @@
           bravo: bravoOn,
           cast: stage.debugFigures ? stage.debugFigures() : [],
           cam: { x: r2(camPos.x), y: r2(camPos.y), z: r2(camPos.z) },
+          sway: { on: swayOn, reduced: REDUCED, x: r2(swayCur.x), y: r2(swayCur.y), lookX: r2(swayCur.lookX) },
           camTarget: { x: r2(camLook.x), y: r2(camLook.y), z: r2(camLook.z) },
           camGoal: { x: r2(goalLook.x), y: r2(goalLook.y), z: r2(goalLook.z) },
           spread: stage.getSpread ? stage.getSpread() : null,

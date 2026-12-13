@@ -1036,6 +1036,7 @@
         <button id="btnStageMap">🗺 Stage: Grand Theater</button>
         <label class="switch watchhide"><input type="checkbox" id="perfToggle" checked> Performance Mode</label>
         <label class="switch"><input type="checkbox" id="houseToggle" checked> House sounds</label>
+        <label class="switch watchhide"><input type="checkbox" id="swayToggle"> Audience sway</label>
         <span class="small watchhide" style="font-weight:700">Stage view:</span>
         <span class="seg watchhide" role="group" aria-label="Stage view">
           <button id="viewBtn2d" class="sel" type="button">Flat stage</button>
@@ -2740,8 +2741,20 @@ window.__glDeep = function () {
     controller: !!state.view3d,
     paper: dbg ? dbg.paper : null,
     setdesign: dbg ? dbg.setdesign : null,
-    cast: dbg ? dbg.cast : null
+    cast: dbg ? dbg.cast : null,
+    sway: dbg ? dbg.sway : null
   };
+};
+window.__glSway = function () {
+  // X3 test hook: the device's Audience sway preference, the
+  // toggle's state, and (while a Deep performance is live) the
+  // sway the camera is actually applying right now.
+  let on = false;
+  try { on = localStorage.getItem("ghostlight:audienceSway") === "1"; } catch (e) {}
+  const t = $("swayToggle");
+  let live = null;
+  try { live = state.view3d && state.view3d.debug ? (state.view3d.debug().sway || null) : null; } catch (e) {}
+  return { on: on, toggle: t ? !!t.checked : null, live: live };
 };
 window.__glSync = function () {
   return {
@@ -7672,6 +7685,7 @@ function attachView3D() {
       return;
     }
     state.view3d = v;
+    if (v.setAudienceSway) { try { v.setAudienceSway(audienceSwayOn()); } catch (e) {} }
     syncView3D();
   });
 }
@@ -8329,6 +8343,19 @@ try { if (localStorage.getItem("ghostlight:houseSounds") === "0") $("houseToggle
 $("houseToggle").addEventListener("change", function () {
   try { localStorage.setItem("ghostlight:houseSounds", this.checked ? "1" : "0"); } catch (e) {}
   if (!this.checked) houseAmbienceStop();
+});
+// X3: the Audience sway preference lives on this device, default
+// OFF — the toggle is the only way in. Flipping it mid-show hands
+// the new setting to the live Deep view at once.
+function audienceSwayOn() {
+  try { return localStorage.getItem("ghostlight:audienceSway") === "1"; } catch (e) { return false; }
+}
+try { if (localStorage.getItem("ghostlight:audienceSway") === "1") $("swayToggle").checked = true; } catch (e) {}
+$("swayToggle").addEventListener("change", function () {
+  try { localStorage.setItem("ghostlight:audienceSway", this.checked ? "1" : "0"); } catch (e) {}
+  if (state.view3d && state.view3d.setAudienceSway) {
+    try { state.view3d.setAudienceSway(this.checked); } catch (e) {}
+  }
 });
 $("btnStop").addEventListener("click", function () { stopScene(false); });
 $("viewBtn2d").addEventListener("click", function () { chooseView("2d"); });

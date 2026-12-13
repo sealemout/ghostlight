@@ -356,7 +356,13 @@ performance simply plays on the Flat stage with a friendly note —
 the Play button never goes dead. The toggle works
 mid-performance in both directions: flip to Deep while the show
 is running and the theater opens on the exact line being spoken;
-flip back and the Flat stage carries on. Under the hood,
+flip back and the Flat stage carries on. An **Audience sway**
+toggle in the stage bar (off by default, remembered per device)
+adds a very slow, gentle lean to the Deep camera while a
+performance plays — like sitting in a seat and leaning — layered
+over the director's framing; it is still for reduced-motion
+audiences, and turning it off settles the camera straight back.
+Under the hood,
 `GhostLightStage3D` (proscenium, curtains, spotlight rig, paper
 figures, speaking/bow beats) is driven by the very same playback
 engine as the Flat stage.

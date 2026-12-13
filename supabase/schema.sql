@@ -54,6 +54,16 @@ alter table public.gl_productions
   add column if not exists mentor_token text;
 
 -- Takes: one row per recorded line. Re-recording a line upserts.
+-- L2 (the understudy, Dec 13, 2026): NO schema change. A part's
+-- understudy takes are stored under a part-key convention —
+-- part "<part>__u" — which the unique (production_code, part,
+-- line_index) key keeps distinct from the lead's rows. Verified
+-- live Dec 13, 2026: a moon__u row inserts beside the moon row,
+-- gl_get_takes returns both, and gl_delete_take removes exactly
+-- the understudy row. The client splits the rows back into lead
+-- and understudy sets on load. Understudy invite codes are
+-- PS2-<PART>-<suffix>; names (castU) and Tonight's-cast flips
+-- (tonight) ride the cues payload, like the M1 cast map.
 create table if not exists public.gl_takes (
   id              bigint generated always as identity primary key,
   production_code text not null references public.gl_productions(code) on delete cascade,

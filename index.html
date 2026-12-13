@@ -634,6 +634,14 @@
     border:1px solid var(--line); background:#1d1229; color:var(--ink);
   }
   .castname input::placeholder{color:#8d7ba8}
+  /* ---------- the understudy (L2) ---------- */
+  .understudy{margin-top:10px; padding-top:8px; border-top:1px dotted var(--line)}
+  .understudy .ustatus{font-size:12.5px; color:var(--muted); margin-bottom:6px}
+  .understudy .uoffer{font-size:13.5px; color:var(--gold); margin:8px 0 4px}
+  .tonight-row{display:flex; flex-wrap:wrap; gap:3px 14px; align-items:center;
+    padding:8px 2px; border-bottom:1px dotted var(--line)}
+  .tonight-row .tn-part{font-weight:800; flex:1 1 110px; min-width:0}
+  .tonight-row .tn-voice{flex:2 1 200px; font-size:13px; min-width:0; overflow-wrap:anywhere}
   /* ---------- the call sheet ----------
      The stage manager's clipboard for a production: one row
      per part with only what the board truly knows — the part,
@@ -1202,6 +1210,22 @@
       and their part is waiting for them. Type a name under “Played by” and it goes up in
       lights — on the marquee, in the playbill, and in the credits when the cast bows.</p>
       <div class="castgrid" id="castGrid"></div>
+    </div>
+
+    <div class="card watchhide" id="tonightCard">
+      <h2>🌙 Tonight's cast</h2>
+      <p class="small">Every part in this theater can have an understudy — a second
+      full recording of the part, kept alongside the lead's, never over it. The
+      understudy has their own invite code (on their part's card above, under the
+      lead's) and rehearses the whole part just like any cast member. Opening a
+      production with an understudy code plays <em>that</em> understudy's own cut
+      on this phone — their own opening night. And when understudy night comes —
+      a real tradition in the theater — flip a part here and tonight's showing
+      hears the understudy's voice for that part. Flip it back and the lead
+      returns. Lines the understudy hasn't recorded yet still play in the lead's
+      voice, so the show always goes on whole.</p>
+      <div id="tonightRows"></div>
+      <p class="small" id="tonightCutNote"></p>
     </div>
 
     <div class="card" id="callSheetCard">
@@ -2022,6 +2046,9 @@ const state = {
   mode: "local",            // "cloud" once Supabase answers, else "local"
   production: null,         // { code, sceneId }
   myPart: "scarecrow",
+  takesU: {},                // L2: the understudies' takes, keyed like takes (`${part}:${lineIndex}`, real part)
+  myVariant: null,          // L2: "u" when this device is rehearsing myPart as its understudy
+  cutPart: null,            // L2: the part this device opened by an understudy code — its own cut plays that part's understudy takes
   pendingScene: "oz-scarecrow", // scene chosen on the landing page
   takes: {},                // `${part}:${lineIndex}` -> { blob, url, mimeType }
   stage: "grand",           // a key of STAGES
@@ -3018,7 +3045,10 @@ function hasCastNames() {
   return PART_ORDER.some(function (p) { return !!castName(p); });
 }
 function starringText() {
-  return "Starring " + PART_ORDER.map(actorLabel).join(" · ");
+  let s = "Starring " + PART_ORDER.map(actorLabel).join(" · ");
+  const us = PART_ORDER.filter(function (p) { return !!castNameU(p); });
+  if (us.length) s += " · Understudy: " + us.map(function (p) { return castNameU(p); }).join(" · ");
+  return s;
 }
 function setCastName(part, raw) {
   if (!PARTS[part]) return;
@@ -3034,8 +3064,160 @@ function setCastName(part, raw) {
   renderMarquee();
   renderPlaybill();
   renderCallSheet();
+  renderTonight();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
 }
+
+/* ---------------- The understudy (L2) ----------------
+   Every part can hold TWO full recordings: the lead's and the
+   understudy's. Storage honesty: no schema change — gl_takes is
+   unique on (production_code, part, line_index), so understudy
+   takes are stored under a part-key convention, part + "__u"
+   (live-verified Dec 13, 2026 on a throwaway production: a
+   moon__u row inserts beside the moon row, reads back through
+   gl_get_takes, and deletes through gl_delete_take, leaving the
+   lead's row untouched). On load the flat take map is split:
+   lead takes in state.takes, understudy takes in state.takesU,
+   both keyed by the REAL part. Local rehearsal mode uses the
+   same keys in its device documents, so the shape is identical.
+   Read-only pages (watch / mentor / playbill) load the split
+   too and keep hearing the lead, except where Tonight's cast
+   (below) has flipped a part for that showing.
+   Codes, never accounts: the lead's invite is PS1-<PART>-<code
+   suffix>; the understudy's is PS2-<PART>-<suffix>. Opening a
+   PS2 code sets myVariant + cutPart: this device rehearses that
+   part as its understudy (its recordings save as the
+   understudy's, the lead's untouched), and playback on this
+   device is the understudy's own cut — their recording in the
+   part, throughout the show. Understudy names ride the cues
+   payload as castU, beside M1's cast; Tonight's cast flips ride
+   it as tonight { part: "u" } — a part absent from tonight is
+   played by its lead. */
+const UNDERSTUDY_SUFFIX = "__u";
+function storagePart(part, variant) { return variant === "u" ? part + UNDERSTUDY_SUFFIX : part; }
+function splitStoragePart(sp) {
+  if (typeof sp === "string" && sp.slice(-UNDERSTUDY_SUFFIX.length) === UNDERSTUDY_SUFFIX) {
+    const p = sp.slice(0, -UNDERSTUDY_SUFFIX.length);
+    if (PARTS[p]) return { part: p, variant: "u" };
+  }
+  return { part: sp, variant: null };
+}
+function splitTakeMap(flat) {
+  const lead = {}, under = {};
+  Object.keys(flat || {}).forEach(function (k) {
+    const cut = k.lastIndexOf(":");
+    if (cut < 0) { lead[k] = flat[k]; return; }
+    const s = splitStoragePart(k.slice(0, cut));
+    if (s.variant === "u") under[takeKey(s.part, k.slice(cut + 1))] = flat[k];
+    else lead[k] = flat[k];
+  });
+  return { lead: lead, under: under };
+}
+function castNameU(part) {
+  if (!state.cues || !state.cues.castU) return "";
+  return cleanCastName(state.cues.castU[part]);
+}
+function setCastNameU(part, raw) {
+  if (!PARTS[part]) return;
+  if (!state.cues) state.cues = emptyCueDoc();
+  const name = cleanCastName(raw);
+  if (!state.cues.castU || typeof state.cues.castU !== "object") state.cues.castU = {};
+  if (name) state.cues.castU[part] = name; else delete state.cues.castU[part];
+  if (!Object.keys(state.cues.castU).length) delete state.cues.castU;
+  saveCues();
+  renderMarquee();
+  renderPlaybill();
+  renderTonight();
+  if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
+}
+function understudyInvite(part) {
+  return state.production ? "PS2-" + part.toUpperCase() + "-" + state.production.code.slice(4) : "";
+}
+function linesRecordedForU(part) {
+  return SCENE.lines.filter(function (l, i) { return l.part === part && state.takesU[takeKey(part, i)]; }).length;
+}
+function leadComplete(part) {
+  const t = linesTotalFor(part);
+  return t > 0 && linesRecordedFor(part) === t;
+}
+function tonightVariant(part) {
+  if (state.cutPart === part) return "u";
+  if (state.cues && state.cues.tonight && state.cues.tonight[part] === "u") return "u";
+  return "lead";
+}
+function setTonight(part, variant) {
+  if (!PARTS[part]) return;
+  if (!state.cues) state.cues = emptyCueDoc();
+  if (!state.cues.tonight || typeof state.cues.tonight !== "object") state.cues.tonight = {};
+  if (variant === "u") state.cues.tonight[part] = "u"; else delete state.cues.tonight[part];
+  if (!Object.keys(state.cues.tonight).length) delete state.cues.tonight;
+  saveCues();
+  renderTonight();
+  renderMarquee();
+}
+function effectiveTake(part, idx) {
+  if (tonightVariant(part) === "u") {
+    const u = state.takesU[takeKey(part, idx)];
+    if (u) return u;
+  }
+  return state.takes[takeKey(part, idx)];
+}
+function scriptTake(idx) {
+  const line = SCENE.lines[idx];
+  if (!line) return null;
+  if (line.part === state.myPart && state.myVariant === "u") return state.takesU[takeKey(line.part, idx)] || null;
+  return state.takes[takeKey(line.part, idx)] || null;
+}
+function renderTonight() {
+  const box = $("tonightRows");
+  if (!box) return;
+  if (!state.production) { box.innerHTML = ""; return; }
+  box.innerHTML = "";
+  PART_ORDER.forEach(function (part) {
+    const v = tonightVariant(part);
+    const leadN = castName(part), uN = castNameU(part);
+    const row = document.createElement("div");
+    row.className = "tonight-row";
+    row.setAttribute("data-tonight-part", part);
+    const pEl = document.createElement("span");
+    pEl.className = "tn-part"; pEl.style.color = PARTS[part].color;
+    pEl.textContent = PARTS[part].name;
+    const vEl = document.createElement("span");
+    vEl.className = "tn-voice"; vEl.setAttribute("data-tonight-voice", part);
+    vEl.textContent = v === "u"
+      ? "Tonight: the understudy" + (uN ? " — " + uN : "") + " · lead " + linesRecordedFor(part) + " of " + linesTotalFor(part) + " in · understudy " + linesRecordedForU(part) + " of " + linesTotalFor(part) + " in"
+      : "Tonight: the lead" + (leadN ? " — " + leadN : "") + " · lead " + linesRecordedFor(part) + " of " + linesTotalFor(part) + " in · understudy " + linesRecordedForU(part) + " of " + linesTotalFor(part) + " in";
+    const b = document.createElement("button");
+    b.className = "small" + (v === "u" ? " gold" : " ghost");
+    b.type = "button";
+    b.setAttribute("data-tonight", part);
+    b.textContent = v === "u" ? "Bring back the lead" : "Understudy tonight";
+    b.addEventListener("click", function () { setTonight(part, v === "u" ? "lead" : "u"); });
+    row.appendChild(pEl); row.appendChild(vEl); row.appendChild(b);
+    box.appendChild(row);
+  });
+  const note = $("tonightCutNote");
+  if (note) note.textContent = state.cutPart
+    ? "You opened this production with an understudy code, so on this phone the show is the understudy's own cut: " + PARTS[state.cutPart].name + " plays in the understudy's voice, with the lead's voice in any line the understudy hasn't recorded yet."
+    : "";
+}
+window.__glUnderstudy = function () {
+  const lead = {}, under = {}, eff = {};
+  PART_ORDER.forEach(function (p) {
+    lead[p] = linesRecordedFor(p); under[p] = linesRecordedForU(p); eff[p] = tonightVariant(p);
+  });
+  return {
+    myVariant: state.myVariant, myPart: state.myPart, cutPart: state.cutPart,
+    lead: lead, understudy: under, tonight: eff,
+    sources: SCENE.lines.map(function (l, i) {
+      const u = state.takesU[takeKey(l.part, i)];
+      const e = effectiveTake(l.part, i);
+      return e && u && e === u ? "u" : e ? "lead" : "none";
+    }),
+    castU: state.cues && state.cues.castU ? Object.assign({}, state.cues.castU) : {},
+    invites: PART_ORDER.map(function (p) { return understudyInvite(p); })
+  };
+};
 
 /* ---------------- The call sheet ----------------
    The stage manager's clipboard view of a production: one row
@@ -3795,6 +3977,22 @@ function sanitizeCueDoc(doc) {
     });
     if (Object.keys(cast).length) out.cast = cast;
   }
+  if (doc.castU && typeof doc.castU === "object") {
+    const castU = {};
+    Object.keys(doc.castU).forEach(function (part) {
+      if (!PARTS[part]) return;
+      const n = cleanCastName(doc.castU[part]);
+      if (n) castU[part] = n;
+    });
+    if (Object.keys(castU).length) out.castU = castU;
+  }
+  if (doc.tonight && typeof doc.tonight === "object") {
+    const tn = {};
+    Object.keys(doc.tonight).forEach(function (part) {
+      if (PARTS[part] && doc.tonight[part] === "u") tn[part] = "u";
+    });
+    if (Object.keys(tn).length) out.tonight = tn;
+  }
   const lb = cleanLinesBy(doc.linesBy);
   if (lb) out.linesBy = lb;
   const dn = sanitizeDirNotes(doc.notes);
@@ -3936,6 +4134,8 @@ async function resetAllCues() {
   // they are billing, not blocking. The Gazette's rave stays
   // too: a review of a past night is a keepsake, not blocking.
   const keepCast = state.cues && state.cues.cast ? state.cues.cast : null;
+  const keepCastU = state.cues && state.cues.castU ? state.cues.castU : null;
+  const keepTonight = state.cues && state.cues.tonight ? state.cues.tonight : null;
   const keepGazette = state.cues && state.cues.gazette ? state.cues.gazette : null;
   const keepLinesBy = state.cues ? cleanLinesBy(state.cues.linesBy) : "";
   const keepNotes = state.cues ? sanitizeDirNotes(state.cues.notes) : null;
@@ -3946,12 +4146,14 @@ async function resetAllCues() {
   const keepSetDesign = state.cues ? sanitizeSetDesign(state.cues.setdesign) : null;
   state.cues = emptyCueDoc();
   if (keepCast) state.cues.cast = keepCast;
+  if (keepCastU) state.cues.castU = keepCastU;
+  if (keepTonight) state.cues.tonight = keepTonight;
   if (keepGazette) state.cues.gazette = keepGazette;
   if (keepLinesBy) state.cues.linesBy = keepLinesBy;
   if (keepNotes) state.cues.notes = keepNotes;
   if (keepCostumes) state.cues.costumes = keepCostumes;
   if (keepSetDesign) state.cues.setdesign = keepSetDesign;
-  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes || keepCostumes || keepSetDesign;
+  const keepAny = keepCast || keepCastU || keepTonight || keepGazette || keepLinesBy || keepNotes || keepCostumes || keepSetDesign;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -5010,6 +5212,7 @@ function renderPlaybill() {
       (state.myPart === part ? ' <span class="pb-costume">(your part)</span>' : "") +
       '</span><span class="pb-status">' + status + "</span></div>" +
       '<div class="pb-rowname" data-pb-name="' + part + '"></div>' +
+      '<div class="pb-rowname" data-pb-name-u="' + part + '"></div>' +
       '<span data-pb-wardrobe="' + part + '"></span>';
   });
   el.innerHTML =
@@ -5040,6 +5243,13 @@ function renderPlaybill() {
   el.querySelectorAll("[data-pb-name]").forEach(function (row) {
     const n = castName(row.getAttribute("data-pb-name"));
     if (n) row.textContent = "played by " + n;
+    else row.remove();
+  });
+  // L2: the understudy is credited in the program, under the lead.
+  el.querySelectorAll("[data-pb-name-u]").forEach(function (row) {
+    const part = row.getAttribute("data-pb-name-u");
+    const u = castNameU(part), n = castName(part);
+    if (u) row.textContent = n ? PARTS[part].name + ": " + n + ". Understudy: " + u + "." : "Understudy: " + u + ".";
     else row.remove();
   });
   // D3: a dressed part keeps its signature piece in the program.
@@ -5127,6 +5337,46 @@ function renderCast() {
     const inp = card.querySelector("[data-castname]");
     inp.value = castName(part);
     inp.addEventListener("input", function () { setCastName(part, inp.value); });
+    // L2: this part's understudy — their own invite code, their
+    // own name in lights, their own line count, and (when the
+    // lead's recording is complete) the warm offer itself. A part
+    // is never "taken": there is always room for an understudy.
+    const uDone = linesRecordedForU(part), uTotal = linesTotalFor(part);
+    const uBox = document.createElement("div");
+    uBox.className = "understudy";
+    uBox.setAttribute("data-understudy", part);
+    const uInvite = understudyInvite(part);
+    const isMyU = state.myVariant === "u" && state.myPart === part;
+    uBox.innerHTML =
+      '<div class="ustatus">' + (uDone ? "Understudy · " + uDone + " of " + uTotal + " lines in" : "Understudy · no lines in yet") + "</div>" +
+      '<div class="castname"><label for="castname-u-' + part + '">Understudy</label>' +
+      '<input type="text" id="castname-u-' + part + '" data-castname-u="' + part + '" maxlength="' + CAST_NAME_MAX +
+      '" autocomplete="off" placeholder="the understudy’s real name"></div>' +
+      '<div class="invite" title="Understudy invite code">' + uInvite + "</div>" +
+      '<div class="row"><button class="small" data-copy-u="' + uInvite + '">Copy understudy invite</button></div>' +
+      '<p class="uoffer hidden"></p>' +
+      '<div class="row ujoinrow hidden"><button class="small gold" data-understudy-join="' + part + '">Be the understudy</button></div>';
+    const uInp = uBox.querySelector("[data-castname-u]");
+    uInp.value = castNameU(part);
+    uInp.addEventListener("input", function () { setCastNameU(part, uInp.value); });
+    const offer = uBox.querySelector(".uoffer"), joinRow = uBox.querySelector(".ujoinrow");
+    if (isMyU) {
+      offer.textContent = "You are rehearsing " + PARTS[part].name + " as its understudy — your lines save as the understudy's, and the lead's lines stay just as they are.";
+      offer.classList.remove("hidden");
+    } else if (leadComplete(part)) {
+      offer.textContent = PARTS[part].name + " is cast. Want to be the understudy?";
+      offer.classList.remove("hidden");
+      joinRow.classList.remove("hidden");
+    }
+    const joinBtn = uBox.querySelector("[data-understudy-join]");
+    if (joinBtn) joinBtn.addEventListener("click", function () {
+      state.myPart = part; state.myVariant = "u"; state.cutPart = part;
+      renderCast(); renderScript(); renderPlaybill(); renderTonight();
+      toast("You are the understudy for " + PARTS[part].name + " — record the part below, and it is yours alongside the lead's.");
+    });
+    const copyU = uBox.querySelector("[data-copy-u]");
+    if (copyU) copyU.addEventListener("click", function () { copyText(copyU.getAttribute("data-copy-u"), "Understudy invite code copied. Send it to your understudy."); });
+    card.appendChild(uBox);
     g.appendChild(card);
   });
   g.querySelectorAll("[data-copy]").forEach(function (b) {
@@ -5174,7 +5424,8 @@ function renderScript() {
       }
       list.appendChild(h);
     }
-    const has = !!state.takes[takeKey(line.part, i)];
+    const isU = line.part === state.myPart && state.myVariant === "u";
+    const has = isU ? !!state.takesU[takeKey(line.part, i)] : !!state.takes[takeKey(line.part, i)];
     const div = document.createElement("div");
     div.className = "line" + (line.part === state.myPart ? " mine" : "");
     div.id = "line-" + i;
@@ -5182,7 +5433,7 @@ function renderScript() {
       '<div class="lhead"><span class="num">Line ' + (i + 1) + '</span>' +
       '<span class="who" style="color:' + PARTS[line.part].color + '">' + PARTS[line.part].name + "</span>" +
       '<span class="dot' + (has ? " has" : "") + '"></span>' +
-      '<span class="small">' + (has ? "recorded" : "not recorded yet") + "</span></div>" +
+      '<span class="small">' + (has ? (isU ? "recorded · understudy" : "recorded") : (isU ? "not recorded yet · understudy" : "not recorded yet")) + "</span></div>" +
       '<div class="txt">“' + line.text + "”</div>" +
       '<div class="lrow">' +
       '<button class="small recbtn" data-rec="' + i + '">● Record</button>' +
@@ -5207,7 +5458,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); renderRehearsal(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); renderRehearsal(); renderTonight(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -5256,6 +5507,8 @@ function libraryRemember(code, sceneId, recorded) {
     // line, so the device remembers its cast names alongside.
     if (state.cues && state.cues.cast && Object.keys(state.cues.cast).length) entry.cast = Object.assign({}, state.cues.cast);
     else delete entry.cast;
+    if (state.cues && state.cues.castU && Object.keys(state.cues.castU).length) entry.castU = Object.assign({}, state.cues.castU);
+    else delete entry.castU;
   }
   list.sort(function (a, b) { return String(b.date || "").localeCompare(String(a.date || "")); });
   libraryWrite(list);
@@ -5302,10 +5555,12 @@ function renderLibrary() {
     const castMap = entry.cast && typeof entry.cast === "object" ? entry.cast : null;
     const partIds = Object.keys(sc.parts);
     const anyName = !!castMap && partIds.some(function (p) { return !!cleanCastName(castMap[p]); });
-    if (anyName) {
+    const castUMap = entry.castU && typeof entry.castU === "object" ? entry.castU : null;
+    const anyNameU = !!castUMap && partIds.some(function (p) { return !!cleanCastName(castUMap[p]); });
+    if (anyName || anyNameU) {
       starEl.textContent = "Starring " + partIds.map(function (p) {
-        return cleanCastName(castMap[p]) || sc.parts[p].name;
-      }).join(" · ");
+        return (castMap && cleanCastName(castMap[p])) || sc.parts[p].name;
+      }).join(" · ") + (anyNameU ? " · Understudy: " + partIds.filter(function (p) { return !!cleanCastName(castUMap[p]); }).map(function (p) { return cleanCastName(castUMap[p]); }).join(" · ") : "");
     } else if (starEl) starEl.remove();
     // The sync badge, on the poster too: the entry's stamped
     // state when it has one (the current production stamps it
@@ -6699,6 +6954,7 @@ async function playImported(id) {
     toast("That performance's lines couldn't be played back on this phone.", true);
     return;
   }
+  state.takesU = {}; state.myVariant = null; state.cutPart = null;
   state.cues = rec.cues ? sanitizeCueDoc(rec.cues) : emptyCueDoc();
   state.stage = STAGES[rec.stage] ? rec.stage : "grand";
   state.stageView = "2d";
@@ -6730,6 +6986,7 @@ function backToImports() {
   state.importPlaying = false;
   document.body.classList.remove("importmode");
   state.takes = {};
+  state.takesU = {}; state.myVariant = null; state.cutPart = null;
   state.cues = null;
   $("production").classList.add("hidden");
   $("landing").classList.remove("hidden");
@@ -6744,7 +7001,7 @@ window.__glImports = function () {
 };
 
 /* ---------------- Production flow ---------------- */
-async function openProduction(code, preselectPart) {
+async function openProduction(code, preselectPart, variant) {
   // Opening a real production ends any imported-file playback dress.
   state.importMode = false; state.importPlaying = false;
   document.body.classList.remove("importmode");
@@ -6755,6 +7012,10 @@ async function openProduction(code, preselectPart) {
   state.production = { code: code, sceneId: SCENE.id };
   if (preselectPart && PARTS[preselectPart]) state.myPart = preselectPart;
   if (!PARTS[state.myPart]) state.myPart = PART_ORDER[0];
+  // L2: opening by an understudy code makes this device that
+  // part's understudy, and this phone's show its own cut.
+  state.myVariant = (variant === "u" && PARTS[state.myPart]) ? "u" : null;
+  state.cutPart = state.myVariant === "u" ? state.myPart : null;
   let savedStage = null;
   try { savedStage = localStorage.getItem("ghostlight:stage:" + code); } catch (e) {}
   state.stage = STAGES[savedStage] ? savedStage : "grand";
@@ -6765,9 +7026,12 @@ async function openProduction(code, preselectPart) {
   $("landing").classList.add("hidden");
   $("production").classList.remove("hidden");
   try {
-    state.takes = await Store().loadTakes(code);
+    const split = splitTakeMap(await Store().loadTakes(code));
+    state.takes = split.lead;
+    state.takesU = split.under;
   } catch (e) {
     state.takes = {};
+    state.takesU = {};
     toast("Couldn't load this production's recordings. " + e.message, true);
   }
   state.dirLine = 0;
@@ -6805,7 +7069,12 @@ async function newProduction() {
 }
 function parseCode(raw) {
   const c = (raw || "").trim().toUpperCase().replace(/\s+/g, "");
-  let m = c.match(/^PS1-([A-Z]+)-([A-Z0-9]{4,8})$/);
+  let m = c.match(/^PS2-([A-Z]+)-([A-Z0-9]{4,8})$/);
+  if (m) {
+    // L2: an understudy invite — same production, second recording.
+    return { code: "GL1-" + m[2], part: m[1].toLowerCase(), variant: "u" };
+  }
+  m = c.match(/^PS1-([A-Z]+)-([A-Z0-9]{4,8})$/);
   if (m) {
     // The part is validated in openProduction, once the production's scene is known.
     return { code: "GL1-" + m[2], part: m[1].toLowerCase() };
@@ -6817,7 +7086,7 @@ function parseCode(raw) {
 async function joinProduction() {
   const parsed = parseCode($("joinInput").value);
   const msg = $("joinMsg");
-  if (!parsed) { msg.textContent = "That code doesn't look right. Codes look like GL1-K7QX2M or PS1-SCARECROW-K7QX2M."; return; }
+  if (!parsed) { msg.textContent = "That code doesn't look right. Codes look like GL1-K7QX2M, PS1-SCARECROW-K7QX2M, or PS2-SCARECROW-K7QX2M for an understudy."; return; }
   if (state.mode === "cloud") {
     const exists = await Cloud.productionExists(parsed.code);
     if (!exists) { msg.textContent = "That production wasn't found — check the code and try again."; return; }
@@ -6825,8 +7094,10 @@ async function joinProduction() {
     await Local.createProduction(parsed.code); // local mode can't verify; the code opens a local copy
   }
   localStorage.setItem("ghostlight:last", parsed.code);
-  await openProduction(parsed.code, parsed.part);
-  toast(parsed.part && PARTS[parsed.part] ? "Welcome! Your part — " + PARTS[parsed.part].name + " — is waiting below." : "Production opened.");
+  await openProduction(parsed.code, parsed.part, parsed.variant);
+  toast(parsed.variant === "u" && parsed.part && PARTS[parsed.part]
+    ? "Welcome, understudy! " + PARTS[parsed.part].name + " is yours to rehearse too — your lines save as the understudy's, and this phone plays your own cut."
+    : parsed.part && PARTS[parsed.part] ? "Welcome! Your part — " + PARTS[parsed.part].name + " — is waiting below." : "Production opened.");
 }
 
 /* ---------------- Recording ---------------- */
@@ -6855,18 +7126,25 @@ async function toggleRecord(idx, btn) {
     if (blob.size < 800) { toast("That take was too short to keep — try again.", true); return; }
     const key = takeKey(line.part, recLine);
     const take = { blob: blob, url: URL.createObjectURL(blob), mimeType: type };
+    // L2: when this device is rehearsing myPart as its understudy,
+    // the take is the understudy's — saved under the __u part key
+    // (its sync key is that storage key too, so a retry saves the
+    // understudy's row, never the lead's) and held in takesU.
+    const isU = line.part === state.myPart && state.myVariant === "u";
+    const sPart = storagePart(line.part, isU ? "u" : null);
+    const syncKey = takeKey(sPart, recLine);
     syncTakeStart();
     try {
-      await Store().saveTake(state.production.code, line.part, recLine, blob);
-      state.takes[key] = take;
-      syncTakeSaved(key);
+      await Store().saveTake(state.production.code, sPart, recLine, blob);
+      if (isU) state.takesU[key] = take; else state.takes[key] = take;
+      syncTakeSaved(syncKey);
       toast("Line " + (recLine + 1) + " saved for the " + PARTS[line.part].name + ".");
     } catch (e) {
       // The take is NOT thrown away: it stays on this phone and
       // still plays here, and the sync badge says plainly that it
       // hasn't reached the theater yet, with a way to retry.
-      state.takes[key] = take;
-      syncTakeFailed(key, take);
+      if (isU) state.takesU[key] = take; else state.takes[key] = take;
+      syncTakeFailed(syncKey, take);
       toast("Line " + (recLine + 1) + " couldn't be saved " + (state.mode === "cloud" ? "with the theater" : "on this phone") +
         " (" + e.message + "). It's kept on this phone for now — the badge at the top of the production shows it as not yet saved, with a “Try saving again” button.", true, 7000);
     }
@@ -6994,26 +7272,28 @@ const sharedAudio = new Audio();
 sharedAudio.preload = "auto";
 function playTake(idx) {
   const line = SCENE.lines[idx];
-  const take = state.takes[takeKey(line.part, idx)];
+  const take = scriptTake(idx);
   if (!take) return;
   sharedAudio.src = take.url;
   sharedAudio.play().catch(function () { toast("Tap again to hear it — phones like a fresh tap for sound.", true); });
 }
 async function deleteTake(idx) {
   const line = SCENE.lines[idx];
+  const isU = line.part === state.myPart && state.myVariant === "u";
+  const sPart = storagePart(line.part, isU ? "u" : null);
   syncTakeStart();
   try {
-    await Store().deleteTake(state.production.code, line.part, idx);
+    await Store().deleteTake(state.production.code, sPart, idx);
     state.syncPending = Math.max(0, state.syncPending - 1);
   } catch (e) {
     // The deletion hasn't landed where the take is saved: the
     // badge says the production is not yet saved, and the retry
     // button carries this deletion with it.
     state.syncPending = Math.max(0, state.syncPending - 1);
-    state.syncDeletes.push({ part: line.part, idx: idx });
+    state.syncDeletes.push({ part: sPart, idx: idx });
   }
-  delete state.takes[takeKey(line.part, idx)];
-  delete state.syncUnsaved[takeKey(line.part, idx)];
+  if (isU) delete state.takesU[takeKey(line.part, idx)]; else delete state.takes[takeKey(line.part, idx)];
+  delete state.syncUnsaved[takeKey(sPart, idx)];
   renderSync();
   renderCast(); renderScript(); renderPlaybill(); renderCallSheet(); renderRehearsal();
   if (state.production) libraryRemember(state.production.code, SCENE.id, Object.keys(state.takes).length);
@@ -7553,6 +7833,16 @@ function showCredits() {
     const n = castName(part);
     if (n) row.appendChild(document.createTextNode(" — played by " + n));
     roll.appendChild(row);
+    const uName = castNameU(part);
+    if (uName) {
+      const urow = document.createElement("div");
+      urow.className = "cr-row";
+      const ub = document.createElement("b");
+      ub.textContent = PARTS[part].name + " — understudy";
+      urow.appendChild(ub);
+      urow.appendChild(document.createTextNode(" — played by " + uName));
+      roll.appendChild(urow);
+    }
   });
   c.appendChild(head);
   c.appendChild(roll);
@@ -7824,7 +8114,7 @@ function chooseView(v) {
 
 async function playScene(preView, branchOpts) {
   if (state.playing) return;
-  const recorded = SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
+  const recorded = SCENE.lines.some(function (l, i) { return effectiveTake(l.part, i); });
   if (!recorded) {
     $("playMsg").textContent = "No lines are recorded yet. Record a few lines below first — even one part is a fine start.";
     toast("Record at least one line first, then press Play.", true);
@@ -7934,7 +8224,7 @@ async function playScene(preView, branchOpts) {
       document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
       const row = $("line-" + i);
       if (row) row.classList.add("playing");
-      const take = state.takes[takeKey(line.part, i)];
+      const take = effectiveTake(line.part, i);
       if (take) {
         // P2: in Solo / Duet rehearsal playback a line outside
         // the chosen cast still performs — muted, for its take's
@@ -8372,7 +8662,7 @@ async function importPerformance(file) {
    in 3D view, it hands over its own theater as the performance
    view. Any failure falls back to plain playback. */
 function hasTakes() {
-  return SCENE.lines.some(function (l, i) { return state.takes[takeKey(l.part, i)]; });
+  return SCENE.lines.some(function (l, i) { return effectiveTake(l.part, i); });
 }
 function startEntrance() {
   if (state.playing) return;
@@ -8428,6 +8718,7 @@ $("btnLeave").addEventListener("click", function () {
   }
   stopScene(true);
   state.production = null; state.takes = {};
+  state.takesU = {}; state.myVariant = null; state.cutPart = null;
   state.syncPending = 0; state.syncUnsaved = {}; state.syncDeletes = [];
   state.cues = null; state.dirLine = 0; state.dirPart = null;
   localStorage.removeItem("ghostlight:last");
@@ -8926,7 +9217,10 @@ async function initWatch(token) {
     return;
   }
   setScene(pub.scene_id || "oz-scarecrow");
-  state.takes = takes;
+  const splitW = splitTakeMap(takes);
+  state.takes = splitW.lead;
+  state.takesU = splitW.under;
+  state.cutPart = null; state.myVariant = null;
   state.cues = emptyCueDoc();
   state.stage = "grand";
   state.stageView = "2d";
@@ -8934,7 +9228,7 @@ async function initWatch(token) {
   $("production").classList.remove("hidden");
   $("watchTitle").textContent = "🎭 “" + SCENE.title + "”";
   $("watchFlavor").textContent = sceneFlavor(SCENE);
-  const n = Object.keys(takes).length;
+  const n = Object.keys(state.takes).length;
   $("watchMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
   state.reactionContext = { type: "watch" };
   state.reactions = {};
@@ -9005,7 +9299,10 @@ async function initMentor(token) {
     return;
   }
   setScene(info.scene_id || "oz-scarecrow");
-  state.takes = takes;
+  const splitM = splitTakeMap(takes);
+  state.takes = splitM.lead;
+  state.takesU = splitM.under;
+  state.cutPart = null; state.myVariant = null;
   state.cues = emptyCueDoc();
   state.stage = "grand";
   state.stageView = "2d";
@@ -9013,7 +9310,7 @@ async function initMentor(token) {
   $("production").classList.remove("hidden");
   $("mentorTitle").textContent = "🎓 “" + SCENE.title + "” — for its mentor";
   $("mentorFlavor").textContent = sceneFlavor(SCENE);
-  const n = Object.keys(takes).length;
+  const n = Object.keys(state.takes).length;
   $("mentorMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · Grand Theater";
   // The line-pin choices, built as text: the whole show, or one line.
   const pin = $("mentorLinePin");
@@ -9128,7 +9425,10 @@ async function playFromPlaybill(code) {
   try { takes = await Store().loadPlaybillTakes(state.playbillToken, code); }
   catch (e) { takes = {}; }
   setScene(item.scene_id || "oz-scarecrow");
-  state.takes = takes;
+  const splitP = splitTakeMap(takes);
+  state.takes = splitP.lead;
+  state.takesU = splitP.under;
+  state.cutPart = null; state.myVariant = null;
   // The production's own direction and cast names travel with
   // the performance, read by its key; house defaults otherwise.
   state.cues = emptyCueDoc();
@@ -9144,7 +9444,7 @@ async function playFromPlaybill(code) {
   document.body.classList.add("pb-playing");
   $("pbPlayTitle").textContent = "🎭 “" + SCENE.title + "”";
   $("pbPlayFlavor").textContent = sceneFlavor(SCENE);
-  const n = Object.keys(takes).length;
+  const n = Object.keys(state.takes).length;
   $("pbPlayMeta").textContent = sceneMeta(SCENE) + " · " + n + " of " + SCENE.lines.length + " lines recorded · from “" + state.playbillTitle + "” · Grand Theater";
   state.playbillPlaying = true;
   state.reactionContext = { type: "playbill", code: code };
@@ -9163,6 +9463,7 @@ function backToPlaybillShelf() {
   state.reactions = {};
   renderReactionBar();
   state.takes = {};
+  state.takesU = {}; state.myVariant = null; state.cutPart = null;
   $("production").classList.add("hidden");
   document.body.classList.remove("pb-playing");
   $("playbillShelf").classList.remove("hidden");

@@ -165,6 +165,23 @@ with their real names, and library posters carry a Starring line
 when names exist. Leave a name blank and the part name stands in
 its place, exactly as before.
 
+**The understudy** — every part can hold two full recordings: the
+lead's and the understudy's, side by side, neither overwriting the
+other. The understudy gets their own invite code (`PS2-…`, beside
+the lead's `PS1-…` on the part's cast card), rehearses the whole
+part like any cast member, and is credited under the lead in the
+program, on the marquee, and in the bow credits ("Scarecrow:
+<lead>. Understudy: <name>."). When a part's lead recording is
+complete, its card offers the understudy spot warmly — a part is
+never "taken." A **Tonight's cast** card flips any part between
+lead and understudy for that showing (understudy night is a real
+tradition), and opening a production with an understudy code
+plays that understudy's own cut on that phone — their recording
+in the part, throughout the show. Storage needs no new schema:
+understudy takes live in the same takes table under a part-key
+convention (`<part>__u`), split back into lead and understudy
+sets when a production loads.
+
 **The call sheet** — every production keeps a stage manager's
 clipboard: one row per part showing only what the board truly
 knows — the part, its "Played by" name when one is in lights, its

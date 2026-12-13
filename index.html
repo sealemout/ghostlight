@@ -553,6 +553,8 @@
   .marquee.mq-emerald{background:linear-gradient(180deg,#0d5c33,#052e1b); border-color:#3fae6a}
   .marquee.mq-seaside{background:linear-gradient(180deg,#2e7fb8,#1c5a86); border-color:#bfe6fb}
   .marquee.mq-moonlit{background:linear-gradient(180deg,#232a52,#141b3d); border-color:#ffe9a8}
+  .marquee.mq-broadway{background:linear-gradient(180deg,#9c2739,#5d1420); border-color:#ffcf6e}
+  .marquee.mq-living{background:linear-gradient(180deg,#7c4a2d,#4f2d1a); border-color:#ffb37a}
   /* The opening title card + the bow credits, over the stage. */
   .titlecard{
     position:absolute; inset:0; z-index:12; display:flex; flex-direction:column;
@@ -1926,9 +1928,11 @@ const STAGES = {
   school:  { name: "School Auditorium", vibe: "wood stage & a play-night banner",     curtains: true },
   emerald: { name: "Emerald City",      vibe: "green & gold & glittering",            curtains: false },
   seaside: { name: "Seaside Boardwalk", vibe: "string lights over the sea",           curtains: false },
-  moonlit: { name: "Moonlit Amphitheater", vibe: "stone steps, night sky & fireflies", curtains: false }
+  moonlit: { name: "Moonlit Amphitheater", vibe: "stone steps, night sky & fireflies", curtains: false },
+  broadway: { name: "Broadway Palace", vibe: "gold & red, city night outside the doors", curtains: true },
+  living:  { name: "The Cozy Living Room", vibe: "rug, lamp glow, sofa & bookshelf", curtains: false }
 };
-const STAGE_ORDER = ["grand", "plaza", "school", "emerald", "seaside", "moonlit"];
+const STAGE_ORDER = ["grand", "plaza", "school", "emerald", "seaside", "moonlit", "broadway", "living"];
 
 /* ---------------- State ---------------- */
 const state = {
@@ -4518,6 +4522,101 @@ function backdropSVG(kind) {
         return '<circle class="bd-firefly" cx="' + fx + '" cy="' + fy + '" r="2.6" fill="#e8ff9a" style="animation-delay:-' + ((i * 0.83) % 5.4).toFixed(2) + 's;animation-duration:' + (4.4 + (i % 5) * 0.55).toFixed(2) + 's"/>';
       }).join("") +
       '</svg>';
+  }
+  if (kind === "broadway") {
+    // Broadway Palace (T2): a grand marquee theater at night —
+    // gold and red, its bulbs twinkling (bd-twinkle, still under
+    // reduced-motion), city towers behind it and the red carpet
+    // rolled out to the street where the cast stands.
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="bwaybg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#070d24"/><stop offset=".6" stop-color="#16224a"/><stop offset="1" stop-color="#1e2c52"/></linearGradient></defs>' +
+      '<rect width="800" height="340" fill="url(#bwaybg)"/>' +
+      Array.from({length: 30}, function (_, i) {
+        return '<circle cx="' + ((i * 173 + 20) % 800) + '" cy="' + ((i * 37) % 70) + '" r="1.3" fill="#ffeeb0" opacity=".7"/>';
+      }).join("") +
+      '<g fill="#0d1730"><rect x="0" y="96" width="86" height="172"/><rect x="92" y="130" width="64" height="138"/>' +
+      '<rect x="650" y="118" width="62" height="150"/><rect x="718" y="84" width="82" height="184"/></g>' +
+      Array.from({length: 36}, function (_, i) {
+        const bx = [14, 104, 662, 730][i % 4], by = [112, 144, 132, 100][i % 4];
+        return '<rect x="' + (bx + (i % 3) * 20) + '" y="' + (by + Math.floor(i / 4) * 17) + '" width="7" height="9" fill="#ffdf8a" opacity=".7"/>';
+      }).join("") +
+      '<rect x="196" y="52" width="408" height="216" fill="#40222e"/>' +
+      '<rect x="196" y="52" width="408" height="216" fill="none" stroke="#d9a441" stroke-width="3"/>' +
+      '<rect x="336" y="8" width="128" height="50" rx="9" fill="#7c1d2c" stroke="#ffcf6e" stroke-width="3"/>' +
+      '<text x="400" y="42" text-anchor="middle" font-family="Georgia, serif" font-size="24" letter-spacing="5" fill="#ffcf6e">PALACE</text>' +
+      Array.from({length: 8}, function (_, i) {
+        return '<circle class="bd-twinkle" cx="' + (348 + i * 15) + '" cy="14" r="2.6" fill="#ffe9a8" style="animation-delay:-' + ((i * 0.41) % 2.9).toFixed(2) + 's"/>' +
+          '<circle class="bd-twinkle" cx="' + (348 + i * 15) + '" cy="52" r="2.6" fill="#ffe9a8" style="animation-delay:-' + ((i * 0.41 + 1.2) % 2.9).toFixed(2) + 's"/>';
+      }).join("") +
+      '<rect x="248" y="66" width="304" height="42" rx="7" fill="#fdf6e0"/>' +
+      '<text x="400" y="96" text-anchor="middle" font-family="Georgia, serif" font-size="27" letter-spacing="6" fill="#7c1d2c">BROADWAY</text>' +
+      '<path d="M176 138 L624 138 L588 182 L212 182 Z" fill="#9c2739" stroke="#ffcf6e" stroke-width="3"/>' +
+      '<rect x="212" y="182" width="376" height="20" fill="#7c1d2c"/>' +
+      Array.from({length: 15}, function (_, i) {
+        return '<circle class="bd-twinkle" cx="' + (196 + i * 29) + '" cy="143" r="3" fill="#ffe9a8" style="animation-delay:-' + ((i * 0.37) % 2.9).toFixed(2) + 's;animation-duration:' + (2.4 + (i % 5) * 0.35).toFixed(2) + 's"/>';
+      }).join("") +
+      Array.from({length: 13}, function (_, i) {
+        return '<circle class="bd-twinkle" cx="' + (226 + i * 29) + '" cy="192" r="2.6" fill="#ffcf6e" style="animation-delay:-' + ((i * 0.53 + 0.8) % 2.9).toFixed(2) + 's"/>';
+      }).join("") +
+      '<g fill="#5d1420" stroke="#d9a441" stroke-width="2.5">' +
+      '<rect x="252" y="210" width="66" height="58"/><rect x="367" y="210" width="66" height="58"/><rect x="482" y="210" width="66" height="58"/></g>' +
+      '<g fill="#ffdf8a" opacity=".85"><rect x="262" y="220" width="20" height="26"/><rect x="292" y="220" width="16" height="26"/>' +
+      '<rect x="377" y="220" width="20" height="26"/><rect x="407" y="220" width="16" height="26"/>' +
+      '<rect x="492" y="220" width="20" height="26"/><rect x="522" y="220" width="16" height="26"/></g>' +
+      '<path d="M52 268 v-72 M748 268 v-72" stroke="#2b2b33" stroke-width="6"/>' +
+      '<circle class="bd-shimmer-soft" cx="52" cy="188" r="17" fill="#ffdf8a"/>' +
+      '<circle class="bd-shimmer-soft" cx="748" cy="188" r="17" fill="#ffdf8a"/>' +
+      '<circle cx="52" cy="188" r="6" fill="#fdf6e0"/><circle cx="748" cy="188" r="6" fill="#fdf6e0"/>' +
+      '<rect x="0" y="268" width="800" height="72" fill="#141c33"/>' +
+      '<path d="M0 268 h800" stroke="#2c3a5e" stroke-width="4"/>' +
+      '<path d="M338 268 L462 268 L506 340 L294 340 Z" fill="#9c2739"/>' +
+      '<path d="M338 268 L294 340 M462 268 L506 340" stroke="#d9a441" stroke-width="3"/>' +
+      '<path d="M322 306 L478 306 M308 324 L492 324" stroke="#7c1d2c" stroke-width="3" opacity=".7"/></svg>';
+  }
+  if (kind === "living") {
+    // The Cozy Living Room (T3): the playing-at-home stage — a
+    // warm wall, a bookshelf, a sofa to play in front of, a lamp
+    // glowing soft (bd-shimmer-soft, still under reduced-motion),
+    // and a rug under the cast's feet.
+    return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +
+      '<defs><linearGradient id="livbg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#7a4e33"/><stop offset=".72" stop-color="#6b4429"/><stop offset="1" stop-color="#5f3a24"/></linearGradient></defs>' +
+      '<rect width="800" height="262" fill="url(#livbg)"/>' +
+      '<rect x="0" y="238" width="800" height="24" fill="#4e2f1e"/>' +
+      '<rect x="52" y="52" width="136" height="210" fill="#3c2415"/>' +
+      Array.from({length: 4}, function (_, sh) {
+        const y0 = 66 + sh * 48;
+        return '<rect x="60" y="' + (y0 + 34) + '" width="120" height="6" fill="#5a3a20"/>' +
+          Array.from({length: 7}, function (_, b) {
+            return '<rect x="' + (66 + b * 16) + '" y="' + (y0 + 6 + (b % 3) * 3) + '" width="10" height="' + (31 - (b % 3) * 3) + '" fill="' + ["#9c3b47", "#2e6e5e", "#d9a441", "#37507c", "#b3505c", "#5e7c37", "#7c4a7a"][b % 7] + '"/>';
+          }).join("");
+      }).join("") +
+      '<rect x="238" y="58" width="86" height="62" fill="#fdf6e0" stroke="#d9a441" stroke-width="4"/>' +
+      '<circle cx="281" cy="82" r="13" fill="#ffcf6e"/><path d="M252 120 L272 96 L292 112 L304 100 L310 120 Z" fill="#37503f"/>' +
+      '<rect x="486" y="50" width="70" height="88" fill="#e8ddba" stroke="#d9a441" stroke-width="4"/>' +
+      '<path d="M496 122 L516 78 L532 104 L542 88 L546 122 Z" fill="#7c4a2d"/>' +
+      '<circle cx="521" cy="66" r="6" fill="#ff9ff3" opacity=".8"/>' +
+      '<rect x="238" y="176" width="324" height="62" rx="17" fill="#37503f"/>' +
+      '<rect x="226" y="204" width="348" height="44" rx="13" fill="#2e4636"/>' +
+      '<rect x="226" y="196" width="42" height="58" rx="12" fill="#37503f"/>' +
+      '<rect x="532" y="196" width="42" height="58" rx="12" fill="#37503f"/>' +
+      '<path d="M400 182 v56 M316 210 h168" stroke="#223628" stroke-width="3" opacity=".7"/>' +
+      '<rect x="330" y="206" width="58" height="30" rx="7" fill="#9c3b47"/>' +
+      '<rect x="412" y="206" width="58" height="30" rx="7" fill="#d9a441"/>' +
+      '<circle class="bd-shimmer-soft" cx="664" cy="128" r="40" fill="#ffdf8a"/>' +
+      '<path d="M664 238 v-62" stroke="#2b2b33" stroke-width="6"/>' +
+      '<path d="M636 238 h56" stroke="#2b2b33" stroke-width="6" stroke-linecap="round"/>' +
+      '<path d="M642 128 L686 128 L676 92 L652 92 Z" fill="#ffcf6e"/>' +
+      '<path d="M642 128 L686 128 L676 92 L652 92 Z" fill="none" stroke="#d9a441" stroke-width="2.5"/>' +
+      '<path d="M0 262 L800 262 L800 340 L0 340 Z" fill="#6b4426"/>' +
+      Array.from({length: 6}, function (_, i) {
+        return '<path d="M0 ' + (274 + i * 12) + ' L800 ' + (270 + i * 12) + '" stroke="#54341c" stroke-width="2" opacity=".6"/>';
+      }).join("") +
+      '<ellipse cx="400" cy="312" rx="268" ry="25" fill="#9c3b47"/>' +
+      '<ellipse cx="400" cy="312" rx="268" ry="25" fill="none" stroke="#d9a441" stroke-width="3"/>' +
+      '<ellipse cx="400" cy="312" rx="192" ry="16" fill="#b3505c"/>' +
+      '<ellipse cx="400" cy="312" rx="110" ry="9" fill="none" stroke="#d9a441" stroke-width="2" opacity=".8"/></svg>';
   }
   // grand stage
   return '<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block">' +

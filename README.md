@@ -294,13 +294,18 @@ clipped to the program.
 
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
-School Auditorium, Emerald City, Seaside Boardwalk, and the Moonlit
-Amphitheater — an outdoor stone semicircle under a night sky. The scenery
+School Auditorium, Emerald City, Seaside Boardwalk, the Moonlit
+Amphitheater — an outdoor stone semicircle under a night sky, the
+Broadway Palace — a grand gold-and-red marquee theater on a city
+night, red carpet out — and the Cozy Living Room, the
+playing-at-home stage with a rug, a sofa, a bookshelf, and a lamp
+glowing warm. The scenery
 is alive, quietly: the plaza tree twinkles in drifting snow, seaside
 waves roll under a gull that crosses now and then, Emerald City
 shimmers, the school stars sway on their strings, the Grand
-Theater's chandelier glows warm, and fireflies drift over the
-amphitheater's stone steps — all of it still for
+Theater's chandelier glows warm, fireflies drift over the
+amphitheater's stone steps, the Palace marquee bulbs twinkle over
+the street, and the living-room lamp breathes its glow — all of it still for
 reduced-motion audiences.
 
 **The Grand Entrance** — an optional showpiece opener for Performance

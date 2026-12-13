@@ -173,6 +173,45 @@
     tex.needsUpdate = true;
     return tex;
   }
+  /* E1 — paper scenery on the Deep stage: the set designer's
+     flat props (setPropSVG in index.html) printed on paper
+     planes and stood BEHIND the cast (z well upstage), the same
+     paper-theater trick as the cast. The page hands the stage
+     the currently-effective props via setSetDesign(list). */
+  function propSVGString(kind) {
+    try {
+      var fn = (typeof window !== "undefined" && window.setPropSVG) || null;
+      if (!fn) return "";
+      var svg = fn(kind) || "";
+      if (!svg || svg.indexOf("<svg") !== 0) return "";
+      return svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" ');
+    } catch (e) { return ""; }
+  }
+  function propTexture(THREE, kind) {
+    var svg = propSVGString(kind);
+    if (!svg) {
+      var cv = document.createElement("canvas");
+      cv.width = 200; cv.height = 200;
+      var x2 = cv.getContext("2d");
+      x2.clearRect(0, 0, 200, 200);
+      x2.fillStyle = "#8d84a8";
+      x2.fillRect(60, 60, 80, 110);
+      var fb = new THREE.CanvasTexture(cv);
+      if (THREE.SRGBColorSpace !== undefined) fb.colorSpace = THREE.SRGBColorSpace;
+      fb.userData = { loaded: true, paper: true, fallback: true };
+      return fb;
+    }
+    var img = new Image();
+    var tex = new THREE.Texture(img);
+    if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.userData = { loaded: false, paper: true, fallback: false };
+    img.onload = function () { tex.userData.loaded = true; tex.needsUpdate = true; };
+    img.onerror = function () { tex.userData.fallback = true; tex.userData.loaded = true; };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    tex.needsUpdate = true;
+    return tex;
+  }
   function costumeListOf(f) {
     var v = (f && f.userData && f.userData.costumes) || "";
     return v ? v.split(",").filter(Boolean) : [];
@@ -369,6 +408,51 @@
     // The fade is time-based, not per-frame: a slow device that
     // renders few frames still fades the motes in on schedule.
     var moteFadeFrom = 0, moteFadeStart = 0;
+
+    // E1: the set designer's paper scenery stands upstage of
+    // the cast (figures live around z=0; the props at z=-3.4,
+    // in front of the back wall). Rebuilt wholesale whenever
+    // the page hands over a new effective set.
+    var propsGroup = new THREE.Group();
+    group.add(propsGroup);
+    var propMeshes = [];
+    function clearProps() {
+      propMeshes.forEach(function (m) {
+        propsGroup.remove(m);
+        if (m.material && m.material.map && m.material.map.dispose) { try { m.material.map.dispose(); } catch (e) {} }
+        if (m.material && m.material.dispose) { try { m.material.dispose(); } catch (e) {} }
+        if (m.geometry && m.geometry.dispose) { try { m.geometry.dispose(); } catch (e) {} }
+      });
+      propMeshes = [];
+    }
+    function setSetDesign(list) {
+      clearProps();
+      (Array.isArray(list) ? list : []).forEach(function (p) {
+        if (!p || !p.kind) return;
+        var sc = Math.max(0.5, Math.min(2, Number(p.s) || 1));
+        var size = 3.6 * sc;
+        var mat = new THREE.MeshBasicMaterial({
+          map: propTexture(THREE, p.kind), transparent: true, alphaTest: 0.06, side: THREE.DoubleSide
+        });
+        var mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size), mat);
+        var px = Math.max(3, Math.min(97, Number(p.x) || 50));
+        var py = Math.max(4, Math.min(96, Number(p.y) || 50));
+        mesh.position.set((px / 100 - 0.5) * 26, (1 - py / 100) * 10.5 + 0.4, -3.4);
+        if (p.f) mesh.scale.x = -1;
+        mesh.renderOrder = 1;
+        mesh.userData.setKind = p.kind;
+        mesh.userData.setId = p.id || null;
+        propsGroup.add(mesh);
+        propMeshes.push(mesh);
+      });
+    }
+    function debugSetDesign() {
+      return {
+        count: propMeshes.length,
+        kinds: propMeshes.map(function (m) { return m.userData.setKind; }),
+        loaded: propMeshes.filter(function (m) { return m.material.map && m.material.map.userData && m.material.map.userData.loaded; }).length
+      };
+    }
 
     // One costumed figure per cast part, in part order. Speaking
     // pops the current figure and lights it while the rest of the
@@ -651,6 +735,8 @@
           };
         });
       },
+      setSetDesign: setSetDesign,
+      debugSetDesign: debugSetDesign,
       debugPaper: function () {
         return {
           paper: figures.length > 0 && figures.every(function (f) { return !!f.userData.paper; }),
@@ -950,6 +1036,7 @@
       playGesture: function (idx, name) { if (stage.playGesture) stage.playGesture(idx, name); },
       setExpression: function (idx, expr) { if (stage.setExpression) stage.setExpression(idx, expr); },
       setCostume: function (idx, pieces) { if (stage.setCostume) stage.setCostume(idx, pieces); },
+      setSetDesign: function (list) { if (stage.setSetDesign) stage.setSetDesign(list); },
       setBlocking: function (idx, dx, dz) { if (stage.setBlocking) stage.setBlocking(idx, dx, dz); },
       setCaption: function (html) {
         if (!html) { caption.innerHTML = ""; caption.style.opacity = "0"; caption._html = ""; return; }
@@ -1005,6 +1092,7 @@
           spread: stage.getSpread ? stage.getSpread() : null,
           motes: stage.debugMotes ? stage.debugMotes() : null,
           paper: stage.debugPaper ? stage.debugPaper() : null,
+          setdesign: stage.debugSetDesign ? stage.debugSetDesign() : null,
           screen: screen,
           closed: closed
         };

@@ -200,6 +200,21 @@
     background:rgba(217,164,65,.10); padding:7px 10px; margin:0 0 8px; font-size:13.5px; line-height:1.45;
   }
   .dirnote strong{color:var(--gold)}
+  /* Set designer (E1): flat paper scenery, always BEHIND the
+     cast. The props layer sits over the backdrop and under the
+     actors; a placed prop can be tapped to select it, tapped
+     again to pick it up, and set down with a tap on the stage
+     (phones never drag — scrolling stays safe). On a desktop a
+     mouse can drag a placed prop to its spot. */
+  .setprops{position:absolute; inset:0; z-index:1; pointer-events:none}
+  .setprop{position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer;
+    filter:drop-shadow(0 3px 5px rgba(0,0,0,.35))}
+  .setprop svg{width:100%; height:auto; display:block}
+  .setprop.sel{filter:drop-shadow(0 0 7px rgba(255,207,110,.95))}
+  .setprop.carried{opacity:.75; filter:drop-shadow(0 0 10px rgba(255,207,110,.95))}
+  .setpal button.armed{box-shadow:0 0 0 2px var(--gold) inset, 0 0 10px rgba(255,207,110,.55); border-color:var(--gold)}
+  .setcuepal button.sel{background:var(--gold); color:#2a1a05; border-color:var(--gold2)}
+  @media (prefers-reduced-motion: reduce){ .setprop{transition:none !important} }
   .spotlight{
     position:absolute; top:-14px; width:230px; height:320px; margin-left:-115px;
     background:radial-gradient(ellipse 110px 165px at 50% 42%, rgba(255,238,196,.46), rgba(255,232,175,.16) 48%, rgba(255,228,160,.05) 66%, transparent 78%);
@@ -953,6 +968,7 @@
     <div class="stageframe">
       <div class="stage" id="stage">
         <div class="backdrop" id="backdrop"></div>
+        <div class="setprops" id="setProps" aria-label="The set — scenery placed by the set designer"></div>
         <div class="houseambience" id="houseAmbience"></div>
         <div class="housedim" id="houseDim"></div>
         <div class="actors" id="actors"></div>
@@ -1227,6 +1243,43 @@
       <p class="small">Costume cues dress a single line: a piece can come on just for this line,
       or a trunk piece can come off for it — “at line 7, the crown comes off.” ⌂ House costume
       clears this line's costume cue, back to whatever the trunk says.</p>
+      <div class="dirpal setpal" id="dirSetShelf">
+        <span class="small" style="font-weight:700">🎨 Set designer — scenery shelf:</span>
+        <button class="small" type="button" data-setprop="pine" draggable="true">🌲 Pine tree</button>
+        <button class="small" type="button" data-setprop="roundtree" draggable="true">🌳 Round tree</button>
+        <button class="small" type="button" data-setprop="moon" draggable="true">🌙 Moon</button>
+        <button class="small" type="button" data-setprop="stars" draggable="true">✨ Star cluster</button>
+        <button class="small" type="button" data-setprop="cloud" draggable="true">☁️ Cloud</button>
+        <button class="small" type="button" data-setprop="sun" draggable="true">☀️ Sun</button>
+        <button class="small" type="button" data-setprop="rainbow" draggable="true">🌈 Rainbow</button>
+        <button class="small" type="button" data-setprop="house" draggable="true">🏠 House</button>
+        <button class="small" type="button" data-setprop="fence" draggable="true">🪧 Picket fence</button>
+        <button class="small" type="button" data-setprop="snowpile" draggable="true">⛄ Snow pile</button>
+        <button class="small" type="button" data-setprop="waves" draggable="true">🌊 Waves</button>
+        <button class="small" type="button" data-setprop="skyline" draggable="true">🌃 City skyline</button>
+        <button class="small" type="button" data-setprop="castle" draggable="true">🏰 Castle tower</button>
+        <button class="small" type="button" data-setprop="footlights" draggable="true">💡 Footlight row</button>
+      </div>
+      <p class="small">The set designer dresses the stage itself. Tap a piece of scenery to
+      pick it up, then tap the stage where it belongs (on a desktop you can drag it there
+      instead — a phone never drags, so scrolling stays safe). Scenery always stands
+      <strong>behind the cast</strong>. Tap a placed piece to select it; tap it again to pick it
+      up and tap the stage to move it. The set belongs to this production and saves with
+      its cues.</p>
+      <div class="row">
+        <span class="small" id="setSelLabel">No scenery picked out yet.</span>
+        <button class="small" type="button" id="setSmaller">− Smaller</button>
+        <button class="small" type="button" id="setBigger">+ Bigger</button>
+        <button class="small" type="button" id="setFlip">↔ Flip it</button>
+        <button class="small ghost" type="button" id="setRemove">Take this piece off</button>
+        <button class="small ghost" type="button" id="dirStrikeSet">Strike the set</button>
+      </div>
+      <div class="dirpal setcuepal" id="dirSetCues">
+        <span class="small" style="font-weight:700">Set on this line:</span>
+      </div>
+      <p class="small">Set cues work like every other cue: a placed piece can rise or vanish
+      at a chosen line — “the moon rises at line 9.” Tap a piece above to change whether it
+      is on stage from this line on. ⌂ House set clears this line's set cue.</p>
       <div class="dirpal">
         <span class="small" style="font-weight:700">Nudge:</span>
         <button class="small" type="button" data-nudge="left">◀ Left</button>
@@ -1773,6 +1826,10 @@ const state = {
   dirPart: null,            // the character selected in the director
   trunkPiece: null,         // D3: the wardrobe piece currently picked up in the Director
   dirArmed: null,           // D4: a gesture/face chip picked up for the timeline {kind:"g"|"e", value}
+  setArmed: null,           // E1: a scenery kind picked up from the set designer's shelf
+  setSel: null,             // E1: the placed prop selected on the stage (instance id)
+  setCarried: null,         // E1: the placed prop picked up to move (instance id)
+  setShown: [],             // E1: the prop instances currently rendered on the Flat stage
   // Rehearsal playback (P2): "full" | "solo" | "duet". The focus
   // and partner stay null while they are automatic (the part this
   // device recorded most, and its most-recorded partner); picking
@@ -2467,6 +2524,7 @@ window.__glDeep = function () {
     deep: state.stageView === "3d",
     controller: !!state.view3d,
     paper: dbg ? dbg.paper : null,
+    setdesign: dbg ? dbg.setdesign : null,
     cast: dbg ? dbg.cast : null
   };
 };
@@ -2968,6 +3026,356 @@ window.__glDirTimeline = function () {
     })
   };
 };
+/* ---------------- Set designer (E1) ----------------
+   WYSIWYG scenery: the Director's mechanics turned on the stage
+   itself. A shelf of fourteen flat paper props in the house
+   style, placed by drag on desktop or tap-tap on a phone (never
+   drag on a phone; scrolling stays safe, the D4 rule). Props
+   scale and flip, always render BEHIND the cast, and belong to
+   this production. Two layers, both inside the cues payload —
+   no schema change:
+   (a) the SET itself: cues.setdesign = { props: [{id, kind, x,
+       y, s, f}] } — x/y are percents of the stage, s a scale,
+       f a flip flag;
+   (b) SET CUES on the timeline: cues.setcues = { "<line>":
+       { on: [ids], off: [ids] } } — a placed prop can rise or
+       vanish at a chosen line ("the moon rises at line 9"), and
+       the change holds from that line on, the way a real set
+       piece stays where the crew put it. The effective set at a
+       line is the base set with every cue up to that line
+       applied in order.
+   "Strike the set" clears the scene's set (and its cues).
+   Renders on the Flat stage (a props layer behind the cast) and
+   the Deep stage (entrance3d paper planes, via setSetDesign),
+   and so in every playback that carries cues — the cast's own,
+   playbill playback, and imported performances. The printed
+   program lists the set and carries a "Sets by …" credit from
+   the production's cast names when names are in lights. */
+const SET_PROPS = [
+  { id: "pine", label: "Pine tree", emoji: "🌲" },
+  { id: "roundtree", label: "Round tree", emoji: "🌳" },
+  { id: "moon", label: "Moon", emoji: "🌙" },
+  { id: "stars", label: "Star cluster", emoji: "✨" },
+  { id: "cloud", label: "Cloud", emoji: "☁️" },
+  { id: "sun", label: "Sun", emoji: "☀️" },
+  { id: "rainbow", label: "Rainbow", emoji: "🌈" },
+  { id: "house", label: "House", emoji: "🏠" },
+  { id: "fence", label: "Picket fence", emoji: "🪧" },
+  { id: "snowpile", label: "Snow pile", emoji: "⛄" },
+  { id: "waves", label: "Waves", emoji: "🌊" },
+  { id: "skyline", label: "City skyline", emoji: "🌃" },
+  { id: "castle", label: "Castle tower", emoji: "🏰" },
+  { id: "footlights", label: "Footlight row", emoji: "💡" }
+];
+const SET_PROP_IDS = SET_PROPS.map(function (p) { return p.id; });
+const SET_MAX_PROPS = 12;
+function setPropLabel(kind) {
+  const p = SET_PROPS.find(function (x) { return x.id === kind; });
+  return p ? p.label : String(kind || "");
+}
+function setPropSVG(kind) {
+  const inner = setPropInner(kind);
+  if (!inner) return "";
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">' + inner + "</svg>";
+}
+window.setPropSVG = setPropSVG; // the Deep stage prints its paper scenery from this same artwork
+function setPropInner(kind) {
+  if (kind === "pine") return '<path d="M50 4 L66 34 H58 L72 58 H60 L76 84 H24 L40 58 H28 L42 34 H34 Z" fill="#166534"/><rect x="46" y="82" width="8" height="12" fill="#6b4423"/>';
+  if (kind === "roundtree") return '<rect x="46" y="58" width="8" height="34" rx="3" fill="#6b4423"/><circle cx="50" cy="36" r="27" fill="#2e7d46"/><circle cx="30" cy="48" r="15" fill="#35965a"/><circle cx="70" cy="48" r="15" fill="#35965a"/><circle cx="40" cy="30" r="3" fill="#e2543e"/><circle cx="60" cy="42" r="3" fill="#e2543e"/><circle cx="52" cy="22" r="3" fill="#e2543e"/>';
+  if (kind === "moon") return '<path d="M62 8 A38 38 0 1 0 62 92 A30 30 0 1 1 62 8 Z" fill="#ffdf8a"/><path d="M78 20 l2.2 5.4 5.4 2.2 -5.4 2.2 -2.2 5.4 -2.2 -5.4 -5.4 -2.2 5.4 -2.2 Z" fill="#fff3c9"/>';
+  if (kind === "stars") return '<path d="M28 14 l3.4 8.6 8.6 3.4 -8.6 3.4 -3.4 8.6 -3.4 -8.6 -8.6 -3.4 8.6 -3.4 Z" fill="#ffeeb0"/><path d="M66 34 l2.6 6.6 6.6 2.6 -6.6 2.6 -2.6 6.6 -2.6 -6.6 -6.6 -2.6 6.6 -2.6 Z" fill="#fff7d6"/><path d="M42 62 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 Z" fill="#ffeeb0"/><circle cx="82" cy="70" r="2.4" fill="#fff7d6"/><circle cx="14" cy="52" r="2" fill="#ffeeb0"/>';
+  if (kind === "cloud") return '<ellipse cx="38" cy="60" rx="24" ry="14" fill="#eef4fb"/><ellipse cx="60" cy="50" rx="20" ry="17" fill="#f7fbff"/><ellipse cx="50" cy="64" rx="30" ry="12" fill="#e3edf8"/>';
+  if (kind === "sun") return '<g stroke="#f5a623" stroke-width="5" stroke-linecap="round"><path d="M50 6 v12 M50 82 v12 M6 50 h12 M82 50 h12 M18 18 l8 8 M74 74 l8 8 M82 18 l-8 8 M26 74 l-8 8"/></g><circle cx="50" cy="50" r="19" fill="#ffcf6e"/><circle cx="43" cy="47" r="2.2" fill="#8a5a12"/><circle cx="57" cy="47" r="2.2" fill="#8a5a12"/><path d="M42 56 Q50 62 58 56" stroke="#8a5a12" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  if (kind === "rainbow") return '<path d="M8 88 A42 42 0 0 1 92 88" fill="none" stroke="#e2543e" stroke-width="8"/><path d="M17 88 A33 33 0 0 1 83 88" fill="none" stroke="#f5a623" stroke-width="8"/><path d="M26 88 A24 24 0 0 1 74 88" fill="none" stroke="#3fae6a" stroke-width="8"/><path d="M35 88 A15 15 0 0 1 65 88" fill="none" stroke="#5b8dd9" stroke-width="8"/><ellipse cx="10" cy="90" rx="11" ry="6" fill="#eef4fb"/><ellipse cx="90" cy="90" rx="11" ry="6" fill="#eef4fb"/>';
+  if (kind === "house") return '<path d="M14 52 L50 20 L86 52 L78 52 L78 90 L22 90 L22 52 Z" fill="#4a3566"/><rect x="43" y="66" width="14" height="24" fill="#2c1e40"/><rect x="29" y="56" width="11" height="11" fill="#ffdf8a"/><rect x="60" y="56" width="11" height="11" fill="#ffdf8a"/><rect x="66" y="28" width="7" height="14" fill="#3a2a52"/>';
+  if (kind === "fence") return '<g fill="#f3ead8"><path d="M8 34 L14 26 L20 34 V90 H8 Z"/><path d="M30 34 L36 26 L42 34 V90 H30 Z"/><path d="M52 34 L58 26 L64 34 V90 H52 Z"/><path d="M74 34 L80 26 L86 34 V90 H74 Z"/></g><rect x="4" y="46" width="92" height="6" fill="#e2d5ba"/><rect x="4" y="68" width="92" height="6" fill="#e2d5ba"/>';
+  if (kind === "snowpile") return '<ellipse cx="32" cy="78" rx="26" ry="14" fill="#f4f9ff"/><ellipse cx="62" cy="72" rx="30" ry="19" fill="#ffffff"/><ellipse cx="48" cy="82" rx="34" ry="11" fill="#e8f2fc"/><path d="M40 58 l1.8 4.4 4.4 1.8 -4.4 1.8 -1.8 4.4 -1.8 -4.4 -4.4 -1.8 4.4 -1.8 Z" fill="#bcd7ea"/>';
+  if (kind === "waves") return '<path d="M4 38 Q18 26 32 38 T60 38 T88 38" fill="none" stroke="#7ec8ff" stroke-width="6" stroke-linecap="round"/><path d="M10 60 Q24 48 38 60 T66 60 T94 60" fill="none" stroke="#4aa3e0" stroke-width="6" stroke-linecap="round"/><path d="M4 82 Q18 70 32 82 T60 82 T88 82" fill="none" stroke="#2e7fb8" stroke-width="6" stroke-linecap="round"/>';
+  if (kind === "skyline") return '<g fill="#232038"><rect x="6" y="38" width="18" height="54"/><rect x="28" y="24" width="16" height="68"/><rect x="48" y="44" width="20" height="48"/><rect x="72" y="16" width="15" height="76"/></g><g fill="#ffdf8a"><rect x="10" y="46" width="4" height="5"/><rect x="17" y="58" width="4" height="5"/><rect x="32" y="34" width="4" height="5"/><rect x="37" y="50" width="4" height="5"/><rect x="53" y="54" width="4" height="5"/><rect x="60" y="66" width="4" height="5"/><rect x="76" y="28" width="4" height="5"/><rect x="76" y="46" width="4" height="5"/></g><circle cx="79" cy="10" r="2" fill="#ffffff"/>';
+  if (kind === "castle") return '<rect x="32" y="26" width="36" height="66" fill="#8d84a8"/><path d="M32 26 h8 v-8 h8 v8 h6 v-8 h8 v8 h6 V92 H32 Z" fill="#8d84a8"/><rect x="44" y="62" width="12" height="30" rx="6" fill="#3a3352"/><rect x="45" y="36" width="10" height="13" fill="#ffdf8a"/><path d="M50 18 V4" stroke="#d9d2ea" stroke-width="2.4"/><path d="M50 4 l13 4 -13 4 Z" fill="#e2543e"/>';
+  if (kind === "footlights") return '<g><circle cx="14" cy="62" r="8" fill="#ffdf8a"/><circle cx="32" cy="62" r="8" fill="#ffe9a8"/><circle cx="50" cy="62" r="8" fill="#ffdf8a"/><circle cx="68" cy="62" r="8" fill="#ffe9a8"/><circle cx="86" cy="62" r="8" fill="#ffdf8a"/></g><rect x="4" y="76" width="92" height="6" rx="3" fill="#8a6d3b"/>';
+  return "";
+}
+function cleanSetNum(v, lo, hi, dflt) {
+  const n = Number(v);
+  if (!isFinite(n)) return dflt;
+  return Math.max(lo, Math.min(hi, n));
+}
+function sanitizeSetDesign(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.props)) return null;
+  const out = [], seen = {};
+  raw.props.forEach(function (p, ix) {
+    if (!p || typeof p !== "object" || SET_PROP_IDS.indexOf(p.kind) < 0) return;
+    let id = String(p.id || "").replace(/[^a-z0-9-]/gi, "").slice(0, 16);
+    if (!id || seen[id]) id = "p" + (ix + 1);
+    while (seen[id]) id = id + "x";
+    seen[id] = true;
+    out.push({
+      id: id, kind: p.kind,
+      x: Math.round(cleanSetNum(p.x, 3, 97, 50) * 10) / 10,
+      y: Math.round(cleanSetNum(p.y, 4, 96, 50) * 10) / 10,
+      s: Math.round(cleanSetNum(p.s, 0.5, 2, 1) * 4) / 4,
+      f: p.f ? 1 : 0
+    });
+  });
+  return out.length ? { props: out.slice(0, SET_MAX_PROPS) } : null;
+}
+function sanitizeSetCues(raw, validIds) {
+  if (!raw || typeof raw !== "object" || !validIds.length) return null;
+  const out = {};
+  Object.keys(raw).forEach(function (k) {
+    const i = parseInt(k, 10);
+    if (isNaN(i) || i < 0 || i >= SCENE.lines.length) return;
+    const e = raw[k];
+    if (!e || typeof e !== "object") return;
+    const filt = function (arr) {
+      return Array.isArray(arr) ? arr.filter(function (id, ix) { return validIds.indexOf(id) >= 0 && arr.indexOf(id) === ix; }) : [];
+    };
+    let on = filt(e.on), off = filt(e.off);
+    on = on.filter(function (id) { return off.indexOf(id) < 0; });
+    if (!on.length && !off.length) return;
+    const entry = {};
+    if (on.length) entry.on = on;
+    if (off.length) entry.off = off;
+    out[String(i)] = entry;
+  });
+  return Object.keys(out).length ? out : null;
+}
+function setDesign() {
+  if (!state.cues) return null;
+  return sanitizeSetDesign(state.cues.setdesign);
+}
+function setProps() {
+  const d = setDesign();
+  return d ? d.props : [];
+}
+function hasSetDesign() { return setProps().length > 0; }
+function setCueAt(i) {
+  if (!state.cues || !state.cues.setcues) return null;
+  const e = state.cues.setcues[String(i)];
+  return e && typeof e === "object" ? e : null;
+}
+function effectiveSetIds(upto) {
+  // The set as it stands at line `upto`: every placed prop
+  // starts on stage; each cue up to that line applies in order.
+  const vis = {};
+  setProps().forEach(function (p) { vis[p.id] = true; });
+  if (upto >= 0) {
+    for (let k = 0; k <= upto && k < SCENE.lines.length; k++) {
+      const e = setCueAt(k);
+      if (!e) continue;
+      (e.off || []).forEach(function (id) { delete vis[id]; });
+      (e.on || []).forEach(function (id) { vis[id] = true; });
+    }
+  }
+  return Object.keys(vis);
+}
+function effectiveSetProps(upto) {
+  const ids = effectiveSetIds(upto);
+  return setProps().filter(function (p) { return ids.indexOf(p.id) >= 0; });
+}
+function storeSetDesign(props) {
+  if (!state.cues) state.cues = emptyCueDoc();
+  const clean = sanitizeSetDesign({ props: props });
+  if (clean) state.cues.setdesign = clean; else delete state.cues.setdesign;
+  // Cues naming a prop that no longer exists are struck with it.
+  const sc = sanitizeSetCues(state.cues.setcues, clean ? clean.props.map(function (p) { return p.id; }) : []);
+  if (sc) state.cues.setcues = sc; else delete state.cues.setcues;
+  saveCues();
+  renderPlaybill();
+}
+function addSetProp(kind, x, y) {
+  if (SET_PROP_IDS.indexOf(kind) < 0) return null;
+  const props = setProps().slice();
+  if (props.length >= SET_MAX_PROPS) { toast("The stage is full — twelve pieces of scenery is a grand set already.", true); return null; }
+  let n = 1;
+  const ids = props.map(function (p) { return p.id; });
+  while (ids.indexOf("p" + n) >= 0) n++;
+  const prop = { id: "p" + n, kind: kind, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, s: 1, f: 0 };
+  props.push(prop);
+  storeSetDesign(props);
+  state.setSel = prop.id;
+  return prop;
+}
+function updateSetProp(id, patch) {
+  const props = setProps().slice();
+  const p = props.find(function (q) { return q.id === id; });
+  if (!p) return;
+  Object.assign(p, patch);
+  storeSetDesign(props);
+}
+function removeSetProp(id) {
+  storeSetDesign(setProps().filter(function (p) { return p.id !== id; }));
+  if (state.setSel === id) state.setSel = null;
+  if (state.setCarried === id) state.setCarried = null;
+}
+function strikeSet() {
+  if (!state.cues) return;
+  delete state.cues.setdesign;
+  delete state.cues.setcues;
+  state.setSel = null; state.setCarried = null; state.setArmed = null;
+  saveCues();
+  renderPlaybill();
+}
+function toggleSetCue(i, id) {
+  if (!state.cues) state.cues = emptyCueDoc();
+  const visibleNow = effectiveSetIds(i).indexOf(id) >= 0;
+  // What this line's cue currently says, before the tap.
+  const cur = setCueAt(i) || {};
+  let on = (cur.on || []).slice(), off = (cur.off || []).slice();
+  if (visibleNow) { // send it to the wings from this line on
+    on = on.filter(function (x) { return x !== id; });
+    if (off.indexOf(id) < 0) off.push(id);
+  } else { // bring it on at this line
+    off = off.filter(function (x) { return x !== id; });
+    if (on.indexOf(id) < 0) on.push(id);
+  }
+  const all = state.cues.setcues && typeof state.cues.setcues === "object" ? Object.assign({}, state.cues.setcues) : {};
+  const entry = {};
+  if (on.length) entry.on = on;
+  if (off.length) entry.off = off;
+  if (Object.keys(entry).length) all[String(i)] = entry; else delete all[String(i)];
+  const clean = sanitizeSetCues(all, setProps().map(function (p) { return p.id; }));
+  if (clean) state.cues.setcues = clean; else delete state.cues.setcues;
+  saveCues();
+}
+function clearSetCue(i) {
+  if (!state.cues || !state.cues.setcues) return;
+  const all = Object.assign({}, state.cues.setcues);
+  delete all[String(i)];
+  const clean = sanitizeSetCues(all, setProps().map(function (p) { return p.id; }));
+  if (clean) state.cues.setcues = clean; else delete state.cues.setcues;
+  saveCues();
+}
+function setsByLine() {
+  // The printed program's credit: the cast names in lights, or
+  // blank when nobody is named (the maker's rule — no name is
+  // invented for the program).
+  const named = [];
+  PART_ORDER.forEach(function (p) { const n = castName(p); if (n) named.push(n); });
+  return named.length ? "Sets by " + named.join(" · ") : "";
+}
+function renderSetProps(list) {
+  const box = $("setProps");
+  if (!box) return;
+  const show = Array.isArray(list) ? list : setProps();
+  state.setShown = show.map(function (p) { return p.id; });
+  box.innerHTML = "";
+  box.classList.toggle("armed", !!state.setArmed);
+  show.forEach(function (p) {
+    const d = document.createElement("div");
+    d.className = "setprop" + (state.setSel === p.id ? " sel" : "") + (state.setCarried === p.id ? " carried" : "");
+    d.setAttribute("data-setprop-id", p.id);
+    d.setAttribute("data-setkind", p.kind);
+    d.style.left = p.x + "%";
+    d.style.top = p.y + "%";
+    d.style.width = Math.round(92 * p.s) + "px";
+    d.style.zIndex = "1";
+    const flip = document.createElement("div");
+    if (p.f) flip.style.transform = "scaleX(-1)";
+    flip.innerHTML = setPropSVG(p.kind);
+    d.appendChild(flip);
+    d.addEventListener("click", function (ev) { onSetPropTap(ev, p.id); });
+    d.addEventListener("pointerdown", function (ev) { onSetPropPointerDown(ev, p.id); });
+    box.appendChild(d);
+  });
+  // The Deep stage hears about the set whenever the Flat one changes.
+  if (state.view3d && state.view3d.setSetDesign) {
+    try { state.view3d.setSetDesign(show); } catch (e) {}
+  }
+}
+function applySetDesign(upto) { renderSetProps(effectiveSetProps(upto)); }
+function onSetPropTap(ev, id) {
+  if (!state.production || state.playing || state.watchMode) return;
+  if (ev) ev.stopPropagation();
+  if (state._setDragged) { state._setDragged = false; return; } // the drag's own click
+  if (state.setArmed) return; // the stage tap behind it places the shelf piece
+  if (state.setCarried === id) { state.setCarried = null; renderSetProps(effectiveSetProps(state.playing ? state.playIndex : -1)); renderDirectorSet(); return; }
+  state.setSel = id;
+  state.setCarried = id; // tap-tap: picked up; the next stage tap sets it down there
+  renderSetProps(setProps());
+  renderDirectorSet();
+}
+function onSetPropPointerDown(ev, id) {
+  // Desktop drag only: a mouse may drag a placed prop to its
+  // spot. Touch pointers never start a drag (the D4 rule), so a
+  // phone's scrolling over the stage stays safe.
+  if (!ev || ev.pointerType !== "mouse" || !state.production || state.playing) return;
+  const stage = $("stage");
+  const el = ev.currentTarget;
+  if (!stage || !el) return;
+  const startX = ev.clientX, startY = ev.clientY;
+  let moved = false;
+  const move = function (e2) {
+    const r = stage.getBoundingClientRect();
+    if (!r.width) return;
+    const x = Math.max(3, Math.min(97, (e2.clientX - r.left) / r.width * 100));
+    const y = Math.max(4, Math.min(96, (e2.clientY - r.top) / r.height * 100));
+    if (!moved && Math.abs(e2.clientX - startX) + Math.abs(e2.clientY - startY) < 5) return;
+    moved = true;
+    el.style.left = x + "%"; el.style.top = y + "%";
+    el._dragXY = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 };
+  };
+  const up = function () {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", up);
+    if (moved && el._dragXY) {
+      state._setDragged = true;
+      state.setSel = id; state.setCarried = null;
+      updateSetProp(id, el._dragXY);
+      renderSetProps(setProps());
+      renderDirectorSet();
+      setTimeout(function () { state._setDragged = false; }, 60);
+    }
+  };
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", up);
+}
+function onStageTapForSet(ev) {
+  if (!state.production || state.playing || state.watchMode) return;
+  const stage = $("stage");
+  if (!stage) return;
+  const r = stage.getBoundingClientRect();
+  if (!r.width) return;
+  const x = Math.max(3, Math.min(97, (ev.clientX - r.left) / r.width * 100));
+  const y = Math.max(4, Math.min(96, (ev.clientY - r.top) / r.height * 100));
+  if (state.setArmed) {
+    const kind = state.setArmed;
+    state.setArmed = null;
+    const p = addSetProp(kind, Math.round(x * 10) / 10, Math.round(y * 10) / 10);
+    renderSetProps(setProps());
+    renderDirectorSet();
+    if (p) toast(setPropLabel(kind) + " is on the set. Tap it any time to move it.");
+    return;
+  }
+  if (state.setCarried) {
+    const id = state.setCarried;
+    state.setCarried = null;
+    updateSetProp(id, { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    renderSetProps(setProps());
+    renderDirectorSet();
+  }
+}
+window.__glSetDesign = function () {
+  const cues = {};
+  if (state.cues && state.cues.setcues) {
+    Object.keys(state.cues.setcues).forEach(function (k) {
+      const e = state.cues.setcues[k] || {};
+      cues[k] = { on: (e.on || []).slice(), off: (e.off || []).slice() };
+    });
+  }
+  return {
+    catalog: SET_PROPS.map(function (p) { return { id: p.id, label: p.label }; }),
+    props: setProps().map(function (p) { return { id: p.id, kind: p.kind, x: p.x, y: p.y, s: p.s, f: p.f }; }),
+    cues: cues,
+    shown: state.setShown.slice(),
+    armed: state.setArmed || null,
+    sel: state.setSel || null,
+    carried: state.setCarried || null,
+    setsBy: setsByLine(),
+    effective: function (i) { return effectiveSetIds(i); }
+  };
+};
 window.__glWardrobe = function () {
   const base = {}, cues = {}, stage = {}, svgs = {}, eff0 = {};
   PART_ORDER.forEach(function (p) {
@@ -3050,6 +3458,10 @@ function sanitizeCueDoc(doc) {
   if (dn) out.notes = dn;
   const cm = sanitizeCostumesMap(doc.costumes);
   if (cm) out.costumes = cm;
+  const sd = sanitizeSetDesign(doc.setdesign);
+  if (sd) out.setdesign = sd;
+  const scq = sanitizeSetCues(doc.setcues, sd ? sd.props.map(function (p) { return p.id; }) : []);
+  if (scq) out.setcues = scq;
   if (!doc.lines || typeof doc.lines !== "object") return out;
   Object.keys(doc.lines).forEach(function (k) {
     const i = parseInt(k, 10);
@@ -3188,13 +3600,15 @@ async function resetAllCues() {
   // resetting the house blocking keeps every base costume (the
   // line costume cues, being cues, clear with the rest).
   const keepCostumes = state.cues ? sanitizeCostumesMap(state.cues.costumes) : null;
+  const keepSetDesign = state.cues ? sanitizeSetDesign(state.cues.setdesign) : null;
   state.cues = emptyCueDoc();
   if (keepCast) state.cues.cast = keepCast;
   if (keepGazette) state.cues.gazette = keepGazette;
   if (keepLinesBy) state.cues.linesBy = keepLinesBy;
   if (keepNotes) state.cues.notes = keepNotes;
   if (keepCostumes) state.cues.costumes = keepCostumes;
-  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes || keepCostumes;
+  if (keepSetDesign) state.cues.setdesign = keepSetDesign;
+  const keepAny = keepCast || keepGazette || keepLinesBy || keepNotes || keepCostumes || keepSetDesign;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -3689,6 +4103,7 @@ function backdropSVG(kind) {
 /* ---------------- Rendering ---------------- */
 function renderStage() {
   $("backdrop").innerHTML = backdropSVG(state.stage);
+  renderSetProps(setProps()); // E1: the set stands behind the cast
   $("actors").classList.toggle("trunk-armed", !!state.trunkPiece);
   const withCurtains = !!(STAGES[state.stage] && STAGES[state.stage].curtains);
   $("curtainL").style.display = withCurtains ? "" : "none";
@@ -3843,6 +4258,8 @@ function renderPlaybill() {
     // review torn from the morning paper (only when a night
     // has been reviewed — filled as text below).
     '<div data-pb-gazette></div>' +
+    // E1: the set designer's work, credited on the program.
+    '<div data-pb-sets></div>' +
     '<hr class="pb-rule">' +
     '<p class="pb-casthead">Production code</p>' +
     '<div><span class="pb-code">' + state.production.code + "</span></div>" +
@@ -3861,6 +4278,23 @@ function renderPlaybill() {
     if (l.length) row.textContent = "· wearing the " + costumeLabel(l[0]);
     else row.remove();
   });
+  // E1: the set, listed on the program, with its credit line.
+  const setSlot = el.querySelector("[data-pb-sets]");
+  if (setSlot) {
+    const props = setProps();
+    if (!props.length) { setSlot.remove(); }
+    else {
+      const wrap = document.createElement("div");
+      const rule = document.createElement("hr"); rule.className = "pb-rule";
+      const head2 = document.createElement("p"); head2.className = "pb-casthead"; head2.textContent = "The set";
+      const list = document.createElement("p"); list.className = "pb-flavor";
+      list.textContent = props.map(function (p) { return setPropLabel(p.kind); }).join(" · ");
+      const by = document.createElement("p"); by.className = "pb-flavor"; by.setAttribute("data-pb-setsby", "1");
+      by.textContent = setsByLine(); // blank when no cast names are in lights — no name is invented
+      wrap.appendChild(rule); wrap.appendChild(head2); wrap.appendChild(list); wrap.appendChild(by);
+      setSlot.replaceWith(wrap);
+    }
+  }
   // A3: clip the saved Gazette rave to the program, as text.
   const gzSlot = el.querySelector("[data-pb-gazette]");
   if (gzSlot) {
@@ -6216,6 +6650,7 @@ function setActorCostume2D(part, pieces) {
     '<span class="aname">' + PARTS[part].name + "</span>";
 }
 function applyLineCues(i) {
+  applySetDesign(i); // E1: scenery rises / vanishes on its cues
   const line = SCENE.lines[i];
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
@@ -6258,6 +6693,7 @@ function playCues3D(i) {
   });
 }
 function resetActorPoses() {
+  applySetDesign(-1); // E1: back to the set as placed
   PART_ORDER.forEach(function (part) {
     setActorFace2D(part, "smile"); // the company rests on the house face
     setActorCostume2D(part, baseCostume(part)); // …wearing their trunk costumes
@@ -6322,6 +6758,9 @@ function syncView3D() {
   v.setCurtain(state.curtainOpen ? 1 : 0);
   const inLines = (state.playPhase === "lines" || state.playPhase === "finale") && state.playIndex >= 0;
   applyBlocking3D(inLines ? state.playIndex : -1);
+  if (v.setSetDesign) {
+    try { v.setSetDesign(effectiveSetProps(state.playIndex >= 0 ? state.playIndex : -1)); } catch (e) {}
+  }
   if (state.playPhase === "lines" && state.playIndex >= 0) {
     const line = SCENE.lines[state.playIndex];
     if (v.setUpNext) {
@@ -6681,6 +7120,7 @@ function stopScene(finished) {
    show owns the stage and the editor waits its turn. */
 function previewLineBlocking(i) {
   if (state.playing) return;
+  applySetDesign(i); // E1: the set as it stands at this line
   PART_ORDER.forEach(function (part) {
     const cue = cueFor(i, part);
     setActorPos2D(part, cue.dx, cue.dz);
@@ -6688,8 +7128,55 @@ function previewLineBlocking(i) {
     setActorCostume2D(part, cue.costume);
   });
 }
+/* E1: the set designer's shelf, selection, and per-line set
+   cues, refreshed with the Director. Typing never happens in
+   these controls, so rebuilding the chips here is safe. */
+function renderDirectorSet() {
+  const shelf = $("dirSetShelf");
+  if (!shelf) return;
+  shelf.querySelectorAll("[data-setprop]").forEach(function (b) {
+    b.classList.toggle("armed", state.setArmed === b.getAttribute("data-setprop"));
+  });
+  const props = setProps();
+  const sel = props.find(function (p) { return p.id === state.setSel; });
+  const lab = $("setSelLabel");
+  if (lab) {
+    lab.textContent = sel
+      ? "Picked out: " + setPropLabel(sel.kind) + " — size " + sel.s + "×" + (sel.f ? ", flipped" : "") +
+        (state.setCarried === sel.id ? ". It's picked up: tap the stage to set it down." : ". Tap it on the stage to pick it up and move it.")
+      : (props.length ? "No piece selected — tap a placed piece on the stage to select it."
+                       : "No scenery picked out yet — tap a piece above, then tap the stage.");
+  }
+  const pal = $("dirSetCues");
+  if (pal) {
+    pal.innerHTML = "";
+    const head = document.createElement("span");
+    head.className = "small"; head.style.fontWeight = "700";
+    head.textContent = "Set on this line:";
+    pal.appendChild(head);
+    const i = Math.max(0, Math.min(state.dirLine, SCENE.lines.length - 1));
+    const eff = effectiveSetIds(i);
+    if (!props.length) {
+      const none = document.createElement("span");
+      none.className = "small"; none.textContent = "no scenery placed yet";
+      pal.appendChild(none);
+    }
+    props.forEach(function (p) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "small" + (eff.indexOf(p.id) >= 0 ? " sel" : "");
+      b.setAttribute("data-setcue", p.id);
+      b.textContent = (eff.indexOf(p.id) >= 0 ? "🎨 " : "🤫 ") + setPropLabel(p.kind) + (eff.indexOf(p.id) >= 0 ? " · on stage" : " · in the wings");
+      pal.appendChild(b);
+    });
+    const house = document.createElement("button");
+    house.type = "button"; house.className = "small ghost"; house.id = "dirSetHouse";
+    house.textContent = "⌂ House set";
+    pal.appendChild(house);
+  }
+}
 function renderDirector() {
   if (!state.production || !$("directorCard")) return;
+  renderDirectorSet();
   const i = Math.max(0, Math.min(state.dirLine, SCENE.lines.length - 1));
   state.dirLine = i;
   const line = SCENE.lines[i];
@@ -6863,7 +7350,7 @@ async function importPerformance(file) {
   let cuesCame = false;
   if (data.cues && typeof data.cues === "object") {
     state.cues = sanitizeCueDoc(data.cues);
-    cuesCame = hasCustomCues() || hasCastNames() || !!linesBy() || hasDirNotes();
+    cuesCame = hasCustomCues() || hasCastNames() || !!linesBy() || hasDirNotes() || hasSetDesign();
     saveCues();
   }
   renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet();
@@ -7139,6 +7626,79 @@ $("dirCostumes").addEventListener("click", function (e) {
 $("dirBareBtn").addEventListener("click", function () {
   clearBaseCostume(state.dirPart);
   renderDirector();
+});
+// E1 set designer wiring: shelf taps pick a piece up; shelf
+// drags carry its kind; the stage receives taps and drops.
+$("dirSetShelf").addEventListener("click", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-setprop]") : null;
+  if (!b || !state.production || state.playing) return;
+  const kind = b.getAttribute("data-setprop");
+  state.setArmed = state.setArmed === kind ? null : kind;
+  state.setCarried = null;
+  renderDirectorSet();
+  toast(state.setArmed ? setPropLabel(kind) + " picked up — tap the stage where it belongs." : "Scenery put back on the shelf.");
+});
+$("dirSetShelf").addEventListener("dragstart", function (e) {
+  const b = e.target.closest ? e.target.closest("[data-setprop]") : null;
+  if (!b) return;
+  state.setArmed = b.getAttribute("data-setprop");
+  try { e.dataTransfer.setData("text/plain", "set:" + state.setArmed); e.dataTransfer.effectAllowed = "copy"; } catch (err) {}
+  renderDirectorSet();
+});
+$("stage").addEventListener("click", function (e) { onStageTapForSet(e); });
+$("stage").addEventListener("dragover", function (e) {
+  if (state.setArmed) e.preventDefault();
+});
+$("stage").addEventListener("drop", function (e) {
+  if (!state.production || state.playing) return;
+  let kind = state.setArmed;
+  try {
+    const t = e.dataTransfer.getData("text/plain") || "";
+    const m = t.match(/^set:(.+)$/);
+    if (m) kind = m[1];
+  } catch (err) {}
+  if (!kind) return;
+  e.preventDefault();
+  state.setArmed = kind;
+  onStageTapForSet(e);
+});
+$("dirSetCues").addEventListener("click", function (e) {
+  if (!state.production || state.playing) return;
+  if (e.target.closest && e.target.closest("#dirSetHouse")) { clearSetCue(state.dirLine); renderDirector(); return; }
+  const b = e.target.closest ? e.target.closest("[data-setcue]") : null;
+  if (!b) return;
+  toggleSetCue(state.dirLine, b.getAttribute("data-setcue"));
+  renderDirector();
+});
+$("setSmaller").addEventListener("click", function () {
+  if (!state.setSel) return;
+  const p = setProps().find(function (q) { return q.id === state.setSel; });
+  if (p) { updateSetProp(p.id, { s: Math.max(0.5, Math.round((p.s - 0.25) * 4) / 4) }); renderSetProps(setProps()); renderDirectorSet(); }
+});
+$("setBigger").addEventListener("click", function () {
+  if (!state.setSel) return;
+  const p = setProps().find(function (q) { return q.id === state.setSel; });
+  if (p) { updateSetProp(p.id, { s: Math.min(2, Math.round((p.s + 0.25) * 4) / 4) }); renderSetProps(setProps()); renderDirectorSet(); }
+});
+$("setFlip").addEventListener("click", function () {
+  if (!state.setSel) return;
+  const p = setProps().find(function (q) { return q.id === state.setSel; });
+  if (p) { updateSetProp(p.id, { f: p.f ? 0 : 1 }); renderSetProps(setProps()); renderDirectorSet(); }
+});
+$("setRemove").addEventListener("click", function () {
+  if (!state.setSel) return;
+  removeSetProp(state.setSel);
+  renderSetProps(setProps());
+  renderDirectorSet();
+  renderPlaybill();
+});
+$("dirStrikeSet").addEventListener("click", function () {
+  if (!state.production || state.playing) return;
+  strikeSet();
+  renderSetProps(setProps());
+  renderDirector();
+  renderPlaybill();
+  toast("The set is struck — the stage is bare boards again.");
 });
 $("dirExpressions").addEventListener("click", function (e) {
   const b = e.target.closest ? e.target.closest("[data-e]") : null;

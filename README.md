@@ -359,7 +359,21 @@ crown comes off"). Costumes play on the Flat and Deep stages
 alike and save with the production's cues like the rest of the
 direction; a dressed part keeps its signature piece in the
 printed playbill ("· wearing the Crown"), and "Back to bare
-stage clothes" undresses one part at a time. Direction can also be
+stage clothes" undresses one part at a time. The **🎨 Set
+designer** dresses the stage itself: a shelf of fourteen flat
+paper props (pine tree, round tree, moon, star cluster, cloud,
+sun, rainbow, house, picket fence, snow pile, waves, city
+skyline, castle tower, footlight row) placed by drag on a desktop
+or tap-tap on a phone — never a drag on a phone, so scrolling
+stays safe. Props scale and flip, always stand behind the cast,
+and are saved per production in the same cues payload (the set
+map plus set cues: a placed piece can rise or vanish at a chosen
+line — "the moon rises at line 9" — and holds from that line on).
+"Strike the set" clears a scene's set. Sets render on the Flat
+and Deep stages and in every playback that carries the
+production's cues, and the printed playbill lists the set with a
+"Sets by …" credit drawn from the cast's names in lights (blank
+when nobody is named — no name is invented). Direction can also be
 placed by hand: the Director's timeline strip shows every line,
 and a gesture or face chip can be dragged onto a line (or tapped
 to pick it up, then put down with a tap on the line) — it lands

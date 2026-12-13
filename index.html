@@ -376,6 +376,20 @@
     background:#1d1229; border:1px solid var(--line); border-top:0;
     padding:12px; text-align:center;
   }
+  /* Curtain-call keepsake (X2): at the Bravo moment a bar under
+     the stage offers a photo of the cast, saved as a PNG for the
+     family to keep. The bar stays up after the bows settle (the
+     photo is composed from the cast's own artwork, so it can be
+     saved any time while the bar is up), and the next performance
+     puts it away. */
+  .keepsakebar{
+    background:#241636; border:1px solid var(--gold); border-top:0;
+    padding:14px 12px; text-align:center;
+  }
+  .keepsakebar .kk-kicker{font-size:12px; letter-spacing:2.5px; text-transform:uppercase; color:var(--gold); font-weight:800}
+  .keepsakebar .kk-note{font-size:13.5px; color:var(--muted); margin:6px auto 10px; max-width:520px}
+  .keepsakebar .kk-preview{display:block; margin:12px auto 2px; max-width:min(92%, 520px); height:auto;
+    border:1px solid var(--gold2); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.45)}
   .seghead{
     margin:16px 0 4px; padding:8px 12px; border-radius:10px;
     background:#31204e; border:1px dashed rgba(255,207,110,.45);
@@ -1053,6 +1067,13 @@
     <div class="branchother hidden" id="branchOther">
       <span class="small" id="branchOtherText"></span><br>
       <button class="gold" id="btnBranchOther" type="button" style="margin-top:8px">↩ See the other way</button>
+    </div>
+    <div class="keepsakebar hidden" id="keepsakeBar" role="group" aria-label="Curtain-call keepsake">
+      <div class="kk-kicker">✦ The curtain call ✦</div>
+      <p class="kk-note">The cast is taking its bows. Keep the moment: a photo of
+      tonight's cast, on tonight's stage, saved as a picture for the family to keep.</p>
+      <button class="gold" id="btnKeepsake" type="button">📸 Save a photo of the cast</button>
+      <img class="kk-preview hidden" id="keepsakePreview" alt="Your curtain-call photo of the cast">
     </div>
     <div class="reactionbar hidden" id="reactionBar">
       <span class="rx-label">Applaud the cast:</span>
@@ -2033,7 +2054,13 @@ const state = {
   // that it is not yet saved — nobody loses work silently.
   syncPending: 0,           // take saves/deletes in flight
   syncUnsaved: {},          // takeKey -> { blob, url, mimeType } kept on this phone only
-  syncDeletes: []           // [{ part, idx }] deletions that haven't landed yet
+  syncDeletes: [],          // [{ part, idx }] deletions that haven't landed yet
+  // Curtain-call keepsake (X2): the last photo composed on this
+  // page, kept in memory only — the PNG itself is downloaded to
+  // the device; nothing is uploaded or stored with the production.
+  keepsake: null,           // { filename, w, h, dataUrl, title, stage, at, parts }
+  keepsakeSaves: 0,
+  keepsakeSaving: false
 };
 const $ = (id) => document.getElementById(id);
 const takeKey = (part, idx) => part + ":" + idx;
@@ -7090,6 +7117,232 @@ function houseHush() {
 function houseAmbienceStop() {
   if (houseNodes) houseTeardown(houseNodes);
 }
+/* ---------------- Curtain-call keepsake (X2) ----------------
+   At the Bravo moment the house offers a photo of the cast:
+   the keepsake bar appears under the stage, and its button
+   composes tonight's stage on a canvas — the backdrop, the set
+   as it stands at the final line, and every part's own paper
+   figure wearing the face and costume it is wearing right now
+   — inside a keepsake frame (Ghost Light presents, the title,
+   the starring line, the stage, the date, Bravo). The PNG is
+   downloaded to the device and a preview appears in the bar.
+   The Deep stage's paper cast is printed from this same
+   artwork, so the photo is true in both views; composing from
+   the artwork also means no WebGL drawing buffer is needed.
+   Nothing is uploaded: the photo lives on the family's device,
+   and this page keeps only a preview in memory. */
+function keepsakeSlug(v) {
+  return String(v || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "show";
+}
+function keepsakeSVGForImage(svg, w, h) {
+  if (!svg || svg.indexOf("<svg") !== 0) return "";
+  let out = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" ');
+  if (out === svg) out = svg.replace("<svg>", '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">');
+  return out;
+}
+function keepsakeLoadImage(svg, w, h) {
+  return new Promise(function (resolve) {
+    const src = keepsakeSVGForImage(svg, w, h);
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { resolve(null); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(src);
+  });
+}
+function keepsakeFitFont(ctx, text, maxW, startPx, family, weight) {
+  let px = startPx;
+  const set = function () { ctx.font = (weight ? weight + " " : "") + px + "px " + family; };
+  set();
+  while (px > 15 && ctx.measureText(text).width > maxW) { px -= 2; set(); }
+  return px;
+}
+async function buildKeepsakeCanvas() {
+  const W = 1200, H = 800;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  if (!ctx) return null;
+  ctx.fillStyle = "#17101f";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
+  // The frame's header: the studio presents tonight's play.
+  ctx.fillStyle = "#c9b894";
+  ctx.font = "700 19px Georgia, 'Times New Roman', serif";
+  ctx.fillText("G H O S T   L I G H T   P R E S E N T S", W / 2, 46);
+  ctx.fillStyle = "#ffcf6e";
+  keepsakeFitFont(ctx, "“" + SCENE.title + "”", 1080, 44, "Georgia, 'Times New Roman', serif", "700");
+  ctx.fillText("“" + SCENE.title + "”", W / 2, 94);
+  // The stage picture.
+  const sx = 50, sy = 118, sw = 1100, sh = 470;
+  ctx.save();
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(sx, sy, sw, sh, 14); else ctx.rect(sx, sy, sw, sh);
+  ctx.clip();
+  ctx.fillStyle = "#0d0916";
+  ctx.fillRect(sx, sy, sw, sh);
+  const bd = await keepsakeLoadImage(backdropSVG(state.stage), 1600, 680);
+  if (bd) ctx.drawImage(bd, sx, sy, sw, sh);
+  // The set, as it stands at the final line (E1).
+  const props = effectiveSetProps(SCENE.lines.length - 1);
+  for (const p of props) {
+    const pw = 118 * (p.s || 1), ph = pw;
+    const img = await keepsakeLoadImage(setPropSVG(p.kind), 200, 200);
+    if (!img) continue;
+    const cx = sx + (p.x / 100) * sw, cy = sy + (p.y / 100) * sh;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (p.f) ctx.scale(-1, 1);
+    ctx.drawImage(img, -pw / 2, -ph / 2, pw, ph);
+    ctx.restore();
+  }
+  // The cast, in part order, wearing tonight's faces + costumes.
+  const n = Math.max(PART_ORDER.length, 1);
+  const slot = sw / n;
+  let ah = 292, aw = ah * 100 / 160;
+  if (aw > slot * 0.94) { aw = slot * 0.94; ah = aw * 160 / 100; }
+  const floorY = sy + sh - 36;
+  for (let i = 0; i < PART_ORDER.length; i++) {
+    const part = PART_ORDER[i];
+    const el = $("actor-" + part);
+    const expr = el ? (el.getAttribute("data-expr") || "smile") : "smile";
+    const costumes = el ? currentCostumeListOf(el) : baseCostume(part);
+    const cx = sx + slot * (i + 0.5);
+    ctx.fillStyle = "rgba(0,0,0,.35)";
+    ctx.beginPath();
+    ctx.ellipse(cx, floorY + 6, aw * 0.36, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const img = await keepsakeLoadImage(actorSVG(part, expr, costumes), 250, 400);
+    if (img) ctx.drawImage(img, cx - aw / 2, floorY - ah, aw, ah);
+    // The name pill, as it sits under each figure on the stage.
+    ctx.font = "700 17px -apple-system, 'Segoe UI', Roboto, sans-serif";
+    const label = PARTS[part] ? PARTS[part].name : part;
+    const tw = Math.min(ctx.measureText(label).width + 22, slot - 6);
+    ctx.fillStyle = "rgba(10,5,18,.62)";
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(cx - tw / 2, floorY + 12, tw, 26, 13); else ctx.rect(cx - tw / 2, floorY + 12, tw, 26);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(label, cx, floorY + 31);
+  }
+  // Bouquets at the cast's feet, when the audience sent some.
+  if (state.bouquetShown > 0) {
+    ctx.font = "30px sans-serif";
+    const show = Math.min(state.bouquetShown, 10);
+    for (let i = 0; i < show; i++) {
+      ctx.fillText("💐", sx + 60 + (show === 1 ? sw / 2 - 60 : i * ((sw - 120) / Math.max(show - 1, 1))), sy + sh - 12);
+    }
+  }
+  // Footlights along the lip.
+  ctx.fillStyle = "rgba(255,220,150,.95)";
+  for (let x = sx + 26; x < sx + sw - 10; x += 52) {
+    ctx.beginPath(); ctx.arc(x, sy + sh - 8, 5, 0, Math.PI * 2); ctx.fill();
+  }
+  // Open curtains bunch at the edges on a curtain stage.
+  if (STAGES[state.stage] && STAGES[state.stage].curtains) {
+    ctx.fillStyle = "#7c1d2c";
+    ctx.fillRect(sx, sy, 30, sh); ctx.fillRect(sx + sw - 30, sy, 30, sh);
+    ctx.fillStyle = "#d9a441";
+    ctx.fillRect(sx + 30, sy, 4, sh); ctx.fillRect(sx + sw - 34, sy, 4, sh);
+    ctx.fillStyle = "#7c1d2c";
+    ctx.fillRect(sx, sy, sw, 22);
+    ctx.fillStyle = "#d9a441";
+    ctx.fillRect(sx, sy + 22, sw, 4);
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,207,110,.65)"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(sx, sy, sw, sh, 14); else ctx.rect(sx, sy, sw, sh);
+  ctx.stroke();
+  // The frame's footer: Bravo, the night, and the company.
+  ctx.fillStyle = "#ffcf6e";
+  ctx.font = "700 56px Georgia, 'Times New Roman', serif";
+  ctx.fillText("Bravo!", W / 2, 668);
+  const dateStr = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  const stageName = STAGES[state.stage] ? STAGES[state.stage].name : "Grand Theater";
+  ctx.fillStyle = "#f6ecd9";
+  ctx.font = "20px Georgia, 'Times New Roman', serif";
+  ctx.fillText("“" + SCENE.title + "” · " + stageName + " · " + dateStr, W / 2, 704);
+  ctx.fillStyle = "#c9b894";
+  keepsakeFitFont(ctx, starringText(), 1080, 20, "Georgia, 'Times New Roman', serif", "");
+  ctx.fillText(starringText(), W / 2, 734);
+  ctx.font = "italic 16px Georgia, 'Times New Roman', serif";
+  ctx.fillText("A curtain-call keepsake from Ghost Light", W / 2, 764);
+  return cv;
+}
+function showKeepsakeBar() {
+  const bar = $("keepsakeBar");
+  if (bar) bar.classList.remove("hidden");
+}
+function hideKeepsakeBar(clearPhoto) {
+  const bar = $("keepsakeBar");
+  if (bar) bar.classList.add("hidden");
+  if (clearPhoto) {
+    state.keepsake = null;
+    const img = $("keepsakePreview");
+    if (img) { img.classList.add("hidden"); img.removeAttribute("src"); }
+  }
+}
+async function saveCastPhoto() {
+  if (state.keepsakeSaving) return;
+  const btn = $("btnKeepsake");
+  state.keepsakeSaving = true;
+  if (btn) { btn.disabled = true; btn.textContent = "📸 Composing the photo…"; }
+  try {
+    const cv = await buildKeepsakeCanvas();
+    if (!cv) throw new Error("no canvas");
+    const dataUrl = cv.toDataURL("image/png");
+    const filename = "ghostlight-" + keepsakeSlug(SCENE.title) + "-curtain-call.png";
+    state.keepsake = {
+      filename: filename, w: cv.width, h: cv.height, dataUrl: dataUrl,
+      title: SCENE.title, stage: STAGES[state.stage] ? STAGES[state.stage].name : "",
+      at: new Date().toISOString(), parts: PART_ORDER.slice()
+    };
+    state.keepsakeSaves++;
+    const img = $("keepsakePreview");
+    if (img) { img.src = dataUrl; img.classList.remove("hidden"); }
+    const done = function () { toast("📸 Your curtain-call photo is saved — look in your downloads."); };
+    if (cv.toBlob) {
+      cv.toBlob(function (blob) {
+        if (!blob) { const a = document.createElement("a"); a.href = dataUrl; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); done(); return; }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+        done();
+      }, "image/png");
+    } else {
+      const a = document.createElement("a");
+      a.href = dataUrl; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      done();
+    }
+  } catch (e) {
+    toast("The photo couldn't be made on this device — the cast is still bowing above.", true);
+  } finally {
+    state.keepsakeSaving = false;
+    if (btn) { btn.disabled = false; btn.textContent = "📸 Save a photo of the cast"; }
+  }
+}
+window.__glKeepsake = function () {
+  const bar = $("keepsakeBar");
+  const img = $("keepsakePreview");
+  const k = state.keepsake;
+  return {
+    barVisible: !!(bar && !bar.classList.contains("hidden")),
+    saves: state.keepsakeSaves,
+    saving: state.keepsakeSaving,
+    last: k ? {
+      filename: k.filename, w: k.w, h: k.h, title: k.title, stage: k.stage,
+      at: k.at, parts: k.parts.slice(),
+      isPNG: typeof k.dataUrl === "string" && k.dataUrl.indexOf("data:image/png;base64,") === 0,
+      dataUrlLength: k.dataUrl ? k.dataUrl.length : 0
+    } : null,
+    preview: img ? { shown: !img.classList.contains("hidden"), naturalWidth: img.naturalWidth || 0, naturalHeight: img.naturalHeight || 0 } : null
+  };
+};
+
 /* Bravo motes: a soft drift of dust motes in the footlight glow
    while the cast bows. Pure decoration, spawned fresh for each
    finale and swept away with the stage effects; reduced-motion
@@ -7486,6 +7739,7 @@ async function playScene(preView, branchOpts) {
   const bo = $("branchOther"); if (bo) bo.classList.add("hidden");
   state.rehearsalPlayed = []; // P2: this show's line-by-line audibility log
   state.lastGazette = null; // A3: tonight's rave is filed fresh at the bows
+  hideKeepsakeBar(true); // X2: last night's photo bar goes away as a new show starts
   const gc = $("gazetteCard"); if (gc) gc.classList.add("hidden");
   const token = ++state.playToken;
   const perf = $("perfToggle").checked;
@@ -7662,6 +7916,7 @@ async function playScene(preView, branchOpts) {
       setCaption('<span class="who">The End</span> — “' + SCENE.title + '”');
       $("bravo").classList.add("on");
       showCredits();
+      showKeepsakeBar();
       showBravoMotes();
       showFinaleBouquets();
       meterFinalePeg();
@@ -8059,6 +8314,7 @@ $("btnLeave").addEventListener("click", function () {
   renderLibrary();
 });
 $("btnPlay").addEventListener("click", function () { playScene(); });
+$("btnKeepsake").addEventListener("click", function () { saveCastPhoto(); });
 $("btnBranchOther").addEventListener("click", function () {
   // C1: replay from the last choice, taking the other road.
   const lb = state.lastBranch;

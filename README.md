@@ -292,6 +292,18 @@ no schema change), waits in the **Your audience** card for the
 cast to re-read, and prints on the playbill like a review
 clipped to the program.
 
+**The curtain-call keepsake** — at the Bravo moment, a
+**📸 Save a photo of the cast** button appears under the stage.
+It composes tonight's stage as a PNG keepsake — the backdrop,
+the set designer's set, and the whole cast in part order wearing
+the faces and costumes they are wearing in the finale, framed
+with the show's title, the starring line, the stage, and the
+date — and downloads it to the device for the family to keep,
+with a preview right in the bar. The photo is composed from the
+cast's own artwork (the same artwork the Deep stage prints its
+paper cast from, so it is true in both views); nothing is
+uploaded.
+
 **The stages** (chosen per production from the Theater Map; pure
 scenery, changeable any time): the Grand Theater, Rockefeller Plaza,
 School Auditorium, Emerald City, Seaside Boardwalk, the Moonlit

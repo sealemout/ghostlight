@@ -182,6 +182,30 @@ understudy takes live in the same takes table under a part-key
 convention (`<part>__u`), split back into lead and understudy
 sets when a production loads.
 
+**Opening Night** — a production can be given a showtime (stored
+in its cues, like everything else about the direction). The
+per-part invite codes double as role sign-ups: opening one before
+showtime greets the cast member with “You are invited to play
+<Part> — Opening Night, <when>”, and claiming the part is just
+recording it. At showtime the production's public watch link —
+and its playbill shelf link — becomes the auditorium: visitors
+land in a lobby with the cast's names in lights, and at the
+curtain moment the recorded performance starts on every device
+at once; latecomers join at the room's own place in the show
+(their playback seeks to the line the room has reached, timed
+from the wall clock and each take's real length — a branching
+story, which pauses for the room's choices, always starts at
+the top together). Reactions are polled while the room is open,
+so applause, bouquets, the applause-o-meter, and the mood of
+the room arrive live in every seat and on the cast's own
+Audience card. The recorded performance IS the show — a cast
+member who can't attend still performs, and nobody's absence
+cancels the night. Audience by invitation link only; no live
+microphones, no live voices; reactions are the audience's only
+channel. The watch page reads the showtime through a token-keyed
+`gl_get_public_cues` read, so the production code never travels.
+
+
 **The call sheet** — every production keeps a stage manager's
 clipboard: one row per part showing only what the board truly
 knows — the part, its "Played by" name when one is in lights, its

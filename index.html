@@ -843,6 +843,12 @@
     .mood-face{transition:none !important}
     .mood-face.morph{animation:none !important}
   }
+.openingbanner{border:2px solid var(--gold);border-radius:14px;padding:12px 14px;margin:12px 0;background:linear-gradient(180deg,#2b1e3f,#1d1430);text-align:center}
+.openingbanner .on-kicker{color:var(--gold);font-weight:800;letter-spacing:1.5px;font-size:12px;text-transform:uppercase}
+.openingbanner .on-title{font-size:19px;font-weight:800;margin:4px 0}
+.openingbanner .on-starring{color:var(--gold);font-size:13.5px;margin:2px 0 6px}
+.openingbanner .on-text{font-size:14.5px}
+.openingbanner .on-count{font-size:20px;font-weight:800;color:var(--gold);margin-top:6px}
 </style>
 </head>
 <body>
@@ -1100,6 +1106,13 @@
         <button id="btnFullscreen" type="button" aria-pressed="false">⛶ Full screen</button>
       </div>
     </div>
+    <div class="openingbanner hidden" id="openingBanner" role="group" aria-label="Opening Night auditorium">
+      <div class="on-kicker">✦ Opening Night ✦</div>
+      <div class="on-title" id="openingBannerTitle">The auditorium</div>
+      <p class="on-starring" id="openingBannerStarring"></p>
+      <p class="on-text" id="openingBannerText"></p>
+      <p class="on-count" id="openingBannerCount"></p>
+    </div>
     <div class="choicebar hidden" id="choiceBar" role="group" aria-label="Choose what happens next">
       <div class="cb-kicker">✦ The story pauses — you choose ✦</div>
       <div class="cb-prompt" id="choicePrompt"></div>
@@ -1246,6 +1259,29 @@
       <p class="small">The stage manager pins the date here so the company can see it
       when they visit the call sheet. Ghost Light doesn't send reminders — the date
       is shown, never sent.</p>
+    </div>
+
+    <div class="card" id="openingCard">
+      <h2>🎭 Opening Night</h2>
+      <p class="small">Give this production an Opening Night: a showtime when its
+      recorded performance premieres for everyone at once. The per-part invite
+      codes above are the cast's sign-ups — opening one before showtime says
+      “You are invited to play…”, and claiming a part is just recording it, as always.</p>
+      <div class="cs-date">
+        <label for="showtimeInput">Showtime</label>
+        <input type="datetime-local" id="showtimeInput">
+        <button class="small ghost" id="btnClearShowtime" type="button">Take Opening Night off the board</button>
+      </div>
+      <p class="small" id="showtimeText"></p>
+      <p class="small" id="openingInvite"></p>
+      <p class="small">The recorded performance IS the show: a cast member who can't
+      be in the room that night still performs — their lines are in the show — and
+      nobody's absence cancels Opening Night. The audience comes by invitation
+      link only (the watch link or the playbill shelf), never a feed or a directory.
+      There are no live microphones and no live voices in Opening Night; the
+      audience's part is its reactions — applause, hearts, bouquets, and the mood
+      of the room — live as the show plays, and the cast watches them land in
+      “Your audience” below.</p>
     </div>
 
     <div class="card">
@@ -2086,6 +2122,12 @@ const state = {
   reactions: {},            // F5: { kind: count } for the production being viewed/watched
   reactionContext: null,    // F5: { type: "watch" } | { type: "playbill", code } | { type: "cast", code }
   playbillPlaying: false,   // F5/F3: a playbill performance is on stage right now
+  openingPhase: null,       // L1: null | "beforehouse" | "lobby" | "playing" | "joined" | "after"
+  openingTimer: null,       // L1: the auditorium lobby countdown interval
+  openingJoinedAt: null,    // L1: the plan index a latecomer joined the room at
+  openingDurations: null,   // L1: probed take durations (seconds per line) for the room's position
+  openingDurationsScene: null,
+  reactionPollTimer: null,  // L1: live reaction polling while an Opening Night room is open
   importMode: false,        // F6: this page load is playing an imported performance file
   importPlaying: false,     // F6: an imported performance is on stage right now
   bouquetShown: 0,          // F5: bouquets currently lying at the cast's feet
@@ -2343,6 +2385,16 @@ const Cloud = {
     const rows = await this.rpc("gl_get_public_takes", { p_token: token });
     return this._downloadTakes(rows);
   },
+  /* L1: the watch page's third read — the production's cues doc,
+     keyed by the same public token, through gl_get_public_cues
+     (added by Genie Dec 13, 2026: SECURITY DEFINER, SETOF gl_cues,
+     answering only while the production is public and the token
+     matches; REST-verified bogus token -> []). Opening Night's
+     showtime and the cast's names in lights live in that doc. */
+  async loadPublicCues(token) {
+    const rows = await this.rpc("gl_get_public_cues", { p_token: token });
+    return rows.length ? (rows[0].cues || null) : null;
+  },
   /* F3: public playbills. Reads go through gl_get_playbill_info
      (the shelf's title) and gl_get_playbill (its productions, in
      shelf order, each with its recorded-line count); playback
@@ -2508,6 +2560,14 @@ const Local = {
       if (doc && doc.is_public && doc.public_token === token) return this.loadTakes(doc.code);
     }
     return {};
+  },
+  /* L1: rehearsal-mode mirror of loadPublicCues — the cues doc of
+     this device's production behind the public token, if any. */
+  async loadPublicCues(token) {
+    const doc = this._docByPublicToken(token);
+    if (!doc) return null;
+    try { return JSON.parse(localStorage.getItem("ghostlight:cues:" + doc.code) || "null"); }
+    catch (e) { return null; }
   },
   /* F3: rehearsal-mode playbills live in the same localStorage
      document the device-side manager keeps (key
@@ -3995,6 +4055,8 @@ function sanitizeCueDoc(doc) {
   }
   const lb = cleanLinesBy(doc.linesBy);
   if (lb) out.linesBy = lb;
+  const st = cleanShowtime(doc.showtime);
+  if (st) out.showtime = st;
   const dn = sanitizeDirNotes(doc.notes);
   if (dn) out.notes = dn;
   const cm = sanitizeCostumesMap(doc.costumes);
@@ -4138,6 +4200,7 @@ async function resetAllCues() {
   const keepTonight = state.cues && state.cues.tonight ? state.cues.tonight : null;
   const keepGazette = state.cues && state.cues.gazette ? state.cues.gazette : null;
   const keepLinesBy = state.cues ? cleanLinesBy(state.cues.linesBy) : "";
+  const keepShowtime = state.cues ? cleanShowtime(state.cues.showtime) : "";
   const keepNotes = state.cues ? sanitizeDirNotes(state.cues.notes) : null;
   // D3: the wardrobe is the cast's own clothes, not blocking —
   // resetting the house blocking keeps every base costume (the
@@ -4150,10 +4213,11 @@ async function resetAllCues() {
   if (keepTonight) state.cues.tonight = keepTonight;
   if (keepGazette) state.cues.gazette = keepGazette;
   if (keepLinesBy) state.cues.linesBy = keepLinesBy;
+  if (keepShowtime) state.cues.showtime = keepShowtime;
   if (keepNotes) state.cues.notes = keepNotes;
   if (keepCostumes) state.cues.costumes = keepCostumes;
   if (keepSetDesign) state.cues.setdesign = keepSetDesign;
-  const keepAny = keepCast || keepCastU || keepTonight || keepGazette || keepLinesBy || keepNotes || keepCostumes || keepSetDesign;
+  const keepAny = keepCast || keepCastU || keepTonight || keepGazette || keepLinesBy || keepShowtime || keepNotes || keepCostumes || keepSetDesign;
   try {
     if (state.cueSource === "cloud" && !keepAny) await CueCloud.clear(state.production.code);
     else if (state.cueSource !== "cloud" && !keepAny) await CueLocal.clear(state.production.code);
@@ -5458,7 +5522,7 @@ function renderScript() {
     b.addEventListener("click", function () { deleteTake(parseInt(b.getAttribute("data-del"), 10)); });
   });
 }
-function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); renderRehearsal(); renderTonight(); }
+function renderAll() { renderStage(); renderStageMap(); renderCast(); renderScript(); renderDirector(); renderPlaybill(); renderMarquee(); renderCallSheet(); renderRehearsal(); renderTonight(); renderOpening(); }
 function copyText(text, msg) {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(text).then(function () { toast(msg); }, function () { toast("Copy failed — long-press the code to copy it.", true); });
@@ -7055,6 +7119,7 @@ async function openProduction(code, preselectPart, variant) {
   renderReactionBar();
   renderAudience();
   loadReactions();
+  renderOpening();
   libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
   window.scrollTo(0, 0);
 }
@@ -8139,6 +8204,17 @@ async function playScene(preView, branchOpts) {
     SCENE.lines.forEach(function (l, i) { plan.push(i); });
   }
   const forcedChoices = (branchOpts && branchOpts.force) || {};
+  // L1: a latecomer to Opening Night joins at the room's place —
+  // the plan starts mid-story and the first line starts mid-take.
+  // Linear scenes only: a branching story has no shared position
+  // (it waits for the room's choices), so it always starts at top.
+  let startPi = 0;
+  if (!branches && branchOpts && branchOpts.seekPlanIndex > 0) startPi = Math.min(branchOpts.seekPlanIndex, Math.max(plan.length - 1, 0));
+  const seekOffsetSec = (!branches && startPi > 0 && branchOpts && branchOpts.seekOffsetSec > 0) ? branchOpts.seekOffsetSec : 0;
+  if (branchOpts && branchOpts.openingSync) {
+    state.openingPhase = startPi > 0 ? "joined" : "playing";
+    state.openingJoinedAt = startPi;
+  }
   state.branchChoices = [];
   state.branchSegments = branches ? [planSegment] : [];
   state.branchEnding = null;
@@ -8150,7 +8226,7 @@ async function playScene(preView, branchOpts) {
   hideKeepsakeBar(true); // X2: last night's photo bar goes away as a new show starts
   const gc = $("gazetteCard"); if (gc) gc.classList.add("hidden");
   const token = ++state.playToken;
-  const perf = $("perfToggle").checked;
+  const perf = (branchOpts && branchOpts.openingSync) ? true : $("perfToggle").checked;
   $("btnPlay").classList.add("hidden");
   $("btnStop").classList.remove("hidden");
   $("playMsg").textContent = "";
@@ -8176,7 +8252,11 @@ async function playScene(preView, branchOpts) {
       // The view was flipped to 2D while the theater was opening.
       detachView3D();
     }
-    if (perf) {
+    if (startPi > 0) {
+      // L1: joining mid-show — no ceremony to catch up on; the
+      // room is already in the lines, so go straight there.
+      setCurtains(true);
+    } else if (perf) {
       if (state.view3d) state.view3d.tweenHouse(0.35, 700);
       else $("houseDim").classList.add("on");
       // A1: the house murmurs under the dimming lights, then
@@ -8193,14 +8273,14 @@ async function playScene(preView, branchOpts) {
     }
     // M1: every performance opens with its title card —
     // "Ghost Light presents… Starring…" — then the play begins.
-    showTitleCard();
-    if (state.view3d && state.view3d.setCaption) {
+    if (startPi <= 0) showTitleCard();
+    if (startPi <= 0 && state.view3d && state.view3d.setCaption) {
       try { state.view3d.setCaption("Ghost Light presents “" + SCENE.title + "” · " + starringText()); } catch (e) {}
     }
-    await wait(perf ? 2000 : 1400); if (!alive()) return;
+    if (startPi <= 0) { await wait(perf ? 2000 : 1400); if (!alive()) return; }
     hideTitleCard();
     state.playPhase = "lines";
-    for (let pi = 0; pi < plan.length; pi++) {
+    for (let pi = startPi; pi < plan.length; pi++) {
       if (!alive()) return;
       const i = plan[pi];
       const line = SCENE.lines[i];
@@ -8238,7 +8318,7 @@ async function playScene(preView, branchOpts) {
           // ~55% through the line: the 3D camera begins easing
           // toward the next speaker.
           if (state.view3d && state.view3d.anticipate) { try { state.view3d.anticipate(); } catch (e) {} }
-        }, !audible);
+        }, !audible, (pi === startPi ? seekOffsetSec : 0));
       } else {
         state.rehearsalPlayed.push({ line: i, part: line.part, audible: rehearsalAudible(line.part), missing: true, at: Date.now() });
         setCaption('<span class="who">' + PARTS[line.part].name + ':</span> ' + line.text +
@@ -8337,6 +8417,7 @@ async function playScene(preView, branchOpts) {
   }
 }
 function playClip(url, alive, onProgress, muted) {
+  const startOffsetSec = arguments[4] || 0; // L1: a latecomer's offset into the joined take (5th arg, so the house signature stands)
   return new Promise(function (resolve) {
     let done = false, progDone = false;
     const started = Date.now();
@@ -8346,6 +8427,14 @@ function playClip(url, alive, onProgress, muted) {
     // and the watchdog below guards it exactly the same way.
     sharedAudio.muted = !!muted;
     sharedAudio.src = url;
+    // L1: a latecomer to Opening Night starts the take they join
+    // at the room's offset into it, once the metadata allows.
+    if (startOffsetSec > 0) {
+      const seekOnce = function () {
+        try { if (isFinite(sharedAudio.duration) && sharedAudio.duration > startOffsetSec + 0.15) sharedAudio.currentTime = startOffsetSec; } catch (e) {}
+      };
+      sharedAudio.onloadedmetadata = seekOnce;
+    }
     sharedAudio.onended = finish;
     sharedAudio.onerror = finish;
     const p = sharedAudio.play();
@@ -8386,6 +8475,12 @@ function stopScene(finished) {
   document.querySelectorAll(".line").forEach(function (el) { el.classList.remove("playing"); });
   detachView3D();
   hideChoiceBar();
+  // L1: an Opening Night performance that ends (or is stopped)
+  // leaves the auditorium in its after-show state.
+  if (state.openingPhase === "playing" || state.openingPhase === "joined") {
+    state.openingPhase = "after";
+    renderOpeningBanner();
+  }
   // C1: a finished branching performance offers the other road.
   const bo = $("branchOther");
   if (bo) {
@@ -8717,6 +8812,8 @@ $("btnLeave").addEventListener("click", function () {
     if (!ok) return;
   }
   stopScene(true);
+  stopOpeningTimers();
+  stopReactionPolling();
   state.production = null; state.takes = {};
   state.takesU = {}; state.myVariant = null; state.cutPart = null;
   state.syncPending = 0; state.syncUnsaved = {}; state.syncDeletes = [];
@@ -9185,6 +9282,263 @@ window.__glLobby = function () {
   return { shown: document.body.classList.contains("lobbymode"), seen: lobbySeen() };
 };
 
+
+/* ---------------- Opening Night (L1) ----------------
+   A production can be given a showtime, stored inside the cues
+   payload as `showtime` (an ISO instant; the cast picks it with
+   a datetime-local field, and it is shown back in their own
+   local time) — no schema change. The per-part invite codes
+   double as role sign-ups: a production with a showtime greets
+   its cast with "You are invited to play <Part> — Opening
+   Night, <when>", and claiming the part is just recording it,
+   exactly as always (no join event is claimed anywhere).
+   At showtime the production's public watch link — and its
+   playbill shelf link — becomes the auditorium: visitors land
+   in a lobby ("The house opens at…", the cast's names in
+   lights), and at the curtain moment the assembled recorded
+   performance starts on every device at once. Latecomers join
+   at the room's own place in the show: the position is computed
+   from the wall clock (curtain + the performance's known intro
+   + each take's probed duration), and playback seeks to that
+   line, starting the take at the room's offset into it. A
+   branching story (C1) has no shared position — it pauses for
+   the room's choices — so an Opening Night there always starts
+   at the top, together. While the room is open, reactions are
+   polled (the F5 read functions), so applause, the meter, the
+   mood, and the Gazette arrive live in every seat — and on the
+   cast's own Audience card, which polls the same way while a
+   showtime is on the board. The watch page learns the showtime
+   through gl_get_public_cues, the token-keyed SECURITY DEFINER
+   read Genie added Dec 13, 2026; the playbill page already
+   holds the production's cues by its key. Safety shape, kept
+   exact: audience by invitation link only, never a feed or a
+   directory; no live microphones or live voice; the audience's
+   only channel is its reactions. The recorded performance IS
+   the show — nobody's absence cancels the night. */
+const OPENING_INTRO_MS = 3900; // perf ceremony (650 + 1250) + title card (2000), as timed in playScene
+const OPENING_HOUSE_MS = 15 * 60 * 1000; // the house opens a quarter hour before curtain
+function cleanShowtime(v) {
+  const s = String(v == null ? "" : v).trim();
+  if (!s) return "";
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) {
+    const dt = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+    if (dt.getFullYear() !== +m[1] || dt.getMonth() !== +m[2] - 1 || dt.getDate() !== +m[3] ||
+        dt.getHours() !== +m[4] || dt.getMinutes() !== +m[5]) return "";
+    return dt.toISOString();
+  }
+  if (s.indexOf("T") < 0) return "";
+  const d = new Date(s);
+  return isNaN(d) ? "" : d.toISOString();
+}
+function showtimeValue() {
+  if (!state.cues) return "";
+  return cleanShowtime(state.cues.showtime);
+}
+function showtimeDate() {
+  const v = showtimeValue();
+  if (!v) return null;
+  const d = new Date(v);
+  return isNaN(d) ? null : d;
+}
+function showtimeInputValue() {
+  const d = showtimeDate();
+  if (!d) return "";
+  const p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function formatShowtime(v) {
+  const d = v ? new Date(v) : showtimeDate();
+  if (!d || isNaN(d)) return "";
+  return d.toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function setShowtime(raw) {
+  if (!state.cues) state.cues = emptyCueDoc();
+  const v = cleanShowtime(raw);
+  if (v) state.cues.showtime = v; else delete state.cues.showtime;
+  saveCues();
+  renderOpening();
+}
+function renderOpening() {
+  const inp = $("showtimeInput");
+  if (inp && document.activeElement !== inp) inp.value = showtimeInputValue();
+  const d = showtimeDate();
+  const txt = $("showtimeText");
+  if (txt) txt.textContent = d
+    ? "Opening Night: " + formatShowtime(showtimeValue()) + ". The house opens at " +
+      formatShowtime(new Date(d.getTime() - OPENING_HOUSE_MS).toISOString()) +
+      " — the shared watch link and the playbill shelf become the auditorium, and at curtain the recorded performance plays for the whole room at once."
+    : "No Opening Night on the board yet. Pick a showtime above and this production's shared links become its auditorium.";
+  const inv = $("openingInvite");
+  if (inv) {
+    if (d && state.production) {
+      const partName = PARTS[state.myPart] ? PARTS[state.myPart].name : "your part";
+      inv.textContent = "You are invited to play " + partName + " — Opening Night, " + formatShowtime(showtimeValue()) +
+        ". Claiming your part is just recording your lines below: as you record, you are in. And if you can't be in the room that night, your recording still performs — nobody's absence cancels Opening Night.";
+    } else inv.textContent = "";
+  }
+  // The cast watches the room fill in real time: while a
+  // showtime is on the board, the Audience card polls too.
+  if (state.production && d && state.reactionContext && state.reactionContext.type === "cast") startReactionPolling();
+  renderOpeningBanner();
+}
+function renderOpeningBanner() {
+  const b = $("openingBanner");
+  if (!b) return;
+  const d = showtimeDate();
+  const inAuditorium = state.watchMode || (state.playbillMode && state.playbillPlaying);
+  if (!d || !inAuditorium) { b.classList.add("hidden"); return; }
+  b.classList.remove("hidden");
+  const title = $("openingBannerTitle");
+  if (title) title.textContent = "🎭 Opening Night — “" + SCENE.title + "”";
+  const st = $("openingBannerStarring");
+  if (st) st.textContent = starringText();
+  const tx = $("openingBannerText");
+  if (!tx) return;
+  const now = Date.now(), at = d.getTime(), house = at - OPENING_HOUSE_MS;
+  const phase = state.openingPhase;
+  if (phase === "playing" || phase === "joined" || state.playing) {
+    tx.textContent = phase === "joined"
+      ? "You joined Opening Night at the room's own place in the show — the curtain rose at " + formatShowtime(showtimeValue()) + " and the whole room is watching together."
+      : "Opening Night is on — the curtain rose at " + formatShowtime(showtimeValue()) + " and the whole room is watching together. Applaud below: the cast can see the love arrive as it lands.";
+  } else if (phase === "after") {
+    tx.textContent = "Opening Night was " + formatShowtime(showtimeValue()) + ". The recorded performance is still here — press Play and watch it any time.";
+  } else if (now < house) {
+    state.openingPhase = "beforehouse";
+    tx.textContent = "The house opens at " + formatShowtime(new Date(house).toISOString()) + ". Curtain at " + formatShowtime(showtimeValue()) +
+      ". The recorded performance IS the show: the whole cast performs tonight, even anyone who can't be in the room — nobody's absence cancels Opening Night.";
+  } else if (now < at) {
+    state.openingPhase = "lobby";
+    tx.textContent = "Welcome to the lobby — the house is open, take your seat. Curtain at " + formatShowtime(showtimeValue()) +
+      ". The recorded performance IS the show: the whole cast performs tonight, even anyone who can't be in the room.";
+  } else {
+    tx.textContent = "The curtain moment has passed — finding the room's own place in the show…";
+  }
+  const c = $("openingBannerCount");
+  if (c) {
+    if (state.playing) c.textContent = "";
+    else if (now < at) {
+      const s = Math.max(0, Math.round((at - now) / 1000));
+      c.textContent = "Curtain in " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+    } else c.textContent = "";
+  }
+}
+function openingPosition(nowMs, durations) {
+  const d = showtimeDate();
+  if (!d) return { phase: "none", planIndex: 0, offsetSec: 0 };
+  const at = d.getTime(), elapsed = nowMs - at;
+  if (elapsed < 0) return { phase: nowMs < at - OPENING_HOUSE_MS ? "beforehouse" : "lobby", planIndex: 0, offsetSec: 0 };
+  if (sceneBranches()) return { phase: "branching", planIndex: 0, offsetSec: 0 };
+  if (elapsed < OPENING_INTRO_MS) return { phase: "ceremony", planIndex: 0, offsetSec: 0 };
+  if (!durations) return { phase: "lines", planIndex: 0, offsetSec: 0 };
+  let rest = elapsed - OPENING_INTRO_MS;
+  for (let i = 0; i < SCENE.lines.length; i++) {
+    const durMs = Math.max(0.2, Number(durations[i]) || 1.4) * 1000;
+    if (rest < durMs) return { phase: "lines", planIndex: i, offsetSec: rest / 1000 };
+    rest -= durMs;
+  }
+  return { phase: "after", planIndex: SCENE.lines.length, offsetSec: 0 };
+}
+async function probeTakeDurations() {
+  if (state.openingDurations && state.openingDurationsScene === SCENE.id) return state.openingDurations;
+  const out = [];
+  let ctx = null;
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); } catch (e) { ctx = null; }
+  for (let i = 0; i < SCENE.lines.length; i++) {
+    const line = SCENE.lines[i];
+    const take = effectiveTake(line.part, i);
+    if (!take) { out.push(1.4); continue; } // an unrecorded line holds its 1.4s beat in the show
+    let dur = 0;
+    if (ctx && take.blob) {
+      try {
+        const buf = await take.blob.arrayBuffer();
+        const audio = await ctx.decodeAudioData(buf.slice(0));
+        dur = audio.duration || 0;
+      } catch (e) { dur = 0; }
+    }
+    if (!(dur > 0.15 && dur < 600)) {
+      dur = await new Promise(function (resolve) {
+        const a = new Audio();
+        let done = false;
+        const fin = function (v) { if (!done) { done = true; resolve(v); } };
+        a.onloadedmetadata = function () { fin(isFinite(a.duration) && a.duration > 0 ? a.duration : 0); };
+        a.onerror = function () { fin(0); };
+        setTimeout(function () { fin(0); }, 1200);
+        a.src = take.url;
+      });
+    }
+    out.push(dur > 0.15 && dur < 600 ? dur : 1.4);
+  }
+  if (ctx) { try { ctx.close(); } catch (e) {} }
+  state.openingDurations = out;
+  state.openingDurationsScene = SCENE.id;
+  return out;
+}
+function startReactionPolling() {
+  if (state.reactionPollTimer) return;
+  state.reactionPollTimer = setInterval(function () {
+    if (!state.reactionContext) { stopReactionPolling(); return; }
+    loadReactions();
+  }, 1500);
+}
+function stopReactionPolling() {
+  if (state.reactionPollTimer) { clearInterval(state.reactionPollTimer); state.reactionPollTimer = null; }
+}
+function stopOpeningTimers() {
+  if (state.openingTimer) { clearInterval(state.openingTimer); state.openingTimer = null; }
+}
+function startOpeningShow(planIndex, offsetSec) {
+  state.openingPhase = planIndex > 0 ? "joined" : "playing";
+  state.openingJoinedAt = planIndex || 0;
+  renderOpeningBanner();
+  playScene(null, { openingSync: true, seekPlanIndex: planIndex || 0, seekOffsetSec: offsetSec || 0 });
+}
+async function setupOpeningAuditorium() {
+  const d = showtimeDate();
+  if (!d) { state.openingPhase = null; return false; }
+  const inAuditorium = state.watchMode || (state.playbillMode && state.playbillPlaying);
+  if (!inAuditorium) return false;
+  startReactionPolling();
+  renderOpeningBanner();
+  const now = Date.now(), at = d.getTime();
+  if (now < at) {
+    // The lobby: the house is open (or about to be) and the
+    // curtain is ahead. Play waits — the room starts together.
+    state.openingPhase = now < at - OPENING_HOUSE_MS ? "beforehouse" : "lobby";
+    const bp = $("btnPlay");
+    if (bp) bp.classList.add("hidden");
+    renderOpeningBanner();
+    stopOpeningTimers();
+    state.openingTimer = setInterval(function () {
+      renderOpeningBanner();
+      if (Date.now() >= at) { stopOpeningTimers(); startOpeningShow(0, 0); }
+    }, 250);
+    return true;
+  }
+  if (sceneBranches()) { startOpeningShow(0, 0); return true; }
+  const pos0 = openingPosition(Date.now(), null);
+  if (pos0.phase === "ceremony") { startOpeningShow(0, 0); return true; }
+  const durations = await probeTakeDurations();
+  const pos = openingPosition(Date.now(), durations);
+  if (pos.phase === "after") { state.openingPhase = "after"; renderOpeningBanner(); return false; }
+  startOpeningShow(pos.planIndex, pos.offsetSec);
+  return true;
+}
+$("showtimeInput").addEventListener("change", function () { setShowtime(this.value); });
+$("btnClearShowtime").addEventListener("click", function () { setShowtime(""); toast("Opening Night is off the board."); });
+window.__glOpening = function () {
+  return {
+    showtime: showtimeValue(),
+    formatted: formatShowtime(showtimeValue()),
+    phase: state.openingPhase || null,
+    joinedAtLine: state.openingJoinedAt != null ? state.openingJoinedAt : null,
+    polling: !!state.reactionPollTimer,
+    durations: state.openingDurations || null,
+    bannerText: ($("openingBannerText") || {}).textContent || "",
+    bannerVisible: $("openingBanner") ? !$("openingBanner").classList.contains("hidden") : false
+  };
+};
+
 /* ---------------- The public watch page (F2) ----------------
    /watch/<token> is rewritten to this page by Netlify (see
    _redirects). The token is the ONLY credential here: the two
@@ -9222,6 +9576,13 @@ async function initWatch(token) {
   state.takesU = splitW.under;
   state.cutPart = null; state.myVariant = null;
   state.cues = emptyCueDoc();
+  // L1: the production's own cues (its Opening Night showtime and
+  // its names in lights) reach the watch page through
+  // gl_get_public_cues, keyed by the watch token alone.
+  try {
+    const cdoc = await Store().loadPublicCues(token);
+    if (cdoc) state.cues = sanitizeCueDoc(cdoc);
+  } catch (e) { /* house cues are a fine default */ }
   state.stage = "grand";
   state.stageView = "2d";
   renderViewSeg();
@@ -9236,6 +9597,7 @@ async function initWatch(token) {
   renderStage();
   renderReactionBar();
   loadReactions();
+  await setupOpeningAuditorium();
   window.scrollTo(0, 0);
 }
 
@@ -9380,10 +9742,11 @@ async function initPlaybill(token) {
     const done = typeof item.takes_count === "number" ? item.takes_count : 0;
     // Enrichment, best-effort: the cast names (for the Starring
     // line) and the production's date, read by its key.
-    let castMap = null, when = "";
+    let castMap = null, when = "", pbShow = "";
     try {
       const doc = state.mode === "cloud" ? await CueCloud.load(item.production_code) : await CueLocal.load(item.production_code);
       if (doc && doc.cast && typeof doc.cast === "object") castMap = doc.cast;
+      if (doc) { const sd2 = sanitizeCueDoc(doc); if (sd2.showtime) pbShow = sd2.showtime; }
     } catch (e) {}
     if (state.mode === "cloud") {
       try {
@@ -9411,6 +9774,12 @@ async function initPlaybill(token) {
         return cleanCastName(castMap[p]) || sc.parts[p].name;
       }).join(" · ");
     } else if (starEl) starEl.remove();
+    if (pbShow) {
+      const onEl = document.createElement("div");
+      onEl.className = "libmeta"; onEl.setAttribute("data-pb-opening", "");
+      onEl.textContent = "🎭 Opening Night " + formatShowtime(pbShow);
+      div.insertBefore(onEl, div.querySelector(".row"));
+    }
     const btn = div.querySelector("[data-pb-play]");
     btn.addEventListener("click", function () { playFromPlaybill(item.production_code); });
     list.appendChild(div);
@@ -9454,7 +9823,10 @@ async function playFromPlaybill(code) {
   renderReactionBar();
   loadReactions();
   window.scrollTo(0, 0);
-  playScene();
+  // L1: if this production has an Opening Night, the shelf tap
+  // lands in the auditorium (lobby, curtain, or the room's own
+  // place in the show) instead of starting the show at once.
+  if (!(await setupOpeningAuditorium())) playScene();
 }
 function backToPlaybillShelf() {
   stopScene(true);

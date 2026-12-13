@@ -157,6 +157,24 @@ grant execute on function public.gl_get_cues(text)           to anon;
 grant execute on function public.gl_get_public(text)         to anon;
 grant execute on function public.gl_get_public_takes(text)   to anon;
 
+-- L1 (live Dec 13, 2026): gl_get_public_cues(p_token) — added by
+-- Genie and verified over REST (a bogus token returns HTTP 200,
+-- []). SECURITY DEFINER, SETOF gl_cues, mirroring gl_get_public's
+-- filter: it answers only for a production whose is_public is
+-- true and whose public_token matches. It carries the cues doc
+-- (direction, cast names, and the Opening Night showtime) to the
+-- watch page without ever returning the production code as a
+-- credential — the token alone keys it, exactly like the two
+-- public reads above.
+create or replace function public.gl_get_public_cues(p_token text)
+  returns setof public.gl_cues
+  language sql security definer set search_path = public stable as $$
+  select c.* from public.gl_cues c
+  join public.gl_productions p on p.code = c.production_code
+  where p.is_public and p.public_token is not null and p.public_token = p_token;
+$$;
+grant execute on function public.gl_get_public_cues(text)  to anon;
+
 -- ================================================================
 -- SECURITY DEFINER write functions (F2b, live Dec 12, 2026).
 -- Added when the anon SELECT policies were dropped: the client's

@@ -141,7 +141,7 @@
   .actor.bow svg{transform:rotate(7deg) translateY(4px)}
   .actor svg{transition:transform .5s ease}
   /* Direction: idle life for the resting cast, and the gesture
-     palette (the same six the 3D stage performs). A gesture is a
+     palette (the same ten the Deep stage performs). A gesture is a
      class on the actor; the drawing itself does the moving. */
   .actor.idle svg{animation:idleSway 3.4s ease-in-out infinite}
   @keyframes idleSway{0%,100%{transform:rotate(-1.1deg) translateY(0)}50%{transform:rotate(1.1deg) translateY(-2.5px)}}
@@ -157,6 +157,19 @@
   @keyframes gPoint{0%,100%{transform:translateX(0) rotate(0deg)}40%,70%{transform:translateX(7px) rotate(-3deg)}}
   .actor.g-shake svg{animation:gShake .95s ease}
   @keyframes gShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px)}40%{transform:translateX(5px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+  /* Extra gestures (X1): four more moves in the same one-shot
+     family — a curtsy dips and sways, a tiptoe rises and creeps,
+     a gasp recoils, a shiver trembles small and fast. All still
+     under reduced-motion, like every gesture (the global
+     .actor svg rule in the reduced-motion block). */
+  .actor.g-curtsy svg{animation:gCurtsy .95s ease}
+  @keyframes gCurtsy{0%,100%{transform:rotate(0deg) translateY(0)}32%{transform:rotate(-5deg) translateY(7px)}62%{transform:rotate(4deg) translateY(9px)}84%{transform:rotate(-1deg) translateY(3px)}}
+  .actor.g-tiptoe svg{animation:gTiptoe .95s ease}
+  @keyframes gTiptoe{0%,100%{transform:translate(0,0)}24%{transform:translate(4px,-9px)}50%{transform:translate(0,-12px)}76%{transform:translate(-4px,-9px)}}
+  .actor.g-gasp svg{animation:gGasp .95s ease}
+  @keyframes gGasp{0%,100%{transform:translateY(0) scale(1) rotate(0deg)}16%{transform:translateY(-10px) scale(1.07) rotate(-3deg)}42%{transform:translateY(-4px) scale(1.04) rotate(1deg)}72%{transform:translateY(-1px) scale(1.01) rotate(0deg)}}
+  .actor.g-shiver svg{animation:gShiver .95s ease}
+  @keyframes gShiver{0%,100%{transform:translate(0,2px) rotate(0deg)}12%{transform:translate(-3px,2px) rotate(-1.4deg)}25%{transform:translate(3px,3px) rotate(1.4deg)}37%{transform:translate(-3px,2px) rotate(-1.2deg)}50%{transform:translate(3px,3px) rotate(1.2deg)}62%{transform:translate(-2px,2px) rotate(-1deg)}75%{transform:translate(2px,3px) rotate(1deg)}87%{transform:translate(-1px,2px) rotate(-.5deg)}}
   /* ---------- director (blocking editor) ---------- */
   .dirnav{display:flex; gap:10px; align-items:flex-start; margin:12px 0 4px}
   .dirchars{display:flex; gap:8px; flex-wrap:wrap; margin:10px 0}
@@ -1194,6 +1207,10 @@
         <button class="small" type="button" data-g="bow" draggable="true">🙇 Bow</button>
         <button class="small" type="button" data-g="point" draggable="true">👉 Point</button>
         <button class="small" type="button" data-g="shake" draggable="true">🫨 Shake</button>
+        <button class="small" type="button" data-g="curtsy" draggable="true">🩰 Curtsy</button>
+        <button class="small" type="button" data-g="tiptoe" draggable="true">🤫 Tiptoe</button>
+        <button class="small" type="button" data-g="gasp" draggable="true">😮 Gasp</button>
+        <button class="small" type="button" data-g="shiver" draggable="true">🥶 Shiver</button>
         <button class="small" type="button" data-g="none" draggable="true">Still</button>
         <button class="small ghost" type="button" id="dirHouseBtn">⌂ House</button>
       </div>
@@ -2725,8 +2742,8 @@ window.__glSync = function () {
    table doesn't answer (it may not exist yet), cues quietly live
    on this device instead — same badge, no new mode.
    ================================================================ */
-const GESTURES = ["wave", "hop", "spin", "bow", "point", "shake"];
-const GESTURE_LABELS = { wave: "👋 Wave", hop: "🐇 Hop", spin: "🌀 Spin", bow: "🙇 Bow", point: "👉 Point", shake: "🫨 Shake", none: "Still" };
+const GESTURES = ["wave", "hop", "spin", "bow", "point", "shake", "curtsy", "tiptoe", "gasp", "shiver"];
+const GESTURE_LABELS = { wave: "👋 Wave", hop: "🐇 Hop", spin: "🌀 Spin", bow: "🙇 Bow", point: "👉 Point", shake: "🫨 Shake", curtsy: "🩰 Curtsy", tiptoe: "🤫 Tiptoe", gasp: "😮 Gasp", shiver: "🥶 Shiver", none: "Still" };
 /* Expression cues (D2): a face variant per character, directed
    per line alongside the gestures — smile, wow, sleepy, brave,
    proud. The cue object gains an optional `e` (only stored when
@@ -3146,6 +3163,17 @@ function syncScriptDirNotes() {
     } else if (el) el.remove();
   });
 }
+window.__glGestures = function () {
+  // X1: the gesture palette, exposed for the tests — the list,
+  // its labels, and which gesture class each stage figure is
+  // wearing right now ("" when resting).
+  const wearing = {};
+  PART_ORDER.forEach(function (p) {
+    const el = $("actor-" + p);
+    wearing[p] = el ? GESTURES.filter(function (g) { return el.classList.contains("g-" + g); }) : [];
+  });
+  return { list: GESTURES.slice(), labels: Object.assign({}, GESTURE_LABELS), wearing: wearing };
+};
 window.__glExpr = function () {
   const cues = {}, faces = {}, svgs = {};
   if (state.cues && state.cues.lines) {

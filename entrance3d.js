@@ -18,7 +18,8 @@
       engine can drive it exactly like the Flat stage. It also
       takes direction: setBlocking(i, dx, dz) nudges a figure
       from its home spot and playGesture(i, name) performs a
-      one-shot gesture (wave, hop, spin, bow, point, shake),
+      one-shot gesture (wave, hop, spin, bow, point, shake,
+      curtsy, tiptoe, gasp, shiver),
       while update(now) — called once per frame by the host's
       render loop — keeps idle life (a gentle sway), gesture
       animation, and the paper billboarding moving.
@@ -505,7 +506,7 @@
     // so state is right even between frames.
     var bowAmt = 0;
     var GESTURE_MS = 950;
-    var GESTURE_NAMES = ["wave", "hop", "spin", "bow", "point", "shake"];
+    var GESTURE_NAMES = ["wave", "hop", "spin", "bow", "point", "shake", "curtsy", "tiptoe", "gasp", "shiver"];
     function placeFigure(f, now) {
       var u = f.userData;
       var x = u.homeX + u.blockX, z = u.homeZ + u.blockZ;
@@ -526,6 +527,14 @@
             ry += (u.homeX > 0.5 ? -0.5 : u.homeX < -0.5 ? 0.5 : 0.35) * env;
             rx += 0.1 * env;
           }
+          // X1 extra gestures, in the paper figures' own
+          // language: a curtsy dips like a small bow with a
+          // sway, a tiptoe rises tall and creeps side to side,
+          // a gasp leans back with a start, a shiver trembles.
+          else if (g.name === "curtsy") { rx += env * 0.38; y -= env * 0.22; rz += env * 0.1; }
+          else if (g.name === "tiptoe") { y += env * 0.5; x += Math.sin(p * Math.PI * 2) * 0.14 * env; rx -= env * 0.06; }
+          else if (g.name === "gasp") { rx -= env * 0.3; y += env * 0.32; }
+          else if (g.name === "shiver") { x += Math.sin(p * Math.PI * 14) * 0.07 * env; rz += Math.sin(p * Math.PI * 12) * 0.035 * env; y -= env * 0.05; }
         }
       }
       if (!g) {

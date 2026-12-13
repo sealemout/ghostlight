@@ -384,7 +384,8 @@ speaking (a point for a question, a hop for an exclamation…) and a
 gentle idle sway for everyone resting. The **🎬 Direct your show**
 editor lets anyone in the production restage it, line by line:
 pick a line, tap a character, give them a gesture (wave, hop,
-spin, bow, point, shake — or stillness), pick the face they make
+spin, bow, point, shake, curtsy, tiptoe, gasp, shiver — or
+stillness), pick the face they make
 on that line (smile, wow, sleepy, brave, or proud — the warm
 smile is the house face when no face is picked), or nudge them
 left, right, forward, or back. The **🧳 Wardrobe trunk** dresses

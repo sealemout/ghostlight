@@ -1661,6 +1661,68 @@ const SCENES = {
       { part: "owl",     segment: "quiet", text: "Hoo… (far away, and very faint)" },
       { part: "kid",     segment: "quiet", text: "The house is quiet now. Too quiet. Next time, we seal the holes and let everybody choose their own way out. Next time, the sky stays wild." }
     ]
+  },
+  "lighthouse": {
+    id: "lighthouse",
+    title: "The Lighthouse Keeper's Daughter",
+    label: "One act · The Lighthouse Keeper's Daughter",
+    act: "One act",
+    flavor: "A turning light, a lost sailor, a thieving gull — and a promise that brings everybody home.",
+    blurb: "A seaside one act — a keeper, his daughter, a gull, a sailor, and the Fog itself keep the light turning on a wild night. Five parts, thirteen lines.",
+    parts: {
+      keeper:   { name: "The Keeper",   color: "#3a7ca5", costume: "a wool cap, a gray beard & the lamp-room key" },
+      daughter: { name: "The Daughter", color: "#ff8fab", costume: "a yellow raincoat & ninety-seven counted steps" },
+      gull:     { name: "The Gull",     color: "#e8eef4", costume: "white feathers, an orange beak & sandwich opinions" },
+      sailor:   { name: "The Sailor",   color: "#2b4a7a", costume: "a sailor's cap & a damp compass" },
+      fog:      { name: "The Fog",      color: "#b9c9d9", costume: "soft mist, a low voice & nowhere to hide a light" }
+    },
+    order: ["keeper", "daughter", "gull", "sailor", "fog"],
+    lines: [
+      { part: "keeper",   text: "Another night, another turning of the lamp. Mind the stairs, love — they are older than both of us." },
+      { part: "daughter", text: "I counted them, Dad. Ninety-seven steps. And you have climbed every one for forty years." },
+      { part: "gull",     text: "Evening! I have inspected the roof, the rail, and your sandwiches. The sandwiches need the most guarding." },
+      { part: "keeper",   text: "That gull has opinions about everything except paying rent." },
+      { part: "fog",      text: "I am the Fog. I have come to cover the sea, the rocks, and — oh. Oh dear. I cannot cover a light that bright." },
+      { part: "daughter", text: "Fog, is that you sulking out there? Come closer and be useful — tell us if you can see a boat." },
+      { part: "fog",      text: "There IS a boat. Small. Lost. Going in circles, the way worries do." },
+      { part: "sailor",   text: "Hellooo, the light! Is anybody up there? My compass is spinning and my courage is damp!" },
+      { part: "daughter", text: "We see you! Keep to the left of the rocks — your left, not the gull's left!" },
+      { part: "gull",     text: "For the record, my left is excellent. Follow the light, sailor! I shall supervise from this sandwich." },
+      { part: "keeper",   text: "Easy now. Breathe with the beam. Every turn of the light is us saying: this way home, this way home." },
+      { part: "sailor",   text: "I see the harbor! I see it! Keeper, your light talked me all the way in." },
+      { part: "daughter", text: "That is what a lighthouse is, Dad. Not a lamp. A promise that keeps turning until everybody is home." }
+    ]
+  },
+  "substitute": {
+    id: "substitute",
+    title: "The Substitute Teacher",
+    label: "One act · The Substitute Teacher",
+    act: "One act",
+    flavor: "A lesson plan that is a drawing of a potato, a very serious principal, and a plant who has seen things.",
+    blurb: "A school comedy — a substitute, a class clown, the Principal, and the Classroom Plant (who has seen things) survive one very educational day. Four parts, fourteen lines.",
+    parts: {
+      substitute: { name: "The Substitute", color: "#7a9e43", costume: "a brave cardigan & a lesson plan (a potato)" },
+      clown:      { name: "The Class Clown", color: "#f0a832", costume: "a red nose & three prepared jokes" },
+      principal:  { name: "The Principal",  color: "#5a4a8a", costume: "a serious suit, a serious face & a soft spot" },
+      plant:      { name: "The Classroom Plant", color: "#3f9e4d", costume: "eleven years in the corner & a long memory" }
+    },
+    order: ["substitute", "clown", "principal", "plant"],
+    lines: [
+      { part: "substitute", text: "Good morning, class. I am your substitute. Your teacher left a note that says — and I quote — 'Good luck.'" },
+      { part: "clown",      text: "Welcome! I am the class clown. I have prepared three jokes, two distractions, and one very serious question about lunch." },
+      { part: "plant",      text: "I am the classroom plant. I have been here eleven years. I have seen things. So many things." },
+      { part: "substitute", text: "Did… did the plant just talk? Is that on the lesson plan? The lesson plan is just a drawing of a potato." },
+      { part: "principal",  text: "Good morning, everyone. I am the Principal. I heard laughter, so I came to investigate — with my serious face." },
+      { part: "clown",      text: "Principal! Quick question: if learning is fun, why does the fun bell only ring when class ends?" },
+      { part: "principal",  text: "That is… actually a fair question. Write that down. No — wait. I came here to be serious." },
+      { part: "plant",      text: "The last substitute tried to water me with coffee. The one before that taught maths to the goldfish. You are doing fine." },
+      { part: "substitute", text: "Thank you, Plant. I think. Class, open your books to page — the plant is nodding. Page twelve it is." },
+      { part: "clown",      text: "Page twelve! The chapter where the volcano — spoiler — erupts politely and apologizes." },
+      { part: "principal",  text: "I shall pretend I did not hear the spoiler. And I shall stay for the volcano chapter. Purely to supervise." },
+      { part: "plant",      text: "Everyone says they will water me on Monday. Only the quiet kid on Fridays ever does. Remember the quiet ones, Substitute." },
+      { part: "substitute", text: "Lesson learned — and not the potato one. Today we learn the volcano, we thank the plant, and nobody waters anything with coffee." },
+      { part: "clown",      text: "Best substitute ever! I give this class five stars — and one of them is for the plant." }
+    ]
   }
 };
 let SCENE = SCENES["oz-scarecrow"];
@@ -3726,6 +3788,23 @@ function owlFace(expr, smileStr) {
     '<circle cx="44.2" cy="26.6" r="1.1" fill="#ffffff"/><circle cx="58.2" cy="26.6" r="1.1" fill="#ffffff"/>' + beak;
   return smileStr;
 }
+function gullFace(expr, smileStr) {
+  // The Gull (S2): a white head and an orange beak that never moves —
+  // the variants redraw only the eyes and brows around it.
+  if (expr === "smile" || !expr) return smileStr;
+  const ink = "#241631";
+  const beak = '<path d="M44 34 L58 34 L51 44 Z" fill="#f07f1f"/><path d="M44 34 H58" stroke="#c95f0e" stroke-width="1.4"/>';
+  if (expr === "wow") return '<path d="M37 17 Q44 13.5 49 17 M51 17 Q56 13.5 63 17" stroke="' + ink + '" stroke-width="1.5" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="44" cy="26" r="3.4" fill="#ffffff"/><circle cx="56" cy="26" r="3.4" fill="#ffffff"/>' +
+    '<circle cx="44" cy="26.3" r="1.7" fill="' + ink + '"/><circle cx="56" cy="26.3" r="1.7" fill="' + ink + '"/>' + beak;
+  if (expr === "sleepy") return '<path d="M40.5 26 Q44 29.5 47.5 26 M52.5 26 Q56 29.5 59.5 26" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' + beak +
+    '<path d="M68 8 l5 0 l-5 5 l5 0" stroke="#8d7ba8" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+  if (expr === "brave") return '<path d="M40 18 L48 21.5 M60 18 L52 21.5" stroke="' + ink + '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="44" cy="26" r="2" fill="' + ink + '"/><circle cx="56" cy="26" r="2" fill="' + ink + '"/>' + beak;
+  if (expr === "proud") return '<path d="M40.5 19.5 Q44 16 47.5 19.5 M52.5 19.5 Q56 16 59.5 19.5" stroke="' + ink + '" stroke-width="1.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M40.5 27 Q44 23.5 47.5 27 M52.5 27 Q56 23.5 59.5 27" stroke="' + ink + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' + beak;
+  return smileStr;
+}
 
 /* ---------------- Wardrobe pieces (D3) ----------------
    Sixteen flat paper costume pieces in the house style, drawn
@@ -3963,6 +4042,86 @@ function actorSVGFace(part, expr) {
       '<path d="M84 68 l8 -8" stroke="#8a6d3b" stroke-width="4" stroke-linecap="round"/><rect x="88" y="52" width="9" height="7" rx="1.5" fill="#9aa7b4" transform="rotate(40 92 55)"/>' +
       '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#4a3a5e" stroke-width="10" stroke-linecap="round"/>' +
       '<path d="M29 142 h15 M57 142 h15" stroke="#3a2a1a" stroke-width="6" stroke-linecap="round"/></svg>';
+    case "keeper": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Keeper">' +
+      '<path d="M33 19 Q50 3 67 19 L67 23 L33 23 Z" fill="#2e4a5e"/><rect x="29" y="21" width="42" height="5" rx="2.5" fill="#22394a"/>' + common.head +
+      '<path d="M39 33 Q50 46 61 33 L59 46 Q50 52 41 46 Z" fill="#c7d0da"/>' +
+      '<path d="M35 48 L65 48 L70 114 L30 114 Z" fill="#3a7ca5"/>' +
+      '<path d="M42 48 L42 114 M58 48 L58 114" stroke="#2e5f7f" stroke-width="3"/>' +
+      '<path d="M33 56 L15 82 M67 56 L83 68" stroke="#3a7ca5" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="80" y="58" width="9" height="13" rx="2" fill="#2b2b33"/><rect x="82" y="53" width="5" height="5" fill="#9aa7b4"/><circle cx="84.5" cy="64.5" r="3" fill="#ffdf8a"/>' +
+      '<circle cx="50" cy="58" r="3" fill="#ffcf6e"/>' +
+      '<path d="M39 114 L37 142 M61 114 L63 142" stroke="#2e3a4a" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M29 144 h15 M57 144 h15" stroke="#22303c" stroke-width="6" stroke-linecap="round"/></svg>';
+    case "daughter": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Daughter">' +
+      '<path d="M35 19 Q50 3 65 19 L66 46 Q59 34 50 34 Q41 34 34 46 Z" fill="#7a4a22"/>' + common.head +
+      '<path d="M36 46 L64 46 L70 112 L30 112 Z" fill="#f2b705"/>' +
+      '<path d="M50 46 L50 112" stroke="#d99e06" stroke-width="3"/>' +
+      '<path d="M34 54 L15 80 M66 54 L85 80" stroke="#f2b705" stroke-width="9" stroke-linecap="round"/>' +
+      '<rect x="40" y="76" width="20" height="13" rx="2" fill="#e09f00"/><path d="M43 82 h14" stroke="#fdf6e0" stroke-width="2"/>' +
+      '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#3a4a6e" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M29 142 h14 M57 142 h14" stroke="#b03047" stroke-width="5" stroke-linecap="round"/></svg>';
+    case "gull": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Gull">' +
+      '<path d="M50 52 Q16 44 6 18 Q30 22 44 38 Q30 34 22 40 Q38 46 46 50 Z" fill="#dfe7ee"/>' +
+      '<path d="M50 52 Q84 44 94 18 Q70 22 56 38 Q70 34 78 40 Q62 46 54 50 Z" fill="#dfe7ee"/>' +
+      '<ellipse cx="50" cy="92" rx="20" ry="40" fill="#f4f7fa"/>' +
+      '<ellipse cx="50" cy="100" rx="12" ry="27" fill="#ffffff"/>' +
+      '<path d="M34 66 q-6 26 2 48 M66 66 q6 26 -2 48" stroke="#c3cfda" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="27" r="15" fill="#f4f7fa"/>' +
+      gullFace(expr, '<circle cx="44" cy="25" r="2" fill="#241631"/><circle cx="56" cy="25" r="2" fill="#241631"/><path d="M44 34 L58 34 L51 44 Z" fill="#f07f1f"/><path d="M44 34 H58" stroke="#c95f0e" stroke-width="1.4"/>') +
+      '<path d="M40 132 v10 M39 142 h7 M60 132 v10 M59 142 h7" stroke="#f07f1f" stroke-width="3" stroke-linecap="round"/></svg>';
+    case "sailor": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Sailor">' +
+      '<ellipse cx="50" cy="15" rx="17" ry="8" fill="#fdfcf6"/><rect x="37" y="4" width="26" height="10" rx="4" fill="#fdfcf6"/>' + common.head +
+      '<path d="M36 46 L64 46 L69 112 L31 112 Z" fill="#fdfcf6"/>' +
+      '<path d="M33 62 h34 M32 80 h36 M33 98 h34" stroke="#2b4a7a" stroke-width="5"/>' +
+      '<path d="M42 46 L50 56 L58 46 L58 52 L50 62 L42 52 Z" fill="#2b4a7a"/>' +
+      '<path d="M33 56 L14 82 M67 56 L84 70" stroke="#fdfcf6" stroke-width="9" stroke-linecap="round"/>' +
+      '<circle cx="87" cy="76" r="7" fill="#ffcf6e" stroke="#b8860b" stroke-width="2"/><path d="M87 71 v5 l4 2" stroke="#8e2434" stroke-width="1.8" fill="none" stroke-linecap="round"/>' +
+      '<path d="M39 112 L37 140 M61 112 L63 140" stroke="#2b4a7a" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "fog": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Fog">' +
+      '<ellipse cx="50" cy="72" rx="30" ry="42" fill="#b9c9d9" opacity=".92"/>' +
+      '<ellipse cx="33" cy="92" rx="17" ry="24" fill="#aebfd2" opacity=".9"/><ellipse cx="67" cy="92" rx="17" ry="24" fill="#aebfd2" opacity=".9"/>' +
+      '<path d="M24 128 q7 7 13 0 q7 7 13 0 q7 7 13 0 q7 7 13 0" stroke="#9db2c8" stroke-width="5" fill="none" stroke-linecap="round"/>' +
+      '<path d="M28 142 q6 6 11 0 q6 6 11 0 q6 6 11 0 q6 6 11 0" stroke="#8ba3bd" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/>' +
+      (expr === "smile" ? '<circle cx="44" cy="62" r="2" fill="#33465e"/><circle cx="56" cy="62" r="2" fill="#33465e"/><path d="M45 72 Q50 75.5 55 72" stroke="#33465e" stroke-width="1.7" fill="none" stroke-linecap="round"/>' : faceVariant(expr, 44, 56, 62, 72, "#33465e")) +
+      '<ellipse cx="38" cy="68" rx="3" ry="2" fill="#8ba3bd" opacity=".6"/><ellipse cx="62" cy="68" rx="3" ry="2" fill="#8ba3bd" opacity=".6"/></svg>';
+    case "substitute": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Substitute">' +
+      '<path d="M36 17 Q50 5 64 17 L64 26 Q50 18 36 26 Z" fill="#4a3a2a"/>' + common.head +
+      '<path d="M34 46 L66 46 L72 116 L28 116 Z" fill="#7a9e43"/>' +
+      '<path d="M42 46 L50 60 L58 46" stroke="#5d7a30" stroke-width="3" fill="none"/>' +
+      '<path d="M32 54 L14 78 M68 54 L84 72" stroke="#7a9e43" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="78" y="62" width="19" height="24" rx="2" fill="#fdf6e0" transform="rotate(-7 87 74)"/>' +
+      '<ellipse cx="87" cy="74" rx="5.5" ry="7.5" fill="#e8c96a" stroke="#b8860b" stroke-width="1.4" transform="rotate(-7 87 74)"/>' +
+      '<circle cx="50" cy="80" r="3" fill="#fdf6e0"/><circle cx="50" cy="94" r="3" fill="#fdf6e0"/>' +
+      '<path d="M38 116 L36 142 M62 116 L64 142" stroke="#4a3a5e" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "clown": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Class Clown">' +
+      '<path d="M35 16 Q38 2 46 8 Q50 -2 54 8 Q62 2 65 16 Q50 9 35 16 Z" fill="#d21f3c"/>' + common.head +
+      '<circle cx="50" cy="29.5" r="3.4" fill="#d21f3c"/>' +
+      '<path d="M35 46 L65 46 L71 112 L29 112 Z" fill="#f2b705"/>' +
+      '<circle cx="42" cy="62" r="3.4" fill="#d21f3c"/><circle cx="58" cy="76" r="3.4" fill="#2e7fb8"/><circle cx="43" cy="92" r="3.4" fill="#1f7a44"/><circle cx="58" cy="58" r="2.6" fill="#7a4f9e"/>' +
+      '<path d="M41 47 L50 52 L41 57 Z M59 47 L50 52 L59 57 Z" fill="#2e7fb8"/><circle cx="50" cy="52" r="2.4" fill="#1c5a86"/>' +
+      '<path d="M32 56 L13 74 M68 56 L86 78" stroke="#f2b705" stroke-width="10" stroke-linecap="round"/>' +
+      '<circle cx="13" cy="76" r="4.5" fill="#fdf6e0"/><circle cx="86" cy="80" r="4.5" fill="#fdf6e0"/>' +
+      '<path d="M38 112 L36 138 M62 112 L64 138" stroke="#2e7fb8" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M27 141 h16 M57 141 h16" stroke="#d21f3c" stroke-width="7" stroke-linecap="round"/></svg>';
+    case "principal": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Principal">' +
+      '<path d="M36 18 Q50 6 64 18 L64 28 Q50 20 36 28 Z" fill="#2b2b33"/>' + common.head +
+      '<circle cx="44.5" cy="26" r="5.2" fill="none" stroke="#241631" stroke-width="1.6"/><circle cx="55.5" cy="26" r="5.2" fill="none" stroke="#241631" stroke-width="1.6"/><path d="M49.7 25.5 h.6" stroke="#241631" stroke-width="1.6"/>' +
+      '<path d="M33 46 L67 46 L72 116 L28 116 Z" fill="#3c3a5e"/>' +
+      '<path d="M41 46 L50 62 L59 46 L59 116 L41 116 Z" fill="#fdfcf6"/>' +
+      '<path d="M47 58 L53 58 L51.5 66 L50 92 L48.5 66 Z" fill="#b03047"/>' +
+      '<path d="M31 54 L13 80 M69 54 L86 76" stroke="#3c3a5e" stroke-width="10" stroke-linecap="round"/>' +
+      '<rect x="81" y="68" width="15" height="20" rx="2" fill="#6b4a2f" transform="rotate(8 88 78)"/><path d="M84 74 h9 M84 79 h9" stroke="#fdf6e0" stroke-width="1.5" transform="rotate(8 88 78)"/>' +
+      '<path d="M38 116 L36 142 M62 116 L64 142" stroke="#2b2b33" stroke-width="10" stroke-linecap="round"/></svg>';
+    case "plant": return '<svg viewBox="0 0 100 160" role="img" aria-label="The Classroom Plant">' +
+      '<path d="M50 62 Q50 34 34 22 Q52 24 54 48 Q58 26 74 18 Q72 40 58 54 Q76 44 88 52 Q72 66 56 62 Z" fill="#2e8b47"/>' +
+      '<path d="M50 62 Q44 40 28 34 Q44 32 50 50 Q48 30 58 16" stroke="#1f7a44" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="30" cy="30" rx="8" ry="4.5" fill="#3fae6a" transform="rotate(-32 30 30)"/><ellipse cx="76" cy="24" rx="8" ry="4.5" fill="#3fae6a" transform="rotate(28 76 24)"/><ellipse cx="58" cy="14" rx="7" ry="4" fill="#57c278" transform="rotate(-8 58 14)"/>' +
+      '<path d="M34 66 L66 66 L61 100 L39 100 Z" fill="#b45a32"/>' +
+      '<rect x="31" y="60" width="38" height="9" rx="3" fill="#9a4a28"/>' +
+      '<path d="M28 100 L72 100 L67 142 L33 142 Z" fill="#c96a3d"/>' +
+      (expr === "smile" ? '<circle cx="44" cy="114" r="2" fill="#3a1e10"/><circle cx="56" cy="114" r="2" fill="#3a1e10"/><path d="M45 124 Q50 127.5 55 124" stroke="#3a1e10" stroke-width="1.7" fill="none" stroke-linecap="round"/>' : faceVariant(expr, 44, 56, 114, 124, "#3a1e10")) +
+      '<ellipse cx="38" cy="120" rx="2.8" ry="1.9" fill="#e8907c" opacity=".5"/><ellipse cx="62" cy="120" rx="2.8" ry="1.9" fill="#e8907c" opacity=".5"/>' +
+      '<ellipse cx="50" cy="148" rx="19" ry="4" fill="#8a4a28"/></svg>';
   }
   return "";
 }

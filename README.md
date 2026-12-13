@@ -13,7 +13,7 @@ the theater is never dark, and the stage is always waiting for its people.
 
 ## Status
 
-Live at **https://ghostlightstage.com** — six original scenes, five
+Live at **https://ghostlightstage.com** — eight original scenes, five
 stages, a 3D Grand Entrance, and a Deep stage view for performances,
 with record and playback in the browser.
 Productions are private by default: only people with a production's
@@ -52,10 +52,22 @@ code (or a per-part invite code) can open it.
   every path. Exported performance files carry the branch structure,
   and older v1/v2 files import exactly as before; linear scenes play
   exactly as they always have.
+- **"The Lighthouse Keeper's Daughter"** — a seaside one act: on a
+  wild night, a keeper and his daughter keep the light turning while
+  the Fog itself tries to cover it, a gull supervises the
+  sandwiches, and a lost sailor follows the beam home. Five parts
+  (the Keeper, the Daughter, the Gull, the Sailor, the Fog),
+  13 lines.
+- **"The Substitute Teacher"** — a school comedy: a substitute
+  arrives to a lesson plan that is just a drawing of a potato, a
+  class clown with three prepared jokes, a Principal investigating
+  the laughter with a serious face, and the Classroom Plant, who
+  has been in the corner eleven years and has seen things. Four
+  parts, 14 lines.
 
 **Tonight's program & the playbill** — the landing page presents the
 scenes as poster cards (an act label, the part and line counts, and
-one line of flavor each), and the program lists all six scenes the
+one line of flavor each), and the program lists all eight scenes the
 same way. Every production also gets a **printable playbill**: one
 keepsake page with the scene, the whole cast of parts and how much
 of each part is recorded, the stage it plays on, the date, and the

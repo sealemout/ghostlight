@@ -1221,7 +1221,9 @@
       <p class="small">Pick your part, then record your lines below. To bring in a castmate,
       copy their invite code and send it to them — they open Ghost Light, tap “Join a scene,”
       and their part is waiting for them. Type a name under “Played by” and it goes up in
-      lights — on the marquee, in the playbill, and in the credits when the cast bows.</p>
+      lights — on the marquee, in the playbill, and in the credits when the cast bows.
+      Playing more than one part yourself? You only need one code to get in — then tap
+      “This is my part” on each of your parts below and record them one at a time.</p>
       <div class="castgrid" id="castGrid"></div>
     </div>
 
@@ -7121,7 +7123,16 @@ async function openProduction(code, preselectPart, variant) {
   loadReactions();
   renderOpening();
   libraryRemember(code, SCENE.id, Object.keys(state.takes).length);
-  window.scrollTo(0, 0);
+  // Entering a production lands on its marquee: scroll so the marquee
+  // sits at the top of the screen (Paul, Dec 13, 2026). The second,
+  // next-frame pass catches any late layout settle in the stage below.
+  const mqEl = $("marquee");
+  if (mqEl && !mqEl.classList.contains("hidden")) {
+    mqEl.scrollIntoView({ block: "start" });
+    requestAnimationFrame(function () { mqEl.scrollIntoView({ block: "start" }); });
+  } else {
+    window.scrollTo(0, 0);
+  }
 }
 async function newProduction() {
   setScene(state.pendingScene);
